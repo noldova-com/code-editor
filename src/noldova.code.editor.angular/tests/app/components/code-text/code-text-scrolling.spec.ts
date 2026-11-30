@@ -51,7 +51,23 @@ describe("CodeTextComponent with a height limit", () => {
     expect(runs.map(t => t.text)).toEqual(lines.slice(0, runs.length));
     expect(runs.length).toBeLessThanOrEqual(Math.ceil(box.height / lineHeight) + MARGIN_LINES);
     expect(runs.map(t => [Math.round(t.top - first.top), Math.round(t.left - box.left)])).toEqual(runs.map((_, i) => [Math.round(i * lineHeight), 0]));
-    expect(Math.round((first.top - box.top) * 2)).toBe(Math.round(lineHeight - first.height));
+    expect(Math.abs(first.top - box.top - (lineHeight - first.height) / 2)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("shrinks to the height a flex column gives it, keeping only the lines in view", async () => {
+    const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(lines.join("\n"), null);
+    const host: HTMLElement = fixture.nativeElement;
+    const column: HTMLElement = host.parentElement ?? expect.unreachable("The text view has no container.");
+    column.style.setProperty("display", "flex");
+    column.style.setProperty("flex-direction", "column");
+    column.style.setProperty("height", "10rem");
+    host.style.setProperty("flex", "1 1 auto");
+    await fixture.whenStable();
+    await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
+    const lineHeight: number = Number.parseFloat(getComputedStyle(host).lineHeight);
+
+    expect(PageStyle.rem(host.getBoundingClientRect().height)).toBe(10);
+    expect(TextRun.runsOf(host).length).toBeLessThanOrEqual(Math.ceil(host.getBoundingClientRect().height / lineHeight) + MARGIN_LINES);
   });
 
   it("draws the lines a scroll reaches, to the end and back, and drops those it leaves", async () => {
