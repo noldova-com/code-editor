@@ -76,7 +76,9 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
 
 ## The code view
 
-- Only the lines in view, and a margin of lines on each side, are in the DOM; a spacer gives the scroll area the height of every line at the fixed line height.
+- Only the lines in view, and a margin of lines on each side, are in the DOM; a spacer gives the scroll area the height of every line at the fixed line height, up to 30,000,000 pixels, below the browser's largest element.
+  A text taller than that keeps the spacer at 30,000,000 pixels and maps the scroll position to the text by the ratio of the two scroll ranges, so its last line can be reached; `scrollTo` and `scrollChange` stay in the text's own pixels, the rows and shapes in view are drawn at their mapped place, and a click hits the row drawn under it.
+  When the ratio changes, with the view's or the text's height, the view keeps its top in the text and moves the scroll position to match; a scroll's top is held within the text, since above 16,777,216 pixels the browser scrolls in steps of 2 pixels and can report a position a pixel past an odd end.
   At 20px a line, 1,000,000 lines are 20,000,000px, under Chromium's element height limit of about 33,500,000px, the only engine the app runs on.
 - Scrolling moves the rendered lines in one transform per frame and reuses line elements, so a frame changes only the lines that enter or leave the view.
 - Lines do not wrap in this stage; a long line scrolls sideways.

@@ -10,7 +10,8 @@ import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
-import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextPosition, TextSelection, TokenTypeDefinition, type TokenTypeRegistry, UndoHistory } from "@noldova/code.editor";
+import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
+  UndoHistory } from "@noldova/code.editor";
 import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
@@ -18,6 +19,7 @@ import { describe, expect, it, type MockInstance, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
+import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
 import { CodeEditorRegistries } from "../../../../src/app/services/code-editor-registries.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
@@ -153,6 +155,165 @@ describe("CodeEditorComponent", () => {
     expect(reached).toEqual(Array.from({ length: 60 }, (_, i) => String((i + 1) * 16_000 + 1)));
     expect(Math.min(...reads), `Lines read per frame: ${reads.join(", ")}`).toBeGreaterThan(0);
     expect(Math.max(...reads), `Lines read per frame: ${reads.join(", ")}`).toBeLessThan(1000);
+  });
+
+  describe("on a 2,000,000-line document, taller than the browser's largest element", () => {
+    const limit: number = 30_000_000;
+    const lines: number = 2_000_000;
+
+    it("holds its scrolled height at the limit and scrolls to its last line, with the scroll position in the document's own pixels", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const tops: number[] = [];
+      view.editor.scrollChange.subscribe(t => tops.push(t));
+
+      await view.scrollToAsync(view.scroller.scrollHeight);
+
+      const last: DOMRect = view.lineBox(view.drawnIndexOf(lines - 1));
+      const scroller: DOMRect = view.scroller.getBoundingClientRect();
+      expect([view.scroller.scrollHeight <= limit, view.scroller.scrollHeight > limit - lineHeight]).toEqual([true, true]);
+      expect(PageStyle.rem(last.bottom - (scroller.top + view.scroller.clientHeight))).toBeCloseTo(0, 2);
+      expect(tops.at(-1)).toBeCloseTo(lines * lineHeight - view.scroller.clientHeight, 0);
+    });
+
+    it("scrolls to its last line in a view of an odd height, whose end the browser's 2-pixel scroll steps pass by a pixel", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const tops: number[] = [];
+      view.editor.scrollChange.subscribe(t => tops.push(t));
+      const even: number = view.scroller.clientHeight;
+      view.host.style.height = "calc(15rem + 1px)";
+      await DomWait.untilAsync("the view grows by a pixel", () => view.scroller.clientHeight === even + 1);
+      await view.stableAsync();
+
+      await view.scrollToAsync(view.scroller.scrollHeight);
+
+      const last: DOMRect = view.lineBox(view.drawnIndexOf(lines - 1));
+      const scroller: DOMRect = view.scroller.getBoundingClientRect();
+      const gap: number = last.bottom - (scroller.top + view.scroller.clientHeight);
+      expect(tops.at(-1), `scrollTop ${view.scroller.scrollTop} of ${view.scroller.scrollHeight - view.scroller.clientHeight}`).toBeCloseTo(lines * lineHeight - view.scroller.clientHeight, 3);
+      expect(Math.abs(gap), `last line ${gap} px past the view`).toBeLessThanOrEqual(1);
+    });
+
+    it("keeps its line at the top when its view grows, and then moves by a scroll's mapped amount", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_000_000 * lineHeight);
+      await view.stableAsync();
+      const short: number = view.scroller.clientHeight;
+      view.host.style.height = "25rem";
+      await DomWait.untilAsync("the view grows", () => view.scroller.clientHeight > short);
+      const ratio: number = (lines * lineHeight - view.scroller.clientHeight) / (view.scroller.scrollHeight - view.scroller.clientHeight);
+      await DomWait.untilAsync("the scroll position follows the new ratio, within the browser's 2-pixel scroll step", () => Math.abs(view.scroller.scrollTop - 1_000_000 * lineHeight / ratio) < 2);
+      await view.stableAsync();
+      const top: number = view.scroller.getBoundingClientRect().top;
+      const atTop: number = view.lineBox(view.drawnIndexOf(1_000_000)).top - top;
+      const before: number = view.lineBox(view.drawnIndexOf(1_000_005)).top;
+      const from: number = view.scroller.scrollTop;
+
+      await view.scrollToAsync(from + 20);
+
+      const moved: number = before - view.lineBox(view.drawnIndexOf(1_000_005)).top;
+      expect(PageStyle.rem(atTop)).toBeCloseTo(0, 2);
+      expect(Math.abs(moved - (view.scroller.scrollTop - from) * ratio), `moved ${moved} for a scroll of ${view.scroller.scrollTop - from} at ${ratio}`).toBeLessThan(2);
+    });
+
+    it("leaves the scroll position alone on an edit that keeps the ratio, on lines added under the limit or a word typed above it", async () => {
+      const small: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(1000));
+      await small.scrollToAsync(5000);
+      const smallWrites: readonly number[] = small.scrollTopWrites();
+      small.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(999, 8, 999, 8), "\nline 1000\nline 1001")]));
+      await small.stableAsync();
+      const tall: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = tall.lineBox(0).height;
+      tall.editor.scrollTo(1_000_000 * lineHeight);
+      await tall.stableAsync();
+      const tallWrites: readonly number[] = tall.scrollTopWrites();
+      tall.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(1_000_002, 0, 1_000_002, 0), "word ")]));
+      await tall.stableAsync();
+
+      expect([small.document.lineCount, smallWrites, tallWrites, tall.texts(".nol-code-editor-line").includes("word line 1000002")]).toEqual([1002, [], [], true]);
+    });
+
+    it("keeps its line at the top when an edit changes the ratio, moving the scroll position to match", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_000_000 * lineHeight);
+      await view.stableAsync();
+      const writes: readonly number[] = view.scrollTopWrites();
+      const from: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(lines - 1, 0, lines - 1, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([writes.length > 0, view.scroller.scrollTop < from]).toEqual([true, true]);
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
+    });
+
+    it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_200_000 * lineHeight);
+      await view.stableAsync();
+      view.fixture.componentRef.setInput("folds", new List<CodeFold>([new CodeFold(10, 500_000, true)]));
+      await view.stableAsync();
+      const top: number = view.scroller.getBoundingClientRect().top;
+      const atTop: number = view.lineBox(view.drawnIndexOf(1_699_999)).top - top;
+      const before: number = view.lineBox(view.drawnIndexOf(1_700_004)).top;
+      const from: number = view.scroller.scrollTop;
+
+      await view.scrollToAsync(from + 20);
+
+      const moved: number = before - view.lineBox(view.drawnIndexOf(1_700_004)).top;
+      expect([view.scroller.scrollHeight, PageStyle.rem(atTop)]).toEqual([1_500_001 * lineHeight, 0]);
+      expect(Math.abs(moved - (view.scroller.scrollTop - from)), `moved ${moved} for a scroll of ${view.scroller.scrollTop - from}`).toBeLessThan(2);
+    });
+
+    it("scrolls to a line by its place in the document, putting it at the top, and reveals a caret placed far from the view", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+
+      view.editor.scrollTo(1_500_000 * lineHeight);
+      await view.stableAsync();
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_500_000)).top - top)).toBeCloseTo(0, 2);
+      expect(view.scroller.scrollTop / (view.scroller.scrollHeight - view.scroller.clientHeight)).toBeCloseTo(1_500_000 * lineHeight / (lines * lineHeight - view.scroller.clientHeight), 3);
+
+      view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(1_900_000, 2))]));
+      await view.stableAsync();
+      const caret: DOMRect = view.one(".nol-code-editor-caret").getBoundingClientRect();
+      expect(PageStyle.rem(caret.top - view.lineBox(view.drawnIndexOf(1_900_000)).top)).toBeCloseTo(0, 2);
+      expect([caret.top >= top, caret.bottom <= top + view.scroller.clientHeight + 0.5], `caret ${caret.top}-${caret.bottom}, view ${top}+${view.scroller.clientHeight}, scrollTop ${view.scroller.scrollTop}, line box ${view.lineBox(view.drawnIndexOf(1_900_000)).top}`).toEqual([true, true]);
+    });
+
+    it("selects from a click near its start to a shift-click far into it, drawing the selection on the rows in view, and places the caret on the row a click hits", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.focus();
+
+      view.click(5, 2);
+      await view.stableAsync();
+      view.editor.scrollTo(1_800_000 * lineHeight);
+      await view.stableAsync();
+      view.click(1_800_009, 4, true);
+      await view.stableAsync();
+      const selected: readonly string[] = view.carets();
+      const drawn: readonly string[] = view.texts(".nol-code-editor-line");
+      const tops: readonly number[] = view.all(".nol-code-editor-line").map(t => Math.round(t.getBoundingClientRect().top));
+      const shapes: readonly DOMRect[] = view.all(".nol-code-editor-selection").map(t => t.getBoundingClientRect());
+      view.click(1_800_005, 3);
+      await view.stableAsync();
+
+      expect([selected, view.carets()]).toEqual([["5:2>1800009:4"], ["1800005:3>1800005:3"]]);
+      expect(shapes.map(t => Math.round(t.top))).toEqual(tops.slice(0, drawn.indexOf("line 1800009") + 1));
+      expect(PageStyle.rem((shapes.at(-1)?.right ?? 0) - view.columnLeft(drawn.indexOf("line 1800009"), 4))).toBeCloseTo(0, 2);
+
+      view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(1_800_007, 0), new TextPosition(1_800_007, 12))]));
+      await userEvent.keyboard(`{${MOD}>}f{/${MOD}}`);
+      await DomWait.untilAsync("the match is highlighted", () => view.all(".nol-code-editor-match-current").length > 0);
+      expect(Math.round(view.one(".nol-code-editor-match-current").getBoundingClientRect().top)).toBe(Math.round(view.lineBox(view.drawnIndexOf(1_800_007)).top));
+    });
   });
 
   it("lines up each line's number, text and caret, and keeps the numbers in place when the text scrolls sideways", async () => {

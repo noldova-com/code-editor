@@ -90,6 +90,41 @@ export class EditorFixture {
     return getComputedStyle(this.one(".nol-code-editor-caret")).visibility === "visible";
   }
 
+  public async scrollToAsync(top: number): Promise<void> {
+    this.scroller.scrollTop = top;
+    this.scroller.dispatchEvent(new Event("scroll"));
+    await this.stableAsync();
+  }
+
+  public scrollTopWrites(): readonly number[] {
+    const writes: number[] = [];
+    const scrollTop: PropertyDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop") ?? EditorFixture.missing("scrollTop property");
+    Object.defineProperty(this.scroller, "scrollTop", {
+      configurable: true,
+      get: function (this: Element): number {
+        return Number(scrollTop.get?.call(this));
+      },
+      set: function (this: Element, value: number): void {
+        writes.push(value);
+        scrollTop.set?.call(this, value);
+      }
+    });
+
+    return writes;
+  }
+
+  public drawnIndexOf(line: number): number {
+    const index: number = this.texts(".nol-code-editor-line").indexOf(`line ${line}`);
+
+    return index >= 0 ? index : EditorFixture.missing(`drawn line ${line}`);
+  }
+
+  public click(line: number, column: number, shiftKey: boolean = false): void {
+    const point: MouseEventInit = EditorFixture.pointAt(this, this.drawnIndexOf(line), column);
+    this.scroller.dispatchEvent(new MouseEvent("mousedown", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
+    document.dispatchEvent(new MouseEvent("mouseup", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
+  }
+
   public static async renderAsync(text: string, options: RenderOptions = new RenderOptions()): Promise<EditorFixture> {
     return EditorFixture.renderDocumentAsync(TextDocument.fromText(text), options);
   }
