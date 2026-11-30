@@ -66,7 +66,7 @@ describe("CodeTextComponent's geometry", () => {
       expect(runs.map(t => t.text)).toEqual(["short", long, "last"]);
       expect(runs.map(t => Math.round(t.top - first.top))).toEqual([0, 2 * lineHeight, 3 * lineHeight]);
       expect(runs.map(t => Math.round(t.height))).toEqual([first.height, first.height, first.height].map(t => Math.round(t)));
-      expect(Math.round((first.top - box.top) * 2)).toEqual(Math.round(lineHeight - first.height));
+      expect(first.top - box.top).toBeCloseTo((lineHeight - first.height) / 2, 0);
       expect(runs.map(t => Math.round(t.left - box.left))).toEqual([0, 0, 0]);
       expect([Math.round(box.left - container.left), Math.round(box.top - container.top), Math.round(box.width - container.width), Math.round(box.height)])
         .toEqual([0, 0, 0, 4 * lineHeight]);
