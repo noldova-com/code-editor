@@ -40,11 +40,11 @@ export class Resources {
   public static readonly forward: "forward" = "forward";
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
+  public static readonly finalLineBreakPattern: RegExp = /(?:\r\n|\r|\n)$/u;
   public static readonly backgroundSliceMilliseconds: number = 5;
   public static readonly statusSliceMilliseconds: number = 2;
   public static readonly plainSegmentClass: string = "nol-code-editor-plain";
   public static readonly tokenClassPrefix: string = "nol-code-editor-token-";
-  public static readonly textTokenClassPrefix: string = "nol-code-text-token-";
   public static readonly tokenStyleAttribute: string = "data-nol-code-tokens";
   public static readonly rowClassPrefix: string = "nol-code-editor-row-";
   public static readonly foldOpenIcon: string = "expand_more";
@@ -54,6 +54,7 @@ export class Resources {
   public static readonly unchangedWord: string = "unchanged";
   public static readonly keyEnter: string = "Enter";
   public static readonly keyEscape: string = "Escape";
+  public static readonly codeTextLabel: string = "Code";
   public static readonly findLabel: string = "Find";
   public static readonly replaceLabel: string = "Replace";
   public static readonly matchCaseLabel: string = "Match case";
@@ -104,6 +105,8 @@ export class Resources {
   public static readonly codeEditorClass: string = "nol-code-editor";
   public static readonly focusedClass: string = "nol-code-editor-focused";
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
+  public static readonly textOnlyClass: string = "nol-code-editor-text-only";
+  public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
   public static readonly codeTextClass: string = "nol-code-text";
   public static readonly findBarClass: string = "nol-find-bar";
   public static readonly findCommand: string = "editor.action.find";

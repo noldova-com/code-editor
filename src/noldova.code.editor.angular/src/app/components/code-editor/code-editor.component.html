@@ -8,13 +8,15 @@ LICENSE file in the root directory of this source tree.
 <div #scroller class="nol-code-editor-scroller" (scroll)="onScroll()" (mousedown)="onMouseDown($event)" (dragover)="onDragOver($event)"
   (dragleave)="dropCaret.set(null)" (drop)="onDrop($event)">
   <div class="nol-code-editor-sizer" [style.height.px]="height()" [style.--nol-code-editor-digits]="digits()">
-    <div class="nol-code-editor-gutter" aria-hidden="true">
-      <div class="nol-code-editor-numbers" [style.transform]="'translateY(' + offset() + 'px)'">
-        @for (row of rows(); track $index) {
-          <div class="nol-code-editor-line-number" [class]="resources.rowClass(row.kind)">@for (paint of row.paints; track $index) {<span class="nol-code-editor-paint" [style.background]="paint"></span>}@if (paired()) {<span class="nol-code-editor-number">{{ row.otherNumber }}</span>}<span class="nol-code-editor-number">{{ row.number }}</span>@if (marked()) {<span class="nol-code-editor-sign" [style.color]="row.marker?.color ?? null">{{ row.marker?.text ?? resources.empty }}</span>}@if (foldable()) {<span class="nol-code-editor-fold-toggle">@if (row.fold; as fold) {<span class="nol-code-editor-fold-icon material-symbols-rounded" (mousedown)="onFoldToggle($event, fold)">{{ fold.collapsed ? resources.foldClosedIcon : resources.foldOpenIcon }}</span>}</span>}</div>
-        }
+    @if (!textOnly()) {
+      <div class="nol-code-editor-gutter" aria-hidden="true">
+        <div class="nol-code-editor-numbers" [style.transform]="'translateY(' + offset() + 'px)'">
+          @for (row of rows(); track $index) {
+            <div class="nol-code-editor-line-number" [class]="resources.rowClass(row.kind)">@for (paint of row.paints; track $index) {<span class="nol-code-editor-paint" [style.background]="paint"></span>}@if (paired()) {<span class="nol-code-editor-number">{{ row.otherNumber }}</span>}<span class="nol-code-editor-number">{{ row.number }}</span>@if (marked()) {<span class="nol-code-editor-sign" [style.color]="row.marker?.color ?? null">{{ row.marker?.text ?? resources.empty }}</span>}@if (foldable()) {<span class="nol-code-editor-fold-toggle">@if (row.fold; as fold) {<span class="nol-code-editor-fold-icon material-symbols-rounded" (mousedown)="onFoldToggle($event, fold)">{{ fold.collapsed ? resources.foldClosedIcon : resources.foldOpenIcon }}</span>}</span>}</div>
+          }
+        </div>
       </div>
-    </div>
+    }
     @for (shape of barShapes(); track $index) {
       <div class="nol-code-editor-bar" [style.top.px]="shape.top" [style.left.px]="barLeft()" [style.width.px]="barWidth()" [style.background]="shape.bar.background"
         [style.color]="shape.bar.color" (mousedown)="$event.stopPropagation()">@if (shape.bar.icon; as icon) {<span class="nol-code-editor-bar-icon material-symbols-rounded" aria-hidden="true">{{ icon }}</span>}<span class="nol-code-editor-bar-note">{{ shape.bar.note }}</span>@for (action of shape.bar.actions; track action.id) {<button type="button" class="nol-code-editor-action" (click)="onAction(shape.bar, action)">@if (action.icon; as icon) {<span class="nol-code-editor-action-icon material-symbols-rounded" aria-hidden="true">{{ icon }}</span>}{{ action.label }}</button>}</div>

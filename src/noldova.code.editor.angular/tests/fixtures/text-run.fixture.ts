@@ -14,6 +14,7 @@ export class TextRun {
   public readonly color: string;
   public readonly fontSize: string;
   public readonly fontFamily: string;
+  public readonly textDecorationLine: string;
 
   public constructor(text: string, rect: DOMRect, style: CSSStyleDeclaration) {
     this.text = text;
@@ -23,6 +24,7 @@ export class TextRun {
     this.color = style.color;
     this.fontSize = style.fontSize;
     this.fontFamily = style.fontFamily;
+    this.textDecorationLine = style.textDecorationLine;
   }
 
   public static runsOf(host: HTMLElement): readonly TextRun[] {

@@ -53,7 +53,8 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
   styleUrl: "./code-editor.component.css",
   host: {
     "class": Resources.codeEditorClass,
-    [Resources.focusedClassBinding]: "focused()"
+    [Resources.focusedClassBinding]: "focused()",
+    [Resources.textOnlyClassBinding]: "textOnly()"
   }
 })
 export class CodeEditorComponent {
@@ -89,6 +90,7 @@ export class CodeEditorComponent {
   public readonly tabIndents: InputSignal<boolean> = input<boolean>(false);
   public readonly decorations: InputSignal<IReadOnlyList<ICodeDecorations>> = input<IReadOnlyList<ICodeDecorations>>(CodeEditorComponent.NO_DECORATIONS);
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
+  public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
