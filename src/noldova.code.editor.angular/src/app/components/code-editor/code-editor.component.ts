@@ -230,7 +230,7 @@ export class CodeEditorComponent {
       const scroller: HTMLDivElement = this.scroller().nativeElement;
       const observer: ResizeObserver = new ResizeObserver(() => this.measureViewport(scroller));
       observer.observe(scroller);
-      const fontObserver: ResizeObserver = new ResizeObserver(() => this.remeasure(new TextMeasure(probe, content)));
+      const fontObserver: ResizeObserver = new ResizeObserver(() => this.measure.set(new TextMeasure(probe, content)));
       fontObserver.observe(probe);
       this.measureViewport(scroller);
       destroyRef.onDestroy(() => {
@@ -633,12 +633,6 @@ export class CodeEditorComponent {
     });
 
     return shapes;
-  }
-
-  private remeasure(measure: TextMeasure): void {
-    const current: TextMeasure | null = this.measure();
-    if (Object.isNull(current) || !current.equals(measure))
-      this.measure.set(measure);
   }
 
   private measureViewport(scroller: HTMLDivElement): void {

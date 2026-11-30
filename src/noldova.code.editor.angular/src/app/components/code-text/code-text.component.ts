@@ -25,7 +25,12 @@ export class CodeTextComponent {
   public readonly text: InputSignal<string> = input.required<string>();
   public readonly language: InputSignal<string | ILanguageDefinition | null> = input<string | ILanguageDefinition | null>(null);
 
-  protected readonly document: Signal<TextDocument> = computed(() => TextDocument.fromText(this.text().replace(Resources.finalLineBreakPattern, Resources.empty)));
+  protected readonly document: Signal<TextDocument> = computed(() => {
+    const text: string = this.text();
+    const lineBreak: string = Resources.finalLineBreaks.find(t => text.endsWith(t)) ?? Resources.empty;
+
+    return TextDocument.fromText(text.slice(0, text.length - lineBreak.length));
+  });
   protected readonly history: Signal<UndoHistory> = computed(() => new UndoHistory(this.document()));
   protected readonly label: string = Resources.codeTextLabel;
 }
