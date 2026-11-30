@@ -90,6 +90,14 @@ export class EditorFixture {
     return getComputedStyle(this.one(".nol-code-editor-caret")).visibility === "visible";
   }
 
+  public async caretStateAfterAsync(milliseconds: number): Promise<string> {
+    vi.advanceTimersByTime(milliseconds);
+    await this.stableAsync();
+    const caret: HTMLElement = this.one(".nol-code-editor-caret");
+
+    return `${getComputedStyle(caret).visibility} ${caret.classList.contains("nol-code-editor-caret-off") ? "off" : "on"}`;
+  }
+
   public async scrollToAsync(top: number): Promise<void> {
     this.scroller.scrollTop = top;
     this.scroller.dispatchEvent(new Event("scroll"));

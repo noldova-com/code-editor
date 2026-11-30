@@ -375,11 +375,29 @@ describe("CodeEditorComponent", () => {
       const moved: readonly boolean[] = [await view.caretShownAfterAsync(0), await view.caretShownAfterAsync(400), await view.caretShownAfterAsync(100)];
       view.input.blur();
       await view.stableAsync();
-      vi.advanceTimersByTime(750);
-      await view.stableAsync();
+      const blurred: string[] = [];
+      for (let step: number = 0; step < 6; step++)
+        blurred.push(await view.caretStateAfterAsync(250));
 
       expect([blinking, moved, view.carets()]).toEqual([[true, true, false, true, true], [true, true, false], ["0:1>0:1"]]);
-      expect(view.one(".nol-code-editor-caret").classList.contains("nol-code-editor-caret-off")).toBe(false);
+      expect([blurred, vi.getTimerCount()]).toEqual([Array.from({ length: 6 }, () => "hidden on"), 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no blink timer behind when it is destroyed mid-blink", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      view.editor.focus();
+      await view.stableAsync();
+      const hidden: boolean = await view.caretShownAfterAsync(750);
+      const pending: number = vi.getTimerCount();
+      view.fixture.destroy();
+      vi.advanceTimersByTime(1000);
+
+      expect([hidden, pending, vi.getTimerCount()]).toEqual([false, 1, 0]);
     } finally {
       vi.useRealTimers();
     }
