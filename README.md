@@ -42,6 +42,19 @@ A merge view takes a base and two sides, and gives the result after every change
   (resultChange)="result = $event" />
 ```
 
+A text view shows a read-only text, colored by its language, as plain as the text around it; it grows with its text up to the height its container gives it, then scrolls and draws only the lines in view, and with no height limit it draws every line:
+
+```html
+<noldova-code-text [text]="source" language="typescript" style="max-height: 20rem" />
+```
+
+It is the code view with `textOnly`, which shows only the text: no line numbers, caret, focus outline or background, in its container's font size, line height and color.
+A code view can take it too, for a read-only text that keeps the view's own document, selections and scrolling:
+
+```html
+<noldova-code-editor [document]="document" [history]="history" label="Log" [readOnly]="true" [textOnly]="true" />
+```
+
 [documents/ARCHITECTURE.md](documents/ARCHITECTURE.md) describes each view, its inputs and outputs, and the text model.
 
 ## Building from source

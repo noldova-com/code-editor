@@ -27,6 +27,11 @@ export class TextMeasure {
     this.inset = Number.parseFloat(getComputedStyle(content).paddingInlineStart);
   }
 
+  public equals(other: TextMeasure): boolean {
+    return this.lineHeight === other.lineHeight && this.spaceWidth === other.spaceWidth && this.inset === other.inset && this.tabSize === other.tabSize
+      && this.context.font === other.context.font;
+  }
+
   public x(text: string, column: number): number {
     return this.context.measureText(this.expand(text.slice(0, column))).width;
   }

@@ -155,6 +155,23 @@ describe("CodeEditorComponent", () => {
     expect(Math.max(...reads), `Lines read per frame: ${reads.join(", ")}`).toBeLessThan(1000);
   });
 
+  it("measures its font again when its line height or font size changes once it shows, so the caret and the text's height follow", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    view.editor.focus();
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 2))]));
+    await view.stableAsync();
+    const before: number = view.columnLeft(0, 2) - view.columnLeft(0, 0);
+
+    view.host.style.setProperty("--nol-code-editor-line-height", "2rem");
+    view.host.style.setProperty("--nol-code-editor-font-size", "1.5rem");
+    await DomWait.untilAsync("the text grows to three rows of 2rem", () => PageStyle.rem(view.one(".nol-code-editor-sizer").getBoundingClientRect().height) === 6);
+
+    const caret: DOMRect = view.one(".nol-code-editor-caret").getBoundingClientRect();
+    expect([PageStyle.rem(caret.top - view.lineBox(0).top), PageStyle.rem(caret.height), PageStyle.rem(view.lineBox(2).top - view.lineBox(0).top)]).toEqual([0, 2, 4]);
+    expect(caret.left - view.lineBox(0).left).toBeCloseTo(view.columnLeft(0, 2) - view.lineBox(0).left, 1);
+    expect(view.columnLeft(0, 2) - view.columnLeft(0, 0)).toBeGreaterThan(before);
+  });
+
   it("lines up each line's number, text and caret, and keeps the numbers in place when the text scrolls sideways", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(`a\tb\n${"x".repeat(200)}\n\nend`);
     view.editor.focus();

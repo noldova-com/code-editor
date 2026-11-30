@@ -117,6 +117,13 @@ The code view's owner draws on it through a public API of marks over its lines a
   In 0.0.x a decoration's positions are its owner's to move after an edit, as the diff and merge views do by building their layers again.
 - The code view's element takes six public custom properties, each with the kit's value when unset, which the merge view sets on its panes: `--nol-code-editor-font-size`, `--nol-code-editor-line-height`, `--nol-code-editor-gutter-width`, `--nol-code-editor-gutter-end`, `--nol-code-editor-signs` and `--nol-code-editor-inset`: "takes its font size, line height, gutter width and end, signs and text inset from the public custom properties on its element".
 
+## The text view
+
+- `noldova-code-text` shows a read-only text, colored by its language: a read-only code view with `textOnly`, made from the text with one final line break dropped, so a text that ends with a line break shows no empty last line.
+- `textOnly` hides the gutter, the caret, the focus outline, the background and the inset before the text, and takes the font size, line height, color and tab size of its container, so the text looks as the text around it; selection, copy and the find bar stay the code view's.
+- Its height follows its text up to the height its container gives it, as a `height` or `max-height`, and then it scrolls and keeps only the lines in view, and the margin, in the DOM, as the code view does; with no height limit, every line is in view, and so in the DOM.
+- A line longer than the view scrolls sideways inside it, as in the code view.
+
 ## The diff view
 
 - The diff view compares an original and a modified text, side by side or inline, with the modified side editable when its owner allows it.

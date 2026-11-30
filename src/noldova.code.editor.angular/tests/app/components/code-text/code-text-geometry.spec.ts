@@ -24,19 +24,19 @@ describe("CodeTextComponent's geometry", () => {
   const modes: readonly string[] = ["Light", "Dark"];
   const lineHeight: number = 21;
   const long: string = "x".repeat(300);
+  const styles: readonly (readonly [string, string])[] = [["width", "20rem"], ["color", "rgb(1, 2, 3)"], ["font-size", "15px"], ["line-height", `${lineHeight}px`]];
 
   afterEach(() => {
     document.documentElement.removeAttribute(modeAttribute);
+    for (const [name] of styles)
+      document.body.style.removeProperty(name);
   });
 
   const renderAsync = async (text: string, tokenizer: TinyTokenizer | null, last: string): Promise<HTMLElement> => {
+    for (const [name, value] of styles)
+      document.body.style.setProperty(name, value);
     const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(text, tokenizer);
     const host: HTMLElement = fixture.nativeElement;
-    const container: HTMLElement = host.parentElement ?? host;
-    container.style.setProperty("width", "20rem");
-    container.style.setProperty("color", "rgb(1, 2, 3)");
-    container.style.setProperty("font-size", "15px");
-    container.style.setProperty("line-height", `${lineHeight}px`);
     await fixture.whenStable();
     await DomWait.untilAsync(`the text view shows "${last}"`, () => TextRun.runsOf(host).some(t => t.text.endsWith(last)));
 

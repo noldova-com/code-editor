@@ -68,7 +68,8 @@ describe("CodeTextComponent", () => {
     const runs: readonly TextRun[] = await shownAsync(host, "the third line shows", t => t.some(u => u.text === "  b"));
 
     expect(runs.map(t => [t.text, t.color])).toEqual([["a", getComputedStyle(host).color], ["  b", getComputedStyle(host).color]]);
-    expect([Math.round(runs[1].top - runs[0].top), Math.round(host.getBoundingClientRect().height)]).toEqual([Math.round(2 * height), Math.round(3 * height)]);
+    const top: number = runs[0]?.top ?? 0;
+    expect([runs.map(t => Math.round(t.top - top)), Math.round(host.getBoundingClientRect().height)]).toEqual([[0, Math.round(2 * height)], Math.round(3 * height)]);
   });
 
   it("colors every built-in token type with its code color from the kit", async () => {

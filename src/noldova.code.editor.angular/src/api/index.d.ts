@@ -315,7 +315,14 @@ export declare class LineIndex<TItem extends {} | null> {
 /**
  * The `noldova-code-text` component: a read-only block of code, colored by
  * its language and the token types of {@link CodeEditorRegistries}, with no
- * gutter, caret or scrolling of its own.
+ * gutter or caret, in the font size, line height and color it inherits.
+ * It is a read-only `noldova-code-editor` showing only its text, so its
+ * selection, copy and find (Ctrl+F while it has the focus) are the editor's.
+ *
+ * It grows with its text up to the height its container gives it, as a
+ * `height` or `max-height` on the element, then scrolls and draws only the
+ * lines in view, plus a margin, so a large text shows as fast as a small
+ * one. With no height limit it draws every line, however long the text.
  *
  * @example
  * ```ts
@@ -345,24 +352,6 @@ export declare class CodeTextComponent {
    */
   readonly language: InputSignal<string | ILanguageDefinition | null>;
 
-  /**
-   * Creates the view, which Angular does for each `noldova-code-text`
-   * element, and puts the app's token rules in the page.
-   *
-   * @example
-   * ```ts
-   * import { Component } from "@angular/core";
-   * import { CodeTextComponent } from "@noldova/code.editor.angular";
-   *
-   * @Component({
-   *   selector: "app-snippet",
-   *   imports: [CodeTextComponent],
-   *   template: "<noldova-code-text text=\"let a = 1;\" />"
-   * })
-   * export class SnippetComponent {}
-   * ```
-   */
-  constructor();
 }
 
 /**
@@ -1281,6 +1270,33 @@ export declare class CodeEditorComponent {
    * toggle; none when not bound.
    */
   readonly folds: InputSignal<IReadOnlyList<CodeFold>>;
+
+  /**
+   * Whether the view shows only its text: no line numbers, caret, focus
+   * outline or background, no inset before the text, and the font size, line
+   * height, color and tab size of its container; false when not bound. Its
+   * height then follows its text up to the height its container gives it,
+   * rather than filling it, and it still selects, copies and finds.
+   *
+   * @example
+   * ```ts
+   * import { Component } from "@angular/core";
+   * import { TextDocument, UndoHistory } from "@noldova/code.editor";
+   * import { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * @Component({
+   *   selector: "app-log",
+   *   imports: [CodeEditorComponent],
+   *   styles: "noldova-code-editor { max-height: 20rem; }",
+   *   template: "<noldova-code-editor [document]=\"document\" [history]=\"history\" label=\"Log\" [readOnly]=\"true\" [textOnly]=\"true\" />"
+   * })
+   * export class LogComponent {
+   *   protected readonly document: TextDocument = TextDocument.fromText("started\nready");
+   *   protected readonly history: UndoHistory = new UndoHistory(this.document);
+   * }
+   * ```
+   */
+  readonly textOnly: InputSignal<boolean>;
 
   /**
    * Emits the selections, primary first, after every change to the text or

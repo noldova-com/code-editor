@@ -28,8 +28,4 @@ export class CodeTextFixture {
 
     return fixture;
   }
-
-  public static runs(host: HTMLElement): readonly (readonly string[])[] {
-    return [...host.querySelectorAll(".nol-code-text-line")].map(line => [...line.childNodes].filter(t => t.nodeType !== Node.COMMENT_NODE).map(t => t instanceof HTMLElement ? `${t.className}:${t.textContent}` : t.textContent ?? ""));
-  }
 }

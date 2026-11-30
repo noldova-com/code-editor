@@ -224,12 +224,19 @@ export class CodeEditorComponent {
         this.syncInput();
     });
     afterNextRender(() => {
-      this.measure.set(new TextMeasure(this.probe().nativeElement, this.content().nativeElement));
+      const probe: HTMLSpanElement = this.probe().nativeElement;
+      const content: HTMLDivElement = this.content().nativeElement;
+      this.measure.set(new TextMeasure(probe, content));
       const scroller: HTMLDivElement = this.scroller().nativeElement;
       const observer: ResizeObserver = new ResizeObserver(() => this.measureViewport(scroller));
       observer.observe(scroller);
+      const fontObserver: ResizeObserver = new ResizeObserver(() => this.remeasure(new TextMeasure(probe, content)));
+      fontObserver.observe(probe);
       this.measureViewport(scroller);
-      destroyRef.onDestroy(() => observer.disconnect());
+      destroyRef.onDestroy(() => {
+        observer.disconnect();
+        fontObserver.disconnect();
+      });
     });
     destroyRef.onDestroy(() => this.stopDrag?.());
   }
@@ -626,6 +633,12 @@ export class CodeEditorComponent {
     });
 
     return shapes;
+  }
+
+  private remeasure(measure: TextMeasure): void {
+    const current: TextMeasure | null = this.measure();
+    if (Object.isNull(current) || !current.equals(measure))
+      this.measure.set(measure);
   }
 
   private measureViewport(scroller: HTMLDivElement): void {
