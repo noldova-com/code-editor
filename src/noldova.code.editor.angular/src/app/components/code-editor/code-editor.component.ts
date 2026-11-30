@@ -8,8 +8,8 @@
 
 import "@noldova/context.core";
 
-import { afterNextRender, Component, computed, DestroyRef, effect, type ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef,
-  signal, type Signal, viewChild, type WritableSignal } from "@angular/core";
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, type ElementRef, inject, input, type InputSignal, output,
+  type OutputEmitterRef, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
@@ -227,6 +227,10 @@ export class CodeEditorComponent {
       if (Object.isNull(this.composing()))
         this.syncInput();
     });
+    afterRenderEffect(() => {
+      this.scale();
+      untracked(() => this.scrollTo(this.top()));
+    });
     afterNextRender(() => {
       const probe: HTMLSpanElement = this.probe().nativeElement;
       const content: HTMLDivElement = this.content().nativeElement;
@@ -268,7 +272,7 @@ export class CodeEditorComponent {
 
   public scrollTo(top: number): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    const shown: number = Math.min(Math.max(0, top), Math.max(0, this.layout().rowCount * this.lineHeight() - scroller.clientHeight));
+    const shown: number = this.clampedTop(top);
     scroller.scrollTop = this.scale().scrollTopOf(shown);
     this.scrollTop.set(scroller.scrollTop);
     this.top.set(shown);
@@ -288,7 +292,7 @@ export class CodeEditorComponent {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     if (scroller.scrollTop !== this.scrollTop()) {
       this.scrollTop.set(scroller.scrollTop);
-      this.top.set(this.scale().topOf(scroller.scrollTop));
+      this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
     this.scrollLeft.set(scroller.scrollLeft);
     this.scrollChange.emit(this.top());
@@ -608,6 +612,10 @@ export class CodeEditorComponent {
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
     return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+  }
+
+  private clampedTop(top: number): number {
+    return Math.min(Math.max(0, top), Math.max(0, this.layout().rowCount * this.lineHeight() - this.scroller().nativeElement.clientHeight));
   }
 
   private rowTop(row: number): number {
