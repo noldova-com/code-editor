@@ -10,33 +10,32 @@ import "@noldova/context.core";
 
 import { BinarySearchService } from "@noldova/context.collections";
 
+import { Resources } from "../../resources.js";
 import { Required } from "../../services/required.js";
 
 export class LineChunk {
   public length: number;
   private source: string | null;
-  private starts: readonly number[];
-  private textEnds: readonly number[];
+  private starts: readonly number[] = [];
+  private textEnds: readonly number[] = [];
   private lineTexts: string[];
   private lineEndings: string[];
   private count: number;
 
-  private constructor(source: string | null, starts: readonly number[], textEnds: readonly number[], texts: string[], endings: string[]) {
+  private constructor(source: string | null, count: number, texts: string[], endings: string[]) {
     this.source = source;
-    this.starts = starts;
-    this.textEnds = textEnds;
     this.lineTexts = texts;
     this.lineEndings = endings;
-    this.count = Object.isNull(source) ? texts.length : textEnds.length;
+    this.count = count;
     this.length = Object.isNull(source) ? LineChunk.measure(texts, endings) : source.length;
   }
 
   public static ofLines(texts: string[], endings: string[]): LineChunk {
-    return new LineChunk(null, [], [], texts, endings);
+    return new LineChunk(null, texts.length, texts, endings);
   }
 
-  public static ofSource(source: string, starts: readonly number[], textEnds: readonly number[]): LineChunk {
-    return new LineChunk(source, starts, textEnds, [], []);
+  public static ofSource(source: string, lineCount: number): LineChunk {
+    return new LineChunk(source, lineCount, [], []);
   }
 
   public get lineCount(): number {
@@ -58,6 +57,7 @@ export class LineChunk {
   public textAt(line: number): string {
     if (Object.isNull(this.source))
       return Required.at(this.lineTexts, line);
+    this.index(this.source);
 
     return this.source.slice(Required.at(this.starts, line), Required.at(this.textEnds, line));
   }
@@ -65,6 +65,7 @@ export class LineChunk {
   public endingAt(line: number): string {
     if (Object.isNull(this.source))
       return Required.at(this.lineEndings, line);
+    this.index(this.source);
 
     return this.source.slice(Required.at(this.textEnds, line), Required.at(this.starts, line + 1));
   }
@@ -88,8 +89,11 @@ export class LineChunk {
   }
 
   public offsetOf(line: number): number {
-    if (!Object.isNull(this.source))
+    if (!Object.isNull(this.source)) {
+      this.index(this.source);
+
       return Required.at(this.starts, line);
+    }
     let offset: number = 0;
     for (let index = 0; index < line; index++)
       offset += Required.at(this.lineTexts, index).length + Required.at(this.lineEndings, index).length;
@@ -98,8 +102,11 @@ export class LineChunk {
   }
 
   public lineAt(offset: number): number {
-    if (!Object.isNull(this.source))
+    if (!Object.isNull(this.source)) {
+      this.index(this.source);
+
       return Math.min(BinarySearchService.floorIndex(this.starts, offset), this.count - 1);
+    }
     let rest: number = offset;
     let line: number = 0;
     let length: number = Required.at(this.lineTexts, 0).length + Required.at(this.lineEndings, 0).length;
@@ -126,6 +133,34 @@ export class LineChunk {
     this.starts = [];
     this.textEnds = [];
     this.source = null;
+  }
+
+  private index(source: string): void {
+    if (this.starts.length > 0)
+      return;
+    const starts: number[] = [];
+    const textEnds: number[] = [];
+    let start: number = 0;
+    let feed: number = source.indexOf(Resources.lineFeed);
+    let carriage: number = source.indexOf(Resources.carriageReturn);
+    while (feed !== -1 || carriage !== -1) {
+      const at: number = carriage === -1 || (feed !== -1 && feed < carriage) ? feed : carriage;
+      const ending: string = at === feed ? Resources.lineFeed : feed === at + 1 ? Resources.carriageReturnLineFeed : Resources.carriageReturn;
+      starts.push(start);
+      textEnds.push(at);
+      start = at + ending.length;
+      if (feed !== -1 && feed < start)
+        feed = source.indexOf(Resources.lineFeed, start);
+      if (carriage !== -1 && carriage < start)
+        carriage = source.indexOf(Resources.carriageReturn, start);
+    }
+    if (textEnds.length < this.count) {
+      starts.push(start);
+      textEnds.push(source.length);
+    }
+    starts.push(source.length);
+    this.starts = starts;
+    this.textEnds = textEnds;
   }
 
   private static measure(texts: readonly string[], endings: readonly string[]): number {

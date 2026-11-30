@@ -262,8 +262,7 @@ export class TextDocument {
 
   private static *chunksOf(text: string): Generator<void, LineChunk[]> {
     const chunks: LineChunk[] = [];
-    let starts: number[] = [];
-    let textEnds: number[] = [];
+    let lines: number = 0;
     let chunkStart: number = 0;
     let start: number = 0;
     let sliceEnd: number = Resources.openSliceLength;
@@ -272,18 +271,15 @@ export class TextDocument {
     while (feed !== -1 || carriage !== -1) {
       const at: number = carriage === -1 || (feed !== -1 && feed < carriage) ? feed : carriage;
       const ending: string = at === feed ? Resources.lineFeed : feed === at + 1 ? Resources.carriageReturnLineFeed : Resources.carriageReturn;
-      starts.push(start - chunkStart);
-      textEnds.push(at - chunkStart);
+      lines++;
       start = at + ending.length;
       if (feed !== -1 && feed < start)
         feed = text.indexOf(Resources.lineFeed, start);
       if (carriage !== -1 && carriage < start)
         carriage = text.indexOf(Resources.carriageReturn, start);
-      if (textEnds.length === Resources.chunkLines) {
-        starts.push(start - chunkStart);
-        chunks.push(LineChunk.ofSource(text.slice(chunkStart, start), starts, textEnds));
-        starts = [];
-        textEnds = [];
+      if (lines === Resources.chunkLines) {
+        chunks.push(LineChunk.ofSource(text.slice(chunkStart, start), lines));
+        lines = 0;
         chunkStart = start;
       }
       if (start >= sliceEnd) {
@@ -291,9 +287,7 @@ export class TextDocument {
         sliceEnd = start + Resources.openSliceLength;
       }
     }
-    starts.push(start - chunkStart, text.length - chunkStart);
-    textEnds.push(text.length - chunkStart);
-    chunks.push(LineChunk.ofSource(text.slice(chunkStart), starts, textEnds));
+    chunks.push(LineChunk.ofSource(text.slice(chunkStart), lines + 1));
 
     return chunks;
   }

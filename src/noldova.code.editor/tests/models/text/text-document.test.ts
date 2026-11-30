@@ -280,6 +280,22 @@ export class TextDocumentTests {
   }
 
   @TestMethod
+  public opensADocumentWithoutFindingWhereItsLinesStartAndFindsThemOnlyInTheChunkALineIsReadFrom(): void {
+    const text: string = ReferenceText.lines(100_000);
+
+    const watch: ChunkWatch = new ChunkWatch();
+    const read: readonly string[] = watch.whileReading(() => {
+      const document: TextDocument = TextDocument.fromText(text);
+      const opened: number = watch.indexedChunks.size;
+
+      return [String(opened), document.lineText(70_000), document.lineText(70_001), document.lineEnding(70_001), String(document.offsetAt(new TextPosition(70_001, 2)) - document.offsetAt(new TextPosition(70_000, 0)))];
+    });
+
+    Expect.same(["0", "line 70000", "line 70001", "\n", String("line 70000\n".length + 2)], read);
+    Assert.areEqual(1, watch.indexedChunks.size);
+  }
+
+  @TestMethod
   public async opensATextInSlicesPausingBetweenThemAndBeforeItReturnsIntoTheSameDocumentAsOpeningItAtOnce(): Promise<void> {
     const texts: readonly string[] = ["", "a\r\nb\rc\n", "x\n".repeat(512), ReferenceText.lines(100_000)];
     const pauses: number[] = [];

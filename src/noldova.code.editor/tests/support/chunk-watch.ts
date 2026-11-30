@@ -11,14 +11,15 @@ import { LineChunk } from "@noldova/code.editor/models/text/line-chunk.js";
 export class ChunkWatch {
   public readonly sourceLengths: number[] = [];
   public readonly replacedLineCounts: number[] = [];
+  public readonly indexedChunks: Set<LineChunk> = new Set<LineChunk>();
 
   public whileOpening<T>(work: () => T): T {
     const ofSource: typeof LineChunk.ofSource = LineChunk.ofSource;
     const lengths: number[] = this.sourceLengths;
-    LineChunk.ofSource = (source: string, starts: readonly number[], textEnds: readonly number[]): LineChunk => {
+    LineChunk.ofSource = (source: string, lineCount: number): LineChunk => {
       lengths.push(source.length);
 
-      return ofSource.call(LineChunk, source, starts, textEnds);
+      return ofSource.call(LineChunk, source, lineCount);
     };
     try {
       return work();
@@ -40,6 +41,21 @@ export class ChunkWatch {
     }
     finally {
       LineChunk.prototype.replace = replace;
+    }
+  }
+
+  public whileReading<T>(work: () => T): T {
+    const index: LineChunk["index"] = LineChunk.prototype.index;
+    const chunks: Set<LineChunk> = this.indexedChunks;
+    LineChunk.prototype.index = function (this: LineChunk, source: string): void {
+      chunks.add(this);
+      index.call(this, source);
+    };
+    try {
+      return work();
+    }
+    finally {
+      LineChunk.prototype.index = index;
     }
   }
 }

@@ -110,7 +110,8 @@ describe("CodeTextComponent with a height limit", () => {
   });
 
   it("shows the first screen of a 64 MiB text, and the screen a scroll to its end and back reaches, each within the timing limit, reading only the lines in view", async () => {
-    const text: string = `line 0\n${"const value = 0; let other = 1;\n".repeat(Math.ceil(64 * 1024 * 1024 / 32))}last line`;
+    const rows: readonly string[] = Array.from({ length: Math.ceil(64 * 1024 * 1024 / 32) }, () => "const value = 0; let other = 1;");
+    const text: string = ["line 0", ...rows, "last line"].join("\n");
     const limit: number = SCREEN_BUDGET_MILLISECONDS * TIMING_LIMIT_FACTOR;
     const reads: MockInstance<(line: number) => string> = vi.spyOn(TextDocument.prototype, "lineText");
     try {
