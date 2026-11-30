@@ -231,12 +231,15 @@ export class TextDocumentTests {
       const breaks: readonly string[] = [...text.matchAll(/\r\n|\r|\n/g)].map(t => t[0]);
       Assert.areEqual(text, document.text());
       Assert.areEqual(lines.length, document.lineCount);
+      let start: number = 0;
       for (const [line, expected] of lines.entries()) {
-        const start: number = ReferenceText.offsetAt(text, new TextPosition(line, 0));
-        Expect.same([expected, breaks[line] ?? "", start], [document.lineText(line), document.lineEnding(line), document.offsetAt(new TextPosition(line, 0))]);
-        for (let column: number = 0; column <= expected.length + Math.max((breaks[line] ?? "").length - 1, 0); column++)
+        const ending: string = breaks[line] ?? "";
+        Expect.same([expected, ending, start], [document.lineText(line), document.lineEnding(line), document.offsetAt(new TextPosition(line, 0))]);
+        for (let column: number = 0; column <= expected.length + Math.max(ending.length - 1, 0); column++)
           Assert.isTrue(document.positionAt(start + column).equals(new TextPosition(line, Math.min(column, expected.length))));
+        start += expected.length + ending.length;
       }
+      Assert.areEqual(text.length, start);
     };
 
     check();

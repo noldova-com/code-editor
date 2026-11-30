@@ -1,0 +1,101 @@
+/**
+ * @license
+ * Copyright (c) Noldova.
+ *
+ * This source code is licensed under the license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
+
+import { ScriptRunner } from "./fixtures/script-runner.fixture.js";
+
+@TestClass
+export class TestTimesTests {
+  private static readonly DIRECTORY_PREFIX: string = "noldova-test-times-";
+  private static readonly DRIVER: string = `
+    const [scriptsUrl, mode, ...arguments_] = process.argv.slice(1);
+    const { default: CommandFailedException } = await import(new URL("command-failed.exception.ts", scriptsUrl).href);
+    const { default: TestTimes } = await import(new URL("test-times.ts", scriptsUrl).href);
+    const attempt = async action => {
+      try {
+        console.log(String(await action()));
+      }
+      catch (exception) {
+        if (!(exception instanceof CommandFailedException))
+          throw exception;
+        console.log("failed: " + exception.message);
+      }
+    };
+    if (mode === "factors")
+      for (const value of JSON.parse(arguments_[0]))
+        await attempt(() => TestTimes.readLimitFactor(value ?? undefined));
+    else
+      await attempt(async () => (await TestTimes.checkAsync(arguments_[0], arguments_[1], Number(arguments_[2]))).join("\\n"));
+  `;
+  private static readonly README_FILE_NAME: string = "README.md";
+  private static readonly README: string = "# Checks\n\nTest files slower than the timing check's budget:\n\n| File | Time | Why |\n|---|---|---|\n| `pkg/slow.test.js` | 2500 ms | It reads a large file. |\n";
+  private static readonly REMOVAL_RETRIES: number = 5;
+  private static readonly RESULTS_FILE_NAME: string = "test-results.json";
+
+  @TestMethod
+  public async readsTheLimitFactorAsANumberOfAtLeastOneAsync(): Promise<void> {
+    const output = await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["factors", JSON.stringify(["2", "1", "1.5", null, "", "x", "0.5", "Infinity"])]);
+
+    const reason = "not a number of at least 1; the timing check fails a file only over that many times its budget, and CI sets it to 2.";
+    Assert.areEqual(["2", "1", "1.5", `failed: NOLDOVA_TIMING_LIMIT_FACTOR is not set, ${reason}`, `failed: NOLDOVA_TIMING_LIMIT_FACTOR is "", ${reason}`,
+      `failed: NOLDOVA_TIMING_LIMIT_FACTOR is "x", ${reason}`, `failed: NOLDOVA_TIMING_LIMIT_FACTOR is "0.5", ${reason}`, `failed: NOLDOVA_TIMING_LIMIT_FACTOR is "Infinity", ${reason}`].join("\n"), output);
+  }
+
+  @TestMethod
+  public async passesAFileWithinTheFactorTimesItsBudgetOrItsListedTimeAndFailsOneOverItAsync(): Promise<void> {
+    const records = [TestTimesTests.record("fast.test.js", 1_200), TestTimesTests.record("fast.test.js", 700), TestTimesTests.record("slow.test.js", 4_900)];
+    const overRecords = [...records, TestTimesTests.record("fast.test.js", 200)];
+
+    const within = await TestTimesTests.checkAsync(records, 2);
+    const over = await TestTimesTests.checkAsync(overRecords, 2);
+    const overWithAWiderFactor = await TestTimesTests.checkAsync(overRecords, 3);
+
+    Assert.areEqual("Within: pkg/slow.test.js, median 4900 ms, limit 5000 ms.\nTimed 2 test files over 1 runs; 0 over their limit, 0 listed but within the budget.", within);
+    Assert.areEqual("failed: Over: pkg/fast.test.js, median 2100 ms, limit 2000 ms.\nWithin: pkg/slow.test.js, median 4900 ms, limit 5000 ms.\nTimed 2 test files over 1 runs; 1 over their limit, 0 listed but within the budget.", over);
+    Assert.areEqual("Within: pkg/slow.test.js, median 4900 ms, limit 7500 ms.\nTimed 2 test files over 1 runs; 0 over their limit, 0 listed but within the budget.", overWithAWiderFactor);
+  }
+
+  @TestMethod
+  public async refusesToJudgeWithoutTheTimesNpmTestRecordsAsync(): Promise<void> {
+    await TestTimesTests.useFolderAsync(async directory => {
+      const resultsFile = path.join(directory, TestTimesTests.RESULTS_FILE_NAME);
+      const output = await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", resultsFile, path.join(directory, TestTimesTests.README_FILE_NAME), "2"]);
+
+      Assert.areEqual(`failed: ${resultsFile} is missing; run npm test first, which records the times the timing check judges.`, output);
+    });
+  }
+
+  private static record(filePath: string, durationMilliseconds: number): object {
+    return { packageName: "pkg", filePath, className: "Tests", methodName: "test", outcome: "Passed", durationMilliseconds };
+  }
+
+  private static async checkAsync(records: readonly object[], limitFactor: number): Promise<string> {
+    return await TestTimesTests.useFolderAsync(async directory => {
+      const resultsFile = path.join(directory, TestTimesTests.RESULTS_FILE_NAME);
+      const readmeFile = path.join(directory, TestTimesTests.README_FILE_NAME);
+      await writeFile(resultsFile, JSON.stringify(records));
+      await writeFile(readmeFile, TestTimesTests.README);
+      return await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", resultsFile, readmeFile, String(limitFactor)]);
+    });
+  }
+
+  private static async useFolderAsync<T>(useAsync: (directory: string) => Promise<T>): Promise<T> {
+    const directory = await mkdtemp(path.join(tmpdir(), TestTimesTests.DIRECTORY_PREFIX));
+    try {
+      return await useAsync(directory);
+    }
+    finally {
+      await rm(directory, { recursive: true, force: true, maxRetries: TestTimesTests.REMOVAL_RETRIES });
+    }
+  }
+}
