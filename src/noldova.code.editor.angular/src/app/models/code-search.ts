@@ -54,7 +54,7 @@ export class CodeSearch {
   }
 
   public static shapesOf(results: SearchResults, document: TextDocument, layout: RowLayout, rows: readonly number[], measure: TextMeasure,
-    current: TextRange): readonly MatchShape[] {
+    current: TextRange, shift: number): readonly MatchShape[] {
     const shapes: MatchShape[] = [];
     for (const row of rows) {
       const item: LayoutRow = layout.rowAt(row);
@@ -63,7 +63,7 @@ export class CodeSearch {
       const text: string = document.lineText(item.line);
       for (const match of results.matchesIn(item.line, item.line + 1)) {
         const left: number = measure.x(text, match.start.column);
-        shapes.push(new MatchShape(row * measure.lineHeight, left, measure.x(text, match.end.column) - left, match.equals(current)));
+        shapes.push(new MatchShape(row * measure.lineHeight - shift, left, measure.x(text, match.end.column) - left, match.equals(current)));
       }
     }
 
