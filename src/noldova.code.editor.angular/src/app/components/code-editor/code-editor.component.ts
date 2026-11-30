@@ -36,6 +36,7 @@ import type { LayoutRow } from "../../models/rows/layout-row.ts";
 import type { MatchShape } from "../../models/shapes/match-shape.ts";
 import { RowBuilder } from "../../models/rows/row-builder.ts";
 import { RowLayout } from "../../models/rows/row-layout.ts";
+import { ScrollScale } from "../../models/scroll-scale.ts";
 import { TextMeasure } from "../../models/text-measure.ts";
 import { CodeEditorView } from "../../models/code-editor-view.ts";
 import { BackgroundTicker } from "../../services/background-ticker.ts";
@@ -114,19 +115,22 @@ export class CodeEditorComponent {
     return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds());
   });
   protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks));
-  protected readonly height: Signal<number> = computed(() => this.layout().rowCount * this.lineHeight());
+  private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
+  protected readonly height: Signal<number> = computed(() => this.scale().height);
+  private readonly top: WritableSignal<number> = signal<number>(0);
+  private readonly shift: Signal<number> = computed(() => this.top() - this.scrollTop());
   protected readonly digits: Signal<number> = computed(() => String(this.plan().largestNumber).length);
   protected readonly firstRow: Signal<number> = computed(() => {
     const lineHeight: number = this.lineHeight();
 
-    return lineHeight === 0 ? 0 : Math.max(0, Math.floor(this.scrollTop() / lineHeight) - Resources.marginLines);
+    return lineHeight === 0 ? 0 : Math.max(0, Math.floor(this.top() / lineHeight) - Resources.marginLines);
   });
   protected readonly lastRow: Signal<number> = computed(() => {
     const lineHeight: number = this.lineHeight();
 
-    return lineHeight === 0 ? 0 : Math.min(this.layout().rowCount, Math.ceil((this.scrollTop() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
+    return lineHeight === 0 ? 0 : Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
-  protected readonly offset: Signal<number> = computed(() => this.firstRow() * this.lineHeight());
+  protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
   protected readonly foldable: Signal<boolean> = computed(() => this.folds().any());
@@ -255,8 +259,10 @@ export class CodeEditorComponent {
 
   public scrollTo(top: number): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    scroller.scrollTop = top;
+    const shown: number = Math.min(Math.max(0, top), Math.max(0, this.layout().rowCount * this.lineHeight() - scroller.clientHeight));
+    scroller.scrollTop = this.scale().scrollTopOf(shown);
     this.scrollTop.set(scroller.scrollTop);
+    this.top.set(shown);
   }
 
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
@@ -270,10 +276,13 @@ export class CodeEditorComponent {
   }
 
   protected onScroll(): void {
-    const top: number = this.scroller().nativeElement.scrollTop;
-    this.scrollTop.set(top);
-    this.scrollLeft.set(this.scroller().nativeElement.scrollLeft);
-    this.scrollChange.emit(top);
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    if (scroller.scrollTop !== this.scrollTop()) {
+      this.scrollTop.set(scroller.scrollTop);
+      this.top.set(this.scale().topOf(scroller.scrollTop));
+    }
+    this.scrollLeft.set(scroller.scrollLeft);
+    this.scrollChange.emit(this.top());
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
@@ -523,7 +532,7 @@ export class CodeEditorComponent {
     this.selections();
     const rows: readonly number[] = Array.from({ length: this.lastRow() - this.firstRow() }, (_, i) => this.firstRow() + i);
 
-    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary));
+    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift());
   }
 
   private changed(): void {
@@ -538,16 +547,16 @@ export class CodeEditorComponent {
       return;
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     const caret: CodeShape = this.caretOf(this.session().primary);
-    if (caret.top < scroller.scrollTop)
-      scroller.scrollTop = caret.top;
-    else if (caret.top + caret.height > scroller.scrollTop + scroller.clientHeight)
-      scroller.scrollTop = caret.top + caret.height - scroller.clientHeight;
+    const top: number = caret.top + this.shift();
+    if (top < this.top())
+      this.scrollTo(top);
+    else if (top + caret.height > this.top() + scroller.clientHeight)
+      this.scrollTo(top + caret.height - scroller.clientHeight);
     const start: number = this.content().nativeElement.offsetLeft + measure.inset;
     if (caret.left < scroller.scrollLeft)
       scroller.scrollLeft = caret.left;
     else if (start + caret.left + measure.spaceWidth > scroller.scrollLeft + scroller.clientWidth)
       scroller.scrollLeft = start + caret.left + measure.spaceWidth - scroller.clientWidth;
-    this.scrollTop.set(scroller.scrollTop);
   }
 
   private syncInput(): void {
@@ -589,7 +598,11 @@ export class CodeEditorComponent {
     const layout: RowLayout = this.layout();
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
-    return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top) / Required.value(this.measure()).lineHeight))));
+    return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+  }
+
+  private rowTop(row: number): number {
+    return row * this.lineHeight() - this.shift();
   }
 
   private isShown(row: number): boolean {
@@ -619,7 +632,7 @@ export class CodeEditorComponent {
     this.rows().forEach((row, index) => {
       for (const span of row.spans) {
         const left: number = measure.x(row.text, span.start);
-        shapes.push(new ChangeShape((this.firstRow() + index) * measure.lineHeight, left, measure.x(row.text, span.end) - left, span.background));
+        shapes.push(new ChangeShape(this.rowTop(this.firstRow() + index), left, measure.x(row.text, span.end) - left, span.background));
       }
     });
 
@@ -635,7 +648,7 @@ export class CodeEditorComponent {
     const shapes: BarShape[] = [];
     this.rows().forEach((row, index) => {
       if (!Object.isNull(row.bar))
-        shapes.push(new BarShape((this.firstRow() + index) * this.lineHeight(), row.bar));
+        shapes.push(new BarShape(this.rowTop(this.firstRow() + index), row.bar));
     });
 
     return shapes;
@@ -660,7 +673,7 @@ export class CodeEditorComponent {
         const left: number = line === range.start.line ? measure.x(text, range.start.column) : 0;
         const right: number = line === range.end.line ? measure.x(text, range.end.column) : measure.x(text, text.length) + measure.spaceWidth;
         if (right > left)
-          shapes.push(new CodeShape(row * lineHeight, left, right - left, lineHeight));
+          shapes.push(new CodeShape(this.rowTop(row), left, right - left, lineHeight));
       }
     }
 
@@ -689,7 +702,7 @@ export class CodeEditorComponent {
     const measure: TextMeasure | null = this.measure();
     const left: number = Object.isNull(measure) ? 0 : measure.x(this.document().lineText(selection.head.line), selection.head.column);
 
-    return new CodeShape(this.layout().rowOfLine(selection.head.line) * this.lineHeight(), left, 0, this.lineHeight());
+    return new CodeShape(this.rowTop(this.layout().rowOfLine(selection.head.line)), left, 0, this.lineHeight());
   }
 
   private static isText(data: DataTransfer): boolean {
