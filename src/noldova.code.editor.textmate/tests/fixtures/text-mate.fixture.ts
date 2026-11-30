@@ -9,7 +9,7 @@
 import { Assert } from "@noldova/context.testing";
 
 import { EditorRegistries, type ILineTokenizer, Required } from "@noldova/code.editor";
-import { TextMateContribution } from "@noldova/code.editor.textmate";
+import { TextMateContribution, TextMateLanguages } from "@noldova/code.editor.textmate";
 
 export class TextMateFixture {
   public static registries(): EditorRegistries {
@@ -17,6 +17,17 @@ export class TextMateFixture {
     registries.add(new TextMateContribution());
 
     return registries;
+  }
+
+  public static async loadsLanguagesAsync(part: number, parts: number): Promise<void> {
+    const registries = TextMateFixture.registries();
+    const definitions = TextMateLanguages.definitions.toArray();
+    const size = Math.ceil(definitions.length / parts);
+
+    for (const language of definitions.slice(part * size, (part + 1) * size)) {
+      const tokenizer = await TextMateFixture.tokenizerAsync(registries, language.id);
+      Assert.areEqual(false, tokenizer.tokenizeLine("x", tokenizer.initialState).endState.equals(tokenizer.initialState), language.id);
+    }
   }
 
   public static async tokenizerAsync(registries: EditorRegistries, name: string): Promise<ILineTokenizer> {
