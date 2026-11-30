@@ -16,6 +16,7 @@ import { ScriptRunner } from "./fixtures/script-runner.fixture.js";
 
 @TestClass
 export class TestTimesTests {
+  private static readonly CASE_END: string = "-- end of case --";
   private static readonly DIRECTORY_PREFIX: string = "noldova-test-times-";
   private static readonly DRIVER: string = `
     const [scriptsUrl, mode, ...arguments_] = process.argv.slice(1);
@@ -35,7 +36,10 @@ export class TestTimesTests {
       for (const value of JSON.parse(arguments_[0]))
         await attempt(() => TestTimes.readLimitFactor(value ?? undefined));
     else
-      await attempt(async () => (await TestTimes.checkAsync(arguments_[0], arguments_[1], Number(arguments_[2]))).join("\\n"));
+      for (const [resultsFile, readmeFile, limitFactor] of JSON.parse(arguments_[0])) {
+        await attempt(async () => (await TestTimes.checkAsync(resultsFile, readmeFile, limitFactor)).join("\\n"));
+        console.log("${TestTimesTests.CASE_END}");
+      }
   `;
   private static readonly README_FILE_NAME: string = "README.md";
   private static readonly README: string = "# Checks\n\nTest files slower than the timing check's budget:\n\n| File | Time | Why |\n|---|---|---|\n| `pkg/slow.test.js` | 2500 ms | It reads a large file. |\n";
@@ -56,9 +60,7 @@ export class TestTimesTests {
     const records = [TestTimesTests.record("fast.test.js", 1_200), TestTimesTests.record("fast.test.js", 700), TestTimesTests.record("slow.test.js", 4_900)];
     const overRecords = [...records, TestTimesTests.record("fast.test.js", 200)];
 
-    const within = await TestTimesTests.checkAsync(records, 2);
-    const over = await TestTimesTests.checkAsync(overRecords, 2);
-    const overWithAWiderFactor = await TestTimesTests.checkAsync(overRecords, 3);
+    const [within, over, overWithAWiderFactor] = await TestTimesTests.checkAsync([[records, 2], [overRecords, 2], [overRecords, 3]]);
 
     Assert.areEqual("Within: pkg/slow.test.js, median 4900 ms, limit 5000 ms.\nTimed 2 test files over 1 runs; 0 over their limit, 0 listed but within the budget.", within);
     Assert.areEqual("failed: Over: pkg/fast.test.js, median 2100 ms, limit 2000 ms.\nWithin: pkg/slow.test.js, median 4900 ms, limit 5000 ms.\nTimed 2 test files over 1 runs; 1 over their limit, 0 listed but within the budget.", over);
@@ -69,9 +71,9 @@ export class TestTimesTests {
   public async refusesToJudgeWithoutTheTimesNpmTestRecordsAsync(): Promise<void> {
     await TestTimesTests.useFolderAsync(async directory => {
       const resultsFile = path.join(directory, TestTimesTests.RESULTS_FILE_NAME);
-      const output = await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", resultsFile, path.join(directory, TestTimesTests.README_FILE_NAME), "2"]);
+      const output = await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", JSON.stringify([[resultsFile, path.join(directory, TestTimesTests.README_FILE_NAME), 2]])]);
 
-      Assert.areEqual(`failed: ${resultsFile} is missing; run npm test first, which records the times the timing check judges.`, output);
+      Assert.areEqual(`failed: ${resultsFile} is missing; run npm test first, which records the times the timing check judges.\n${TestTimesTests.CASE_END}`, output);
     });
   }
 
@@ -79,13 +81,19 @@ export class TestTimesTests {
     return { packageName: "pkg", filePath, className: "Tests", methodName: "test", outcome: "Passed", durationMilliseconds };
   }
 
-  private static async checkAsync(records: readonly object[], limitFactor: number): Promise<string> {
+  private static async checkAsync(cases: readonly (readonly [readonly object[], number])[]): Promise<readonly string[]> {
     return await TestTimesTests.useFolderAsync(async directory => {
-      const resultsFile = path.join(directory, TestTimesTests.RESULTS_FILE_NAME);
       const readmeFile = path.join(directory, TestTimesTests.README_FILE_NAME);
-      await writeFile(resultsFile, JSON.stringify(records));
       await writeFile(readmeFile, TestTimesTests.README);
-      return await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", resultsFile, readmeFile, String(limitFactor)]);
+      const runs: [string, string, number][] = [];
+      for (const [index, [records, limitFactor]] of cases.entries()) {
+        const resultsFile = path.join(directory, `${index}-${TestTimesTests.RESULTS_FILE_NAME}`);
+        await writeFile(resultsFile, JSON.stringify(records));
+        runs.push([resultsFile, readmeFile, limitFactor]);
+      }
+      const output = await ScriptRunner.runAsync(TestTimesTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, ["check", JSON.stringify(runs)]);
+
+      return output.split(`\n${TestTimesTests.CASE_END}`).map(t => t.trim()).filter(t => t.length > 0);
     });
   }
 

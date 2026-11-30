@@ -64,9 +64,9 @@ One file is slower than the budget: it loads and compiles the grammar of each of
 
 Test files slower than the timing check's budget:
 
-| Test file | Time |
-|---|---|
-| `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 2500 ms |
+| Test file | Time | Why |
+|---|---|---|
+| `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 2500 ms | It loads and compiles every default language's grammar; accepted by LEAD, Nov 30. |
 
 `npm run perf`, after `npm run build`, measures the editor in headless Chromium, with Angular in production mode, and prints one table of each case's median and slowest time: opening a 1,000,000-line document plain and highlighted, the first highlighted open with a new tokenizer apart, a keypress in its middle and each scroll frame from top to bottom, both until painted and the work before the frame, searching it until the first matches show, both the work before the frame and until painted, and until it counts the last, and a diff of two 100,000-line documents in a worker until the changes show; it runs the Angular packages' `tests/perf` files, each of which writes its samples as JSON into `_build/perf`, reads them back, fails nothing on a slow figure but fails on a case with no samples, and isn't a CI check.
 The entry points live in `scripts/`, the same scripts as CONTEXT's.
