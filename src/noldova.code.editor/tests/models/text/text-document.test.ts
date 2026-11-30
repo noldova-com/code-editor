@@ -13,8 +13,10 @@ import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 import { EditsOverlapException, TextDocument, TextEdit, TextPosition, TextRange } from "@noldova/code.editor";
 
 import { ReferenceText } from "../../fixtures/reference-text.fixture.js";
+import { SeededRandom } from "../../fixtures/seeded-random.fixture.js";
 import { TextDocumentFixture } from "../../fixtures/text-document.fixture.js";
 import { ChannelWatch } from "../../support/channel-watch.js";
+import { ChunkWatch } from "../../support/chunk-watch.js";
 import { Expect } from "../../support/expect.js";
 
 @TestClass
@@ -188,5 +190,140 @@ export class TextDocumentTests {
     Assert.areEqual(7, watch.made);
     Assert.areEqual(7, watch.closed);
     Assert.isTrue(watch.tasks >= 6, `${watch.tasks} tasks ran during the 7 pauses.`);
+  }
+
+  @TestMethod
+  public splitsAChunkThatGrowsPastItsSize(): void {
+    const text = ReferenceText.lines(2000);
+    const document = TextDocument.fromText(text);
+    const inserted = TextDocumentFixture.edit(10, 0, 10, 0, `${ReferenceText.lines(600)}\n`);
+
+    document.apply(new List([inserted]));
+
+    TextDocumentFixture.checkLines(document, ReferenceText.replace(text, inserted));
+  }
+
+  @TestMethod
+  public dropsTheChunksAnEditEmptiesAndTrimsTheNext(): void {
+    const text = ReferenceText.lines(2000);
+    const document = TextDocument.fromText(text);
+    const removed = TextDocumentFixture.edit(10, 2, 1500, 3, "");
+
+    document.apply(new List([removed]));
+
+    TextDocumentFixture.checkLines(document, ReferenceText.replace(text, removed));
+  }
+
+  @TestMethod
+  public mergesAChunkThatShrinksBelowAQuarterOfItsSizeIntoTheNextWhenTheyFit(): void {
+    const text = ReferenceText.lines(700);
+    const document = TextDocument.fromText(text);
+    const removed = TextDocumentFixture.edit(0, 0, 450, 0, "");
+
+    document.apply(new List([removed]));
+
+    TextDocumentFixture.checkLines(document, ReferenceText.replace(text, removed));
+    document.apply(new List([TextDocumentFixture.edit(10, 0, 10, 0, "x")]));
+    Assert.areEqual("xline 460", document.lineText(10));
+  }
+
+  @TestMethod
+  public keepsASmallChunkWhenItIsTheLastOneOrTheNextIsTooFull(): void {
+    const text = ReferenceText.lines(1100);
+    const document = TextDocument.fromText(text);
+    const last = TextDocumentFixture.edit(1060, 0, 1099, 0, "");
+    const first = TextDocumentFixture.edit(0, 0, 450, 0, "");
+
+    document.apply(new List([last]));
+    document.apply(new List([first]));
+
+    TextDocumentFixture.checkLines(document, ReferenceText.replace(ReferenceText.replace(text, last), first));
+  }
+
+  @TestMethod
+  public matchesAPlainStringThroughManyRandomEditsAcrossChunks(): void {
+    const random = new SeededRandom(7);
+    let text = ReferenceText.lines(800);
+    const document = TextDocument.fromText(text);
+    for (let round = 0; round < 150; round++) {
+      const lines = text.split("\n");
+      const startLine = random.next(lines.length);
+      const endLine = Math.min(lines.length - 1, startLine + random.next(round % 10 === 0 ? 400 : 3));
+      const startColumn = random.next((lines[startLine]?.length ?? 0) + 1);
+      const endColumn = endLine === startLine ? startColumn + random.next((lines[endLine]?.length ?? 0) - startColumn + 1) : random.next((lines[endLine]?.length ?? 0) + 1);
+      const inserted = round % 7 === 0 ? `${ReferenceText.lines(random.next(600))}\n` : ["", "x", "y\nz", "\n"][random.next(4)] ?? "";
+      const change = TextDocumentFixture.edit(startLine, startColumn, endLine, endColumn, inserted);
+      document.apply(new List([change]));
+      text = ReferenceText.replace(text, change);
+    }
+    TextDocumentFixture.checkLines(document, text);
+  }
+
+  @TestMethod
+  public readsEachLinesBreakOffsetAndTheEdgesOfItsPositionsAlikeBeforeAndAfterEditsChangeItsChunks(): void {
+    const endings: readonly string[] = ["\n", "\r\n", "\r"];
+    let text: string = Array.from({ length: 600 }, (_, i) => `line ${i}${i === 599 ? "" : endings[i % 3]}`).join("");
+    const document: TextDocument = TextDocument.fromText(text);
+    const check = (): void => {
+      const lines: readonly string[] = text.split(/\r\n|\r|\n/);
+      const breaks: readonly string[] = [...text.matchAll(/\r\n|\r|\n/g)].map(t => t[0]);
+      Assert.areEqual(text, document.text());
+      Assert.areEqual(lines.length, document.lineCount);
+      const expected: string[] = [];
+      const actual: string[] = [];
+      let start: number = 0;
+      for (const [line, content] of lines.entries()) {
+        const ending: string = breaks[line] ?? "";
+        expected.push(`${content}|${ending}|${start}`);
+        actual.push(`${document.lineText(line)}|${document.lineEnding(line)}|${document.offsetAt(new TextPosition(line, 0))}`);
+        for (const column of new Set([0, Math.floor(content.length / 2), content.length, content.length + Math.max(ending.length - 1, 0)])) {
+          const position: TextPosition = document.positionAt(start + column);
+          expected.push(`${line}:${Math.min(column, content.length)}`);
+          actual.push(`${position.line}:${position.column}`);
+        }
+        start += content.length + ending.length;
+      }
+      Expect.same(expected, actual);
+      Assert.areEqual(text.length, start);
+    };
+
+    check();
+    for (const change of [TextDocumentFixture.edit(550, 2, 550, 2, "x\r\ny"), TextDocumentFixture.edit(100, 0, 550, 1, ""), TextDocumentFixture.edit(5, 3, 5, 3, `${ReferenceText.lines(520)}\r`)]) {
+      document.apply(new List([change]));
+      text = ReferenceText.replace(text, change);
+      check();
+    }
+  }
+
+  @TestMethod
+  public editsTheMiddleOfA100000LineDocument(): void {
+    const document = TextDocument.fromText(ReferenceText.lines(100_000));
+
+    document.apply(new List([TextDocumentFixture.edit(50_000, 4, 50_001, 4, "!")]));
+
+    Assert.areEqual(99_999, document.lineCount);
+    Assert.areEqual("line! 50001", document.lineText(50_000));
+    Assert.areEqual("line 99999", document.lineText(99_998));
+    Assert.isTrue(document.positionAt(document.offsetAt(new TextPosition(70_000, 3))).equals(new TextPosition(70_000, 3)));
+  }
+
+  @TestMethod
+  public opensA100000LineDocumentCopyingEachCharacterIntoOneChunkAndEditsItsMiddleCopyingOnlyTheChunkTheEditReaches(): void {
+    const text: string = ReferenceText.lines(100_000);
+
+    const watch: ChunkWatch = new ChunkWatch();
+    const document: TextDocument = watch.whileOpening(() => TextDocument.fromText(text));
+    const copied: readonly number[] = watch.sourceLengths;
+    watch.whileEditing(() => {
+      for (let line: number = 50_000; line < 50_020; line++)
+        document.apply(new List([TextDocumentFixture.edit(line, 0, line, 0, "x")]));
+    });
+    const touched: readonly number[] = watch.replacedLineCounts;
+
+    Assert.areEqual("xline 50019", document.lineText(50_019));
+    Assert.areEqual(text.length, copied.reduce((total, t) => total + t, 0));
+    Assert.isTrue(copied.length > 100, `Opening made ${copied.length} chunks.`);
+    Assert.areEqual(20, touched.length);
+    Assert.isTrue(Math.max(...touched) < 1000, `The edits copied chunks of ${touched.join(", ")} lines.`);
   }
 }
