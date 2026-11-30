@@ -84,6 +84,7 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
 - Lines do not wrap in this stage; a long line scrolls sideways.
 - The gutter shows line numbers, and the markers and fold toggles its owner gives it; it scrolls vertically with the lines and stays in place sideways.
 - Input goes through one hidden `textarea` that holds the focus, as the platform's text input expects: keys, paste, cut and composition events reach it, and the view turns them into transactions.
+  A focused view draws no outline of its own, only in forced-colors mode, where it keeps a Highlight outline; its caret blinks, shown and hidden for 500 ms each, stays shown for 500 ms after each change of the selection, and stays shown when the system asks for reduced motion.
   A text dragged over the view shows a drop caret where it would land, and dropping it inserts it there, selected, as one transaction; a dropped file, or anything without plain text, is refused, and so is any drop on a read-only view.
   Dragging the selected text within the view moves it, with the same drop caret, as one transaction; a click inside the selection without a drag places the caret.
   During an IME composition, the view shows the composing text in place, underlined, and commits it as one transaction when the composition ends.

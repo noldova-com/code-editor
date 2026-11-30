@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, type ElementRef, inject, input, type InputSignal, output,
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
   type OutputEmitterRef, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
@@ -38,6 +38,7 @@ import { RowBuilder } from "../../models/rows/row-builder.ts";
 import { RowLayout } from "../../models/rows/row-layout.ts";
 import { ScrollScale } from "../../models/scroll-scale.ts";
 import { TextMeasure } from "../../models/text-measure.ts";
+import { CaretBlink } from "../../models/caret-blink.ts";
 import { CodeEditorView } from "../../models/code-editor-view.ts";
 import { BackgroundTicker } from "../../services/background-ticker.ts";
 import { CodeEditorFeatures } from "../../services/code-editor-features.ts";
@@ -101,6 +102,7 @@ export class CodeEditorComponent {
   protected readonly version: WritableSignal<number> = signal<number>(0);
   private readonly tokensVersion: WritableSignal<number> = signal<number>(0);
   protected readonly focused: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly blink: CaretBlink = new CaretBlink(Required.value(inject(DOCUMENT).defaultView));
   protected readonly composing: WritableSignal<string | null> = signal<string | null>(null);
   protected readonly session: Signal<EditorSession> = computed(() => new EditorSession(this.document(), this.history()));
   protected readonly selections: Signal<IReadOnlyList<TextSelection>> = computed(() => {
@@ -226,6 +228,13 @@ export class CodeEditorComponent {
       if (Object.isNull(this.composing()))
         this.syncInput();
     });
+    effect(() => {
+      this.selections();
+      if (this.focused())
+        untracked(() => this.blink.restart());
+      else
+        untracked(() => this.blink.stop());
+    });
     afterRenderEffect(() => {
       this.ratio();
       untracked(() => this.scrollTo(this.top()));
@@ -239,6 +248,7 @@ export class CodeEditorComponent {
       destroyRef.onDestroy(() => observer.disconnect());
     });
     destroyRef.onDestroy(() => this.stopDrag?.());
+    destroyRef.onDestroy(() => this.blink[Symbol.dispose]());
   }
 
   public focus(): void {
