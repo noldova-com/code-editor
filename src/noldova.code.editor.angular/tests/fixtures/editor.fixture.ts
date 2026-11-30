@@ -82,6 +82,24 @@ export class EditorFixture {
     await this.fixture.whenStable();
   }
 
+  public async scrollToAsync(top: number): Promise<void> {
+    this.scroller.scrollTop = top;
+    this.scroller.dispatchEvent(new Event("scroll"));
+    await this.stableAsync();
+  }
+
+  public drawnIndexOf(line: number): number {
+    const index: number = this.texts(".nol-code-editor-line").indexOf(`line ${line}`);
+
+    return index >= 0 ? index : EditorFixture.missing(`drawn line ${line}`);
+  }
+
+  public click(line: number, column: number, shiftKey: boolean = false): void {
+    const point: MouseEventInit = EditorFixture.pointAt(this, this.drawnIndexOf(line), column);
+    this.scroller.dispatchEvent(new MouseEvent("mousedown", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
+    document.dispatchEvent(new MouseEvent("mouseup", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
+  }
+
   public static async renderAsync(text: string, options: RenderOptions = new RenderOptions()): Promise<EditorFixture> {
     return EditorFixture.renderDocumentAsync(TextDocument.fromText(text), options);
   }
