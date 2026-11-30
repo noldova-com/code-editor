@@ -10,7 +10,7 @@ import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
 import { TextDocument } from "@noldova/code.editor";
-import { describe, expect, it, type MockInstance, vi } from "vitest";
+import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import type { CodeTextComponent } from "../../../../src/app/components/code-text/code-text.component.ts";
@@ -57,10 +57,13 @@ describe("CodeTextComponent with a height limit", () => {
   it("shrinks to the height a flex column gives it, keeping only the lines in view", async () => {
     const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(lines.join("\n"), null);
     const host: HTMLElement = fixture.nativeElement;
-    const column: HTMLElement = host.parentElement ?? expect.unreachable("The text view has no container.");
+    const column: HTMLDivElement = document.createElement("div");
     column.style.setProperty("display", "flex");
     column.style.setProperty("flex-direction", "column");
     column.style.setProperty("height", "10rem");
+    document.body.append(column);
+    onTestFinished(() => column.remove());
+    column.append(host);
     host.style.setProperty("flex", "1 1 auto");
     await fixture.whenStable();
     await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
