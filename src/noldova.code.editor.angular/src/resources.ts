@@ -41,6 +41,8 @@ export class Resources {
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
   public static readonly backgroundSliceMilliseconds: number = 5;
+  public static readonly caretBlinkMilliseconds: number = 500;
+  public static readonly reducedMotionQuery: string = "(prefers-reduced-motion: reduce)";
   public static readonly statusSliceMilliseconds: number = 2;
   public static readonly plainSegmentClass: string = "nol-code-editor-plain";
   public static readonly tokenClassPrefix: string = "nol-code-editor-token-";

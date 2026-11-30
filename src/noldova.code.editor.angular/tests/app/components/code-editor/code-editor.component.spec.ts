@@ -15,7 +15,7 @@ import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeEditorRegistries } from "../../../../src/app/services/code-editor-registries.ts";
@@ -169,7 +169,7 @@ describe("CodeEditorComponent", () => {
     expect(PageStyle.rem(caret.left)).toBeCloseTo(PageStyle.rem(view.columnLeft(0, 2)), 2);
     expect(PageStyle.rem(caret.top)).toBe(PageStyle.rem(view.lineBox(0).top));
     expect(PageStyle.rem(caret.height)).toBe(1.125);
-    expect(getComputedStyle(view.host).outlineStyle).toBe("solid");
+    expect(getComputedStyle(view.host).outlineStyle).toBe("none");
     const gutter: number = view.one(".nol-code-editor-gutter").getBoundingClientRect().left;
 
     await userEvent.keyboard("{ArrowDown}{End}");
@@ -185,6 +185,58 @@ describe("CodeEditorComponent", () => {
     await view.stableAsync();
     expect(getComputedStyle(view.one(".nol-code-editor-caret")).visibility).toBe("hidden");
     expect(getComputedStyle(view.host).outlineStyle).toBe("none");
+  });
+
+  it("draws no outline when focused, and a solid one when the system forces its colors", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc");
+    view.editor.focus();
+    await view.stableAsync();
+    const plain: string = getComputedStyle(view.host).outlineStyle;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    try {
+      await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
+
+      expect([plain, getComputedStyle(view.host).outlineStyle]).toEqual(["none", "solid"]);
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  });
+
+  it("blinks its caret every 500 ms while focused, keeps it solid for 500 ms after a key moves it, and stops blinking when it loses focus", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\ndef");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      view.editor.focus();
+      await view.stableAsync();
+      const blinking: readonly boolean[] = [await view.caretShownAfterAsync(0), await view.caretShownAfterAsync(499), await view.caretShownAfterAsync(1), await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(200)];
+      view.input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true, cancelable: true }));
+      await view.stableAsync();
+      const moved: readonly boolean[] = [await view.caretShownAfterAsync(0), await view.caretShownAfterAsync(400), await view.caretShownAfterAsync(100)];
+      view.input.blur();
+      await view.stableAsync();
+      vi.advanceTimersByTime(750);
+      await view.stableAsync();
+
+      expect([blinking, moved, view.carets()]).toEqual([[true, true, false, true, true], [true, true, false], ["0:1>0:1"]]);
+      expect(view.one(".nol-code-editor-caret").classList.contains("nol-code-editor-caret-off")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps its caret solid when the system asks for reduced motion", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const view: EditorFixture = await EditorFixture.renderAsync("abc");
+      view.editor.focus();
+      await view.stableAsync();
+
+      expect([await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(1000)]).toEqual([true, true, true]);
+    } finally {
+      vi.useRealTimers();
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
   });
 
   it("colors each token with the kit's code token color, on the kit's code background, and leaves the rest of the line plain", async () => {

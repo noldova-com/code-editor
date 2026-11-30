@@ -12,6 +12,7 @@ import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { type ILineTokenizer, TextDocument, type TextSelection, UndoHistory } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
+import { vi } from "vitest";
 
 import { CodeEditorComponent } from "../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeEditorRegistries } from "../../src/app/services/code-editor-registries.ts";
@@ -80,6 +81,13 @@ export class EditorFixture {
 
   public async stableAsync(): Promise<void> {
     await this.fixture.whenStable();
+  }
+
+  public async caretShownAfterAsync(milliseconds: number): Promise<boolean> {
+    vi.advanceTimersByTime(milliseconds);
+    await this.stableAsync();
+
+    return getComputedStyle(this.one(".nol-code-editor-caret")).visibility === "visible";
   }
 
   public static async renderAsync(text: string, options: RenderOptions = new RenderOptions()): Promise<EditorFixture> {
