@@ -116,6 +116,7 @@ export class CodeEditorComponent {
   });
   protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks));
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
+  private readonly ratio: Signal<number> = computed(() => this.scale().ratio);
   protected readonly height: Signal<number> = computed(() => this.scale().height);
   private readonly top: WritableSignal<number> = signal<number>(0);
   private readonly shift: Signal<number> = computed(() => this.top() - this.scrollTop());
@@ -226,7 +227,7 @@ export class CodeEditorComponent {
         this.syncInput();
     });
     afterRenderEffect(() => {
-      this.scale();
+      this.ratio();
       untracked(() => this.scrollTo(this.top()));
     });
     afterNextRender(() => {

@@ -10,7 +10,7 @@ import { Resources } from "../../resources.ts";
 
 export class ScrollScale {
   public readonly height: number;
-  private readonly ratio: number;
+  public readonly ratio: number;
 
   public constructor(contentHeight: number, viewportHeight: number) {
     this.height = Math.min(contentHeight, Resources.maxScrollHeight);

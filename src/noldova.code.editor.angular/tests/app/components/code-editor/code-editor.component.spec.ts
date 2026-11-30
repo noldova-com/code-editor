@@ -10,7 +10,8 @@ import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
-import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextPosition, TextSelection, TokenTypeDefinition, type TokenTypeRegistry, UndoHistory } from "@noldova/code.editor";
+import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
+  UndoHistory } from "@noldova/code.editor";
 import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
@@ -215,6 +216,39 @@ describe("CodeEditorComponent", () => {
       const moved: number = before - view.lineBox(view.drawnIndexOf(1_000_005)).top;
       expect(PageStyle.rem(atTop)).toBeCloseTo(0, 2);
       expect(Math.abs(moved - (view.scroller.scrollTop - from) * ratio), `moved ${moved} for a scroll of ${view.scroller.scrollTop - from} at ${ratio}`).toBeLessThan(2);
+    });
+
+    it("leaves the scroll position alone on an edit that keeps the ratio, on lines added under the limit or a word typed above it", async () => {
+      const small: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(1000));
+      await small.scrollToAsync(5000);
+      const smallWrites: readonly number[] = small.scrollTopWrites();
+      small.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(999, 8, 999, 8), "\nline 1000\nline 1001")]));
+      await small.stableAsync();
+      const tall: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = tall.lineBox(0).height;
+      tall.editor.scrollTo(1_000_000 * lineHeight);
+      await tall.stableAsync();
+      const tallWrites: readonly number[] = tall.scrollTopWrites();
+      tall.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(1_000_002, 0, 1_000_002, 0), "word ")]));
+      await tall.stableAsync();
+
+      expect([small.document.lineCount, smallWrites, tallWrites, tall.texts(".nol-code-editor-line").includes("word line 1000002")]).toEqual([1002, [], [], true]);
+    });
+
+    it("keeps its line at the top when an edit changes the ratio, moving the scroll position to match", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_000_000 * lineHeight);
+      await view.stableAsync();
+      const writes: readonly number[] = view.scrollTopWrites();
+      const from: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(lines - 1, 0, lines - 1, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([writes.length > 0, view.scroller.scrollTop < from]).toEqual([true, true]);
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
     });
 
     it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
