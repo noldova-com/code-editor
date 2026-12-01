@@ -175,6 +175,31 @@ describe("CodeEditorComponent", () => {
     expect(view.columnLeft(0, 2) - view.columnLeft(0, 0)).toBeGreaterThan(before);
   });
 
+  it("keeps its lines and its font's measure while hidden, and draws the same lines once shown again", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    const probe: HTMLElement = view.one(".nol-code-editor-probe");
+    const hidden: Promise<void> = new Promise<void>(resolve => {
+      const observer: ResizeObserver = new ResizeObserver(() => {
+        if (probe.getBoundingClientRect().height === 0) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(probe);
+    });
+
+    view.host.style.display = "none";
+    await hidden;
+    await view.stableAsync();
+    const whileHidden: readonly string[] = view.texts(".nol-code-editor-line");
+    view.host.style.display = "";
+    await view.stableAsync();
+
+    const rowHeight: number = probe.getBoundingClientRect().height;
+    expect([whileHidden, view.texts(".nol-code-editor-line"), rowHeight > 0]).toEqual([["abc", "d", "e"], ["abc", "d", "e"], true]);
+    expect(view.lineBox(1).top - view.lineBox(0).top).toBeCloseTo(rowHeight, 1);
+  });
+
   describe("on a 2,000,000-line document, taller than the browser's largest element", () => {
     const limit: number = 30_000_000;
     const lines: number = 2_000_000;
