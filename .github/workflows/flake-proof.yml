@@ -23,6 +23,14 @@ on:
         description: The filters the script takes, separated by spaces; empty runs the whole suite
         type: string
         default: ''
+      script:
+        description: The npm script each run runs with the filters
+        type: string
+        default: test
+      reports:
+        description: The folders in the checkout the script writes its reports to, separated by spaces
+        type: string
+        default: ''
       runs:
         description: Runs in total per target, 1 to 200
         type: string
@@ -77,6 +85,8 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       filter: ${{ inputs.filter }}
+      script: ${{ inputs.script }}
+      reports: ${{ inputs.reports }}
       runs: ${{ inputs.runs }}
       jobs: ${{ inputs.jobs }}
       targets: ${{ inputs.targets }}

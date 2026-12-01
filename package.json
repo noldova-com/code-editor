@@ -13,6 +13,7 @@
     "build": "node scripts/build.ts",
     "test": "node scripts/test.ts",
     "perf": "node scripts/perf.ts",
+    "budgets": "npm run budgets --prefix src/noldova.code.editor.angular",
     "test:timing": "node scripts/test-timing.ts"
   },
   "devDependencies": {

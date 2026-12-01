@@ -16,6 +16,7 @@ import { DomWait } from "./dom-wait.fixture.ts";
 import { EditorFixture } from "./editor.fixture.ts";
 import { RenderOptions } from "./render-options.fixture.ts";
 import { StepMeasure } from "./step-measure.fixture.ts";
+import { StepTrace } from "./step-trace.fixture.ts";
 
 export class LargeFileRun {
   public static readonly OPEN: string = "open with fromText";
@@ -37,6 +38,7 @@ export class LargeFileRun {
   private static readonly SEARCH_BOUND: number = 600_000;
   private static readonly STATUS: string = ".nol-find-bar-status";
   private static readonly PLAIN_TEXT: string = "text/plain";
+  private static readonly TRACE_KEPT_OVER: number = 50;
 
   public static textOf(lines: number): string {
     const block: string = LargeFileRun.BLOCK.join("\n") + "\n";
@@ -93,7 +95,8 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.measureAsync("30 scroll frames", () => LargeFileRun.scrollAsync(shown)));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.KEYSTROKE_FRAME, shown));
     measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, shown));
-    measures.push(await LargeFileRun.measureAsync("find a word only on the last line", async () => {
+    const trace: StepTrace = await StepTrace.startAsync();
+    const find: StepMeasure = await LargeFileRun.measureAsync("find a word only on the last line", async () => {
       await userEvent.keyboard(`{${LargeFileRun.MOD}>}f{/${LargeFileRun.MOD}}`);
       await userEvent.keyboard("needle");
       await DomWait.untilAsync("the search ends", () => {
@@ -101,7 +104,12 @@ export class LargeFileRun {
 
         return status !== String.empty && !status.endsWith("+");
       }, LargeFileRun.SEARCH_BOUND);
-    }));
+    });
+    await trace.endAsync();
+    console.log(`TRACE find longest task ${find.longestTask.toFixed(1)} ms`);
+    if (find.longestTask > LargeFileRun.TRACE_KEPT_OVER)
+      await trace.keepAsync("find", LargeFileRun.TRACE_KEPT_OVER);
+    measures.push(find);
     await userEvent.keyboard("{Escape}");
     shown.editor.focus();
     await shown.stableAsync();
