@@ -21,7 +21,7 @@ interface TraceData {
 
 export class StepTrace {
   private static readonly CATEGORIES: string = "toplevel,blink.user_timing";
-  private static readonly TASK: string = "RunTask";
+  private static readonly TASK: string = "ThreadControllerImpl::RunTask";
   private static readonly MARK: string = "nol-step-trace";
   private static readonly MICROSECONDS: number = 1000;
   private readonly events: TraceEvent[] = [];
