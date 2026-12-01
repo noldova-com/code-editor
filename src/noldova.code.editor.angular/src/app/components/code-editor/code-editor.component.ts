@@ -56,7 +56,8 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
   styleUrl: "./code-editor.component.css",
   host: {
     "class": Resources.codeEditorClass,
-    [Resources.focusedClassBinding]: "focused()"
+    [Resources.focusedClassBinding]: "focused()",
+    [Resources.textOnlyClassBinding]: "textOnly()"
   }
 })
 export class CodeEditorComponent {
@@ -94,6 +95,7 @@ export class CodeEditorComponent {
   public readonly tabIndents: InputSignal<boolean> = input<boolean>(false);
   public readonly decorations: InputSignal<IReadOnlyList<ICodeDecorations>> = input<IReadOnlyList<ICodeDecorations>>(CodeEditorComponent.NO_DECORATIONS);
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
+  public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
@@ -123,18 +125,37 @@ export class CodeEditorComponent {
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
   private readonly ratio: Signal<number> = computed(() => this.scale().ratio);
   protected readonly height: Signal<number> = computed(() => this.scale().height);
+  private readonly wide: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly scrolls: Signal<boolean> = computed(() => this.wide() || this.height() > this.viewportHeight());
+  private readonly drawsAll: Signal<boolean> = computed(() => this.textOnly() && this.layout().rowCount <= Resources.textOnlyDrawnLines);
+  protected readonly regionTabIndex: Signal<number | null> = computed(() => {
+    if (!this.textOnly())
+      return null;
+
+    return this.scrolls() ? Resources.tabStopIndex : Resources.focusableIndex;
+  });
+  protected readonly description: Signal<string | null> = computed(() => this.textOnly() && !this.drawsAll() && this.scrolls()
+    ? Resources.formatTextDescription(this.layout().rowCount) : null);
   private readonly top: WritableSignal<number> = signal<number>(0);
   private readonly shift: Signal<number> = computed(() => this.top() - this.scrollTop());
   protected readonly digits: Signal<number> = computed(() => String(this.plan().largestNumber).length);
   protected readonly firstRow: Signal<number> = computed(() => {
     const lineHeight: number = this.lineHeight();
 
-    return lineHeight === 0 ? 0 : Math.max(0, Math.floor(this.top() / lineHeight) - Resources.marginLines);
+    if (lineHeight === 0 || this.drawsAll())
+      return 0;
+
+    return Math.max(0, Math.floor(this.top() / lineHeight) - Resources.marginLines);
   });
   protected readonly lastRow: Signal<number> = computed(() => {
     const lineHeight: number = this.lineHeight();
 
-    return lineHeight === 0 ? 0 : Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
+    if (lineHeight === 0)
+      return 0;
+    if (this.drawsAll())
+      return this.layout().rowCount;
+
+    return Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
   private readonly endRow: Signal<LayoutRow | null> = computed(() => {
     const lastRow: number = this.lastRow();
@@ -265,20 +286,34 @@ export class CodeEditorComponent {
       this.ratio();
       untracked(() => this.resync());
     });
+    afterRenderEffect(() => {
+      if (!this.textOnly())
+        return;
+      this.rows();
+      this.viewportWidth();
+      untracked(() => this.measureWidth(this.scroller().nativeElement));
+    });
     afterNextRender(() => {
-      this.measure.set(new TextMeasure(this.probe().nativeElement, this.content().nativeElement));
+      const probe: HTMLSpanElement = this.probe().nativeElement;
+      const content: HTMLDivElement = this.content().nativeElement;
+      this.measure.set(new TextMeasure(probe, content));
       const scroller: HTMLDivElement = this.scroller().nativeElement;
       const observer: ResizeObserver = new ResizeObserver(() => this.measureViewport(scroller));
       observer.observe(scroller);
+      const fontObserver: ResizeObserver = new ResizeObserver(() => this.measureFont(probe, content));
+      fontObserver.observe(probe);
       this.measureViewport(scroller);
-      destroyRef.onDestroy(() => observer.disconnect());
+      destroyRef.onDestroy(() => {
+        observer.disconnect();
+        fontObserver.disconnect();
+      });
     });
     destroyRef.onDestroy(() => this.stopDrag?.());
     destroyRef.onDestroy(() => this.blink[Symbol.dispose]());
   }
 
   public focus(): void {
-    this.textInput().nativeElement.focus();
+    (this.textOnly() ? this.scroller() : this.textInput()).nativeElement.focus();
   }
 
   public select(selections: IReadOnlyList<TextSelection>): void {
@@ -291,7 +326,9 @@ export class CodeEditorComponent {
   }
 
   public hasFocus(): boolean {
-    return this.focused();
+    const region: HTMLDivElement = this.scroller().nativeElement;
+
+    return this.focused() || this.textOnly() && region.contains(region.ownerDocument.activeElement);
   }
 
   public refreshTokens(): void {
@@ -339,6 +376,16 @@ export class CodeEditorComponent {
     event.preventDefault();
     if (this.session().selections !== before)
       this.changed();
+  }
+
+  protected onScrollerKeyDown(event: KeyboardEvent): void {
+    if (event.target === this.scroller().nativeElement && (event.ctrlKey || event.metaKey))
+      this.onKeyDown(event);
+  }
+
+  protected onScrollerCopy(event: ClipboardEvent): void {
+    if (event.target === this.scroller().nativeElement)
+      this.onCopy(event);
   }
 
   protected onBeforeInput(event: InputEvent): void {
@@ -725,6 +772,15 @@ export class CodeEditorComponent {
     });
 
     return shapes;
+  }
+
+  private measureFont(probe: HTMLSpanElement, content: HTMLDivElement): void {
+    if (probe.getBoundingClientRect().height > 0)
+      this.measure.set(new TextMeasure(probe, content));
+  }
+
+  private measureWidth(scroller: HTMLDivElement): void {
+    this.wide.set(scroller.scrollWidth > scroller.clientWidth);
   }
 
   private measureViewport(scroller: HTMLDivElement): void {

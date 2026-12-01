@@ -7,12 +7,13 @@
  */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   font-family: var(--nol-font-mono);
   white-space: pre;
 }
 
-.nol-code-text-line {
-  display: block;
-  min-height: 1lh;
+noldova-code-editor {
+  flex: 0 1 auto;
 }

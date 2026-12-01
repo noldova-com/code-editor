@@ -183,6 +183,48 @@ describe("CodeEditorComponent", () => {
     expect(Math.max(...reads), `Lines read per frame: ${reads.join(", ")}`).toBeLessThan(1000);
   });
 
+  it("measures its font again when its line height or font size changes once it shows, so the caret and the text's height follow", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    view.editor.focus();
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 2))]));
+    await view.stableAsync();
+    const before: number = view.columnLeft(0, 2) - view.columnLeft(0, 0);
+
+    view.host.style.setProperty("--nol-code-editor-line-height", "2rem");
+    view.host.style.setProperty("--nol-code-editor-font-size", "1.5rem");
+    await DomWait.untilAsync("the text grows to three rows of 2rem", () => PageStyle.rem(view.one(".nol-code-editor-sizer").getBoundingClientRect().height) === 6);
+
+    const caret: DOMRect = view.one(".nol-code-editor-caret").getBoundingClientRect();
+    expect([PageStyle.rem(caret.top - view.lineBox(0).top), PageStyle.rem(caret.height), PageStyle.rem(view.lineBox(2).top - view.lineBox(0).top)]).toEqual([0, 2, 4]);
+    expect(caret.left - view.lineBox(0).left).toBeCloseTo(view.columnLeft(0, 2) - view.lineBox(0).left, 1);
+    expect(view.columnLeft(0, 2) - view.columnLeft(0, 0)).toBeGreaterThan(before);
+  });
+
+  it("keeps its lines and its font's measure while hidden, and draws the same lines once shown again", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    const probe: HTMLElement = view.one(".nol-code-editor-probe");
+    const hidden: Promise<void> = new Promise<void>(resolve => {
+      const observer: ResizeObserver = new ResizeObserver(() => {
+        if (probe.getBoundingClientRect().height === 0) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(probe);
+    });
+
+    view.host.style.display = "none";
+    await hidden;
+    await view.stableAsync();
+    const whileHidden: readonly string[] = view.texts(".nol-code-editor-line");
+    view.host.style.display = "";
+    await view.stableAsync();
+
+    const rowHeight: number = probe.getBoundingClientRect().height;
+    expect([whileHidden, view.texts(".nol-code-editor-line"), rowHeight > 0]).toEqual([["abc", "d", "e"], ["abc", "d", "e"], true]);
+    expect(view.lineBox(1).top - view.lineBox(0).top).toBeCloseTo(rowHeight, 1);
+  });
+
   it("finds a match far past the caret in background slices rather than at once, and drops the jump to it when the caret moves before the search gets there", async () => {
     const lines: number = 1_000_000;
     const view: EditorFixture = await EditorFixture.renderAsync(`${EditorFixture.lines(lines)}\nneedle needle`);

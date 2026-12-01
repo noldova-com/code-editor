@@ -40,6 +40,10 @@ export class Resources {
   public static readonly forward: "forward" = "forward";
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
+  public static readonly textOnlyDrawnLines: number = 2000;
+  public static readonly tabStopIndex: number = 0;
+  public static readonly focusableIndex: number = -1;
+  public static readonly finalLineBreaks: readonly string[] = ["\r\n", "\n", "\r"];
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;
   public static readonly backgroundSliceMilliseconds: number = 5;
@@ -49,7 +53,6 @@ export class Resources {
   public static readonly statusSliceMilliseconds: number = 2;
   public static readonly plainSegmentClass: string = "nol-code-editor-plain";
   public static readonly tokenClassPrefix: string = "nol-code-editor-token-";
-  public static readonly textTokenClassPrefix: string = "nol-code-text-token-";
   public static readonly tokenStyleAttribute: string = "data-nol-code-tokens";
   public static readonly rowClassPrefix: string = "nol-code-editor-row-";
   public static readonly foldOpenIcon: string = "expand_more";
@@ -59,6 +62,8 @@ export class Resources {
   public static readonly unchangedWord: string = "unchanged";
   public static readonly keyEnter: string = "Enter";
   public static readonly keyEscape: string = "Escape";
+  public static readonly plainTextLabel: string = "Text";
+  public static readonly regionRole: string = "region";
   public static readonly findLabel: string = "Find";
   public static readonly replaceLabel: string = "Replace";
   public static readonly matchCaseLabel: string = "Match case";
@@ -109,6 +114,8 @@ export class Resources {
   public static readonly codeEditorClass: string = "nol-code-editor";
   public static readonly focusedClass: string = "nol-code-editor-focused";
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
+  public static readonly textOnlyClass: string = "nol-code-editor-text-only";
+  public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
   public static readonly codeTextClass: string = "nol-code-text";
   public static readonly findBarClass: string = "nol-find-bar";
   public static readonly findCommand: string = "editor.action.find";
@@ -128,6 +135,14 @@ export class Resources {
     const classes: IReadOnlyList<string> = TokenStyles.classesOf(registry, segment.type, segment.modifiers, Resources.tokenClassPrefix);
 
     return classes.any() ? Resources.formatClassList(classes) : Resources.plainSegmentClass;
+  }
+
+  public static formatCodeLabel(language: string): string {
+    return `${language} code`;
+  }
+
+  public static formatTextDescription(lines: number): string {
+    return `${lines.toLocaleString("en-US")} lines; focus it and scroll to read past the lines shown`;
   }
 
   public static formatClassList(classes: IReadOnlyList<string>): string {

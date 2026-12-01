@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import type { ComponentFixture } from "@angular/core/testing";
 import { type ILineTokenizer, TextDocument, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { userEvent } from "vitest/browser";
@@ -94,7 +95,7 @@ export class LargeFileRun {
     }));
     measures.push(await LargeFileRun.measureAsync("30 scroll frames", () => LargeFileRun.scrollAsync(shown)));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.KEYSTROKE_FRAME, shown));
-    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, shown));
+    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, shown.scroller, shown.fixture));
     measures.push(await LargeFileRun.measureAsync("find a word only on the last line", async () => {
       await userEvent.keyboard(`{${LargeFileRun.MOD}>}f{/${LargeFileRun.MOD}}`);
       await userEvent.keyboard("needle");
@@ -144,7 +145,7 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.measureAsync("highlighted, 10 keystrokes in the middle", () => LargeFileRun.typeAsync(shown, "abcdefghij")));
     measures.push(await LargeFileRun.measureAsync("highlighted, 30 scroll frames", () => LargeFileRun.scrollAsync(shown)));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.HIGHLIGHTED_KEYSTROKE_FRAME, shown));
-    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.HIGHLIGHTED_SCROLL_FRAME, shown));
+    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.HIGHLIGHTED_SCROLL_FRAME, shown.scroller, shown.fixture));
     shown.fixture.destroy();
 
     return measures;
@@ -223,21 +224,21 @@ export class LargeFileRun {
     return new StepMeasure(name, slowest, measure.longestTask);
   }
 
-  private static async scrollFramesAsync(name: string, view: EditorFixture): Promise<StepMeasure> {
+  public static async scrollFramesAsync(name: string, scroller: HTMLElement, fixture: ComponentFixture<unknown>): Promise<StepMeasure> {
     let slowest: number = 0;
-    const before: number = view.scroller.scrollTop;
+    const before: number = scroller.scrollTop;
     const measure: StepMeasure = await LargeFileRun.measureAsync(name, async () => {
       for (let frame: number = 0; frame < LargeFileRun.SCROLL_FRAMES; frame++) {
         const start: number = performance.now();
-        view.scroller.scrollTop += LargeFileRun.SCROLL_STEP;
-        view.scroller.dispatchEvent(new Event("scroll"));
-        view.fixture.detectChanges();
-        view.host.getBoundingClientRect();
+        scroller.scrollTop += LargeFileRun.SCROLL_STEP;
+        scroller.dispatchEvent(new Event("scroll"));
+        fixture.detectChanges();
+        scroller.getBoundingClientRect();
         slowest = Math.max(slowest, performance.now() - start);
         await LargeFileRun.nextFrameAsync();
       }
     });
-    LargeFileRun.requireMoved(Math.round(view.scroller.scrollTop - before), LargeFileRun.SCROLL_FRAMES * LargeFileRun.SCROLL_STEP);
+    LargeFileRun.requireMoved(Math.round(scroller.scrollTop - before), LargeFileRun.SCROLL_FRAMES * LargeFileRun.SCROLL_STEP);
 
     return new StepMeasure(name, slowest, measure.longestTask);
   }
