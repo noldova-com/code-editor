@@ -28,7 +28,7 @@ const TO_END: string = "a scroll to the end";
 const BACK: string = "a scroll back to the start";
 
 describe("CodeTextComponent on a 64 MiB text", () => {
-  it("shows its first screen, and the screen a scroll to its end and back reaches, each within 100 ms, keeps a scroll frame's work within 16 ms and blocks the page for no scroll over 50 ms, each times the shared timing limit factor", async () => {
+  it("shows its first screen and the one a scroll to its end or back reaches within 100 ms, a scroll frame's work within 16 ms and no scroll task over 50 ms, times the limit factor", async () => {
     const rows: readonly string[] = Array.from({ length: Math.ceil(MEBIBYTES * 1024 * 1024 / (ROW.length + 1)) }, () => ROW);
     const text: string = ["line 0", ...rows, "last line"].join("\n");
     const factor: number = TimingLimit.factor;
