@@ -136,11 +136,12 @@ export class CodeEditorComponent {
 
     return lineHeight === 0 ? 0 : Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
-  private readonly highlightEnd: Signal<number> = computed(() => {
+  public readonly viewEnd: Signal<number> = computed(() => {
     const lastRow: number = this.lastRow();
 
-    return (lastRow === 0 ? 0 : this.layout().rowAt(lastRow - 1).line + 1) + Resources.highlightAheadLines;
+    return lastRow === 0 ? 0 : this.layout().rowAt(lastRow - 1).line + 1;
   });
+  private readonly highlightEnd: Signal<number> = computed(() => this.viewEnd() + Resources.highlightAheadLines);
   protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
