@@ -16,7 +16,7 @@ import { CodeTextFixture } from "../fixtures/code-text.fixture.ts";
 import { DomWait } from "../fixtures/dom-wait.fixture.ts";
 import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
 import { StepBudget } from "../fixtures/step-budget.fixture.ts";
-import { StepMeasure } from "../fixtures/step-measure.fixture.ts";
+import type { StepMeasure } from "../fixtures/step-measure.fixture.ts";
 import { TextRun } from "../fixtures/text-run.fixture.ts";
 import { TimingLimit } from "../fixtures/timing-limit.fixture.ts";
 
@@ -24,33 +24,8 @@ const SCREEN_BUDGET_MILLISECONDS: number = 100;
 const MEBIBYTES: number = 64;
 const ROW: string = "const value = 0; let other = 1;";
 const TIMEOUT: number = 120_000;
-const SCROLL_FRAMES: number = 30;
-const SCROLL_STEP: number = 100;
 const TO_END: string = "a scroll to the end";
 const BACK: string = "a scroll back to the start";
-
-function nextFrameAsync(): Promise<void> {
-  return new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-}
-
-async function scrollFramesAsync(fixture: ComponentFixture<CodeTextComponent>, view: HTMLElement): Promise<StepMeasure> {
-  let slowest: number = 0;
-  const before: number = view.scrollTop;
-  const measure: StepMeasure = await LargeFileRun.measureAsync(LargeFileRun.SCROLL_FRAME, async () => {
-    for (let frame: number = 0; frame < SCROLL_FRAMES; frame++) {
-      const start: number = performance.now();
-      view.scrollTop += SCROLL_STEP;
-      view.dispatchEvent(new Event("scroll"));
-      fixture.detectChanges();
-      view.getBoundingClientRect();
-      slowest = Math.max(slowest, performance.now() - start);
-      await nextFrameAsync();
-    }
-  });
-  expect(Math.round(view.scrollTop - before)).toBe(SCROLL_FRAMES * SCROLL_STEP);
-
-  return new StepMeasure(measure.name, slowest, measure.longestTask);
-}
 
 describe("CodeTextComponent on a 64 MiB text", () => {
   it("shows its first screen, and the screen a scroll to its end and back reaches, each within 100 ms, keeps a scroll frame's work within 16 ms and blocks the page for no scroll over 50 ms, each times the shared timing limit factor", async () => {
@@ -67,7 +42,7 @@ describe("CodeTextComponent on a 64 MiB text", () => {
     await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
     const open: number = performance.now() - opened;
     const view: HTMLElement = host.querySelector<HTMLElement>(".nol-code-editor-scroller") ?? expect.unreachable("The text view has no scroller.");
-    const frames: StepMeasure = await scrollFramesAsync(fixture, view);
+    const frames: StepMeasure = await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, view, fixture);
     const end: StepMeasure = await LargeFileRun.measureAsync(TO_END, async () => {
       view.scrollTop = view.scrollHeight;
       await DomWait.untilAsync("the last line shows", () => TextRun.runsOf(host).some(t => t.text === "last line"));

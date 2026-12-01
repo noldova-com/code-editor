@@ -128,9 +128,10 @@ The code view's owner draws on it through a public API of marks over its lines a
 
 - `noldova-code-text` shows a read-only text, colored by its language: a read-only code view with `textOnly`, made from the text with one final line break dropped, so a text that ends with a line break shows no empty last line.
 - `textOnly` hides the gutter, the caret, the focus outline, the background and the inset before the text, and takes the font size, line height, color and tab size of its container, so the text looks as the text around it; selection, copy and the find bar stay the code view's.
-- Its height follows its text up to the height its container gives it, as a `height` or `max-height`, and then it scrolls and keeps only the lines in view, and the margin, in the DOM, as the code view does; with no height limit, every line is in view, and so in the DOM.
+- Its height follows its text up to the height its container gives it, as a `height` or `max-height`, and then it scrolls; a text of up to 2,000 lines keeps every line in the DOM, so a screen reader's browse mode reads all of it, and a longer one keeps only the lines in view, and the margin, as the code view does; with no height limit, every line is in view, and so in the DOM.
 - A line longer than the view scrolls sideways inside it, as in the code view.
-- For screen readers, `textOnly` makes the view a `region` named by its owner, with its drawn lines readable as text in browse mode and its textarea hidden; it is a tab stop only while it scrolls, so the arrow and page keys scroll it, and its shortcuts, such as select all and find, move the focus to the textarea and run there.
+- For screen readers, `textOnly` makes the view a `region` named by its owner, with its drawn lines readable as text in browse mode and its textarea hidden; it is a tab stop only while it scrolls, down or sideways, so the arrow and page keys scroll it, and its shortcuts, such as select all, copy and find, run on the region and leave the focus there.
+  A region that scrolls past 2,000 lines has a description with its line count, saying the lines past those shown are read by focusing it and scrolling.
   `noldova-code-text` names its region for its language, such as "TypeScript code", from the language's first alias or its id, or "Text" when it has none.
 
 ## The diff view

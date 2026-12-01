@@ -40,6 +40,7 @@ export class Resources {
   public static readonly forward: "forward" = "forward";
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
+  public static readonly textOnlyDrawnLines: number = 2000;
   public static readonly finalLineBreaks: readonly string[] = ["\r\n", "\n", "\r"];
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;
@@ -135,6 +136,10 @@ export class Resources {
 
   public static formatCodeLabel(language: string): string {
     return `${language} code`;
+  }
+
+  public static formatTextDescription(lines: number): string {
+    return `${lines.toLocaleString("en-US")} lines; focus it and scroll to read past the lines shown`;
   }
 
   public static formatClassList(classes: IReadOnlyList<string>): string {

@@ -22,8 +22,8 @@ import { TextRun } from "../../../fixtures/text-run.fixture.ts";
 const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
 const MARGIN_LINES: number = 10;
 
-describe("CodeTextComponent with a height limit", () => {
-  const lines: readonly string[] = Array.from({ length: 2000 }, (_, i) => `line ${i}`);
+describe("CodeTextComponent of over 2,000 lines with a height limit", () => {
+  const lines: readonly string[] = Array.from({ length: 3000 }, (_, i) => `line ${i}`);
 
   const renderAsync = async (text: string): Promise<HTMLElement> => {
     const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(text, null);
@@ -74,18 +74,19 @@ describe("CodeTextComponent with a height limit", () => {
   it("draws the lines a scroll reaches, to the end and back, and drops those it leaves", async () => {
     const host: HTMLElement = await renderAsync(lines.join("\n"));
     const view: HTMLElement = scroller(host);
+    const lastLine: string = lines.at(-1) ?? expect.unreachable("The text has no lines.");
 
     view.scrollTop = view.scrollHeight;
-    await DomWait.untilAsync("the last line shows", () => TextRun.runsOf(host).some(t => t.text === "line 1999"));
+    await DomWait.untilAsync("the last line shows", () => TextRun.runsOf(host).some(t => t.text === lastLine));
     const end: readonly TextRun[] = TextRun.runsOf(host);
     const last: TextRun = end.at(-1) ?? expect.unreachable("The text view shows no text.");
     view.scrollTop = 0;
     await DomWait.untilAsync("the first line shows again", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
     const back: readonly TextRun[] = TextRun.runsOf(host);
 
-    expect([last.text, Math.round(last.top + last.height) <= Math.round(host.getBoundingClientRect().bottom), end.some(t => t.text === "line 0")]).toEqual(["line 1999", true, false]);
-    expect(end.map(t => t.text)).toEqual(lines.slice(2000 - end.length));
-    expect([back.map(t => t.text), back.some(t => t.text === "line 1999")]).toEqual([lines.slice(0, back.length), false]);
+    expect([last.text, Math.round(last.top + last.height) <= Math.round(host.getBoundingClientRect().bottom), end.some(t => t.text === "line 0")]).toEqual([lastLine, true, false]);
+    expect(end.map(t => t.text)).toEqual(lines.slice(lines.length - end.length));
+    expect([back.map(t => t.text), back.some(t => t.text === lastLine)]).toEqual([lines.slice(0, back.length), false]);
   });
 
   it("selects every line with the platform's select-all key, those out of view too, in the code view's selection color, with no focus outline, and copies them all", async () => {

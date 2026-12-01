@@ -320,13 +320,16 @@ export declare class LineIndex<TItem extends {} | null> {
  * selection, copy and find (Ctrl+F while it has the focus) are the editor's.
  *
  * It grows with its text up to the height its container gives it, as a
- * `height` or `max-height` on the element, then scrolls and draws only the
- * lines in view, plus a margin, so a large text shows as fast as a small
- * one. With no height limit it draws every line, however long the text.
+ * `height` or `max-height` on the element, then scrolls. Up to 2,000 lines
+ * it draws every line; a longer text draws only the lines in view, plus a
+ * margin, so a large text shows as fast as a small one. With no height
+ * limit it draws every line, however long the text.
  *
  * Screen readers find it as a region named for its language, such as
- * "TypeScript code", or "Text" with no language, and read its lines as text;
- * it is a tab stop only while it scrolls.
+ * "TypeScript code", or "Text" with no language, and read its drawn lines as
+ * text; past 2,000 lines the region's description gives the line count and
+ * says the rest is read by focusing it and scrolling. It is a tab stop only
+ * while it scrolls, down or sideways.
  *
  * @example
  * ```ts
@@ -1282,7 +1285,7 @@ export declare class CodeEditorComponent {
    * height then follows its text up to the height its container gives it,
    * rather than filling it, and it still selects, copies and finds.
    * Screen readers find it as a region named by `label`, whose lines they read
-   * as text, and it is a tab stop only while it scrolls.
+   * as text, and it is a tab stop only while it scrolls, down or sideways.
    *
    * @example
    * ```ts

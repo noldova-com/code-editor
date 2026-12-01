@@ -20,9 +20,10 @@ import { TextRun } from "../../../fixtures/text-run.fixture.ts";
 
 const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
 const SCROLLER: string = ".nol-code-editor-scroller";
+const DRAWN_LINES: number = 2000;
 
 describe("CodeTextComponent for assistive technology", () => {
-  const lines: readonly string[] = Array.from({ length: 2000 }, (_, i) => `line ${i}`);
+  const linesOf = (count: number): readonly string[] => Array.from({ length: count }, (_, i) => `line ${i}`);
 
   const renderAsync = async (text: string, language: string | null, limited: boolean): Promise<HTMLElement> => {
     const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.renderLanguage(text, language);
@@ -45,13 +46,22 @@ describe("CodeTextComponent for assistive technology", () => {
     return element;
   };
 
-  it("is a region named for its language, whose drawn lines read as text and which offers no text box", async () => {
+  it("is a region named for its language, with every line of a 2,000-line text read as text in browse mode, no description and no text box", async () => {
+    const lines: readonly string[] = linesOf(DRAWN_LINES);
     await renderAsync(lines.join("\n"), "Rust", true);
     const nodes: readonly AccessibleNode[] = await AccessibleNode.pageAsync();
+    const regions: readonly AccessibleNode[] = nodes.filter(t => t.role === "region");
 
-    expect(nodes.filter(t => t.role === "region").map(t => t.name)).toEqual(["Rust code"]);
-    expect(nodes.filter(t => t.role === "StaticText").map(t => t.name)).toEqual(expect.arrayContaining(["line 0", "line 1"]));
+    expect(regions.map(t => [t.name, t.description])).toEqual([["Rust code", ""]]);
+    expect(nodes.filter(t => t.role === "StaticText").map(t => t.name)).toEqual(lines);
     expect(nodes.filter(t => t.role === "textbox")).toEqual([]);
+  });
+
+  it("describes a longer text's region with its line count and how to read past the lines shown", async () => {
+    await renderAsync(linesOf(DRAWN_LINES + 1).join("\n"), null, true);
+    const nodes: readonly AccessibleNode[] = await AccessibleNode.pageAsync();
+
+    expect(nodes.filter(t => t.role === "region").map(t => [t.name, t.description])).toEqual([["Text", "2,001 lines; focus it and scroll to read past the lines shown"]]);
   });
 
   it("names a text with no language plain text", async () => {
@@ -61,7 +71,18 @@ describe("CodeTextComponent for assistive technology", () => {
     expect(nodes.filter(t => t.role === "region").map(t => t.name)).toEqual(["Text"]);
   });
 
-  it("is a tab stop only while it scrolls, and takes the select-all key there", async () => {
+  it("is a tab stop when a line is wider than the view, which then scrolls sideways", async () => {
+    const host: HTMLElement = await renderAsync(["line 0", "x".repeat(300), "line 2"].join("\n"), null, false);
+    host.style.setProperty("width", "10rem");
+    host.style.setProperty("height", "10rem");
+    await DomWait.untilAsync("the view becomes a tab stop", () => scroller(host).getAttribute("tabindex") === "0");
+
+    expect(scroller(host).scrollWidth).toBeGreaterThan(scroller(host).clientWidth);
+    expect(scroller(host).scrollHeight).toBe(scroller(host).clientHeight);
+  });
+
+  it("is a tab stop only while it scrolls, and keeps the focus on its region for select all and copy", async () => {
+    const lines: readonly string[] = linesOf(DRAWN_LINES);
     const before: HTMLButtonElement = button("Before");
     const after: HTMLButtonElement = button("After");
     document.body.prepend(before);
@@ -69,7 +90,7 @@ describe("CodeTextComponent for assistive technology", () => {
     const long: HTMLElement = await renderAsync(lines.join("\n"), null, true);
     long.before(short);
     document.body.append(after);
-    await DomWait.untilAsync("the short view measures its height again", () => scroller(short).clientHeight > 0 && scroller(short).getAttribute("tabindex") === null);
+    await DomWait.untilAsync("the short view measures its height again", () => scroller(short).clientHeight > 0 && Object.isNull(scroller(short).getAttribute("tabindex")));
 
     before.focus();
     await userEvent.tab();
@@ -78,10 +99,14 @@ describe("CodeTextComponent for assistive technology", () => {
     const second: Element | null = document.activeElement;
     await userEvent.tab({ shift: true });
     await userEvent.keyboard(`{${MOD}>}a{/${MOD}}`);
-    await DomWait.untilAsync("the selection shows", () => long.querySelector(".nol-code-editor-selection") !== null);
+    await DomWait.untilAsync("the selection shows", () => !Object.isNull(long.querySelector(".nol-code-editor-selection")));
+    const data: DataTransfer = new DataTransfer();
+    const copy: ClipboardEvent = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true });
+    scroller(long).dispatchEvent(copy);
 
     expect([first, second]).toEqual([scroller(long), after]);
     expect(scroller(short).getAttribute("tabindex")).toBeNull();
-    expect(document.activeElement).toBe(long.querySelector("textarea"));
+    expect([document.activeElement, scroller(long).closest("[aria-hidden]")]).toEqual([scroller(long), null]);
+    expect([copy.defaultPrevented, data.getData("text/plain")]).toEqual([true, lines.join("\n")]);
   });
 });
