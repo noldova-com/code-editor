@@ -27,7 +27,7 @@ export class MergeFixture {
   private static readonly ROW_BAR: string = `${CodeEditorClasses.row}-bar`;
 
   public readonly fixture: ComponentFixture<MergeEditorComponent>;
-  public readonly results: string[] = [];
+  public readonly results: number[] = [];
   public readonly conflicts: (readonly ConflictState[])[] = [];
   public readonly actives: (number | null)[] = [];
   public readonly failures: ConflictMarkersException[] = [];

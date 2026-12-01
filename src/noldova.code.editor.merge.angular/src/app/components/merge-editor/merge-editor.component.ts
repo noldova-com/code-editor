@@ -56,7 +56,7 @@ export class MergeEditorComponent {
   public readonly toolbar: InputSignal<boolean> = input<boolean>(true);
   public readonly panels: InputSignal<boolean> = input<boolean>(false);
   public readonly showBase: InputSignal<boolean> = input<boolean>(false);
-  public readonly resultChange: OutputEmitterRef<string> = output<string>();
+  public readonly resultChange: OutputEmitterRef<number> = output<number>();
   public readonly conflictsChange: OutputEmitterRef<IReadOnlyList<ConflictState>> = output<IReadOnlyList<ConflictState>>();
   public readonly activeConflictChange: OutputEmitterRef<number | null> = output<number | null>();
   public readonly markersFailed: OutputEmitterRef<ConflictMarkersException> = output<ConflictMarkersException>();
@@ -291,7 +291,7 @@ export class MergeEditorComponent {
 
   private onResultChange(merge: MergeDocument): void {
     this.version.update(t => t + 1);
-    this.resultChange.emit(merge.document.text());
+    this.resultChange.emit(merge.document.version);
   }
 
   private setActive(index: number | null): void {
