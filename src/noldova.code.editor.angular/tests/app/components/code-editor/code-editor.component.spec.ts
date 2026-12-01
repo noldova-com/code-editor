@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import { ApplicationRef } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
@@ -16,7 +17,7 @@ import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
@@ -212,6 +213,21 @@ describe("CodeEditorComponent", () => {
       expect(Math.abs(gap), `last line ${gap} px past the view`).toBeLessThanOrEqual(1);
     });
 
+    it("takes a scroll up from its end in a view of an odd height, whose end the browser reports a pixel past its largest position", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const even: number = view.scroller.clientHeight;
+      view.host.style.height = "calc(15rem + 1px)";
+      await DomWait.untilAsync("the view grows by a pixel", () => view.scroller.clientHeight === even + 1);
+      await view.stableAsync();
+      await view.scrollToAsync(view.scroller.scrollHeight);
+      const end: number = view.scroller.scrollTop;
+
+      await view.scrollToAsync(end - 100 * lineHeight);
+
+      expect([end - (view.scroller.scrollHeight - view.scroller.clientHeight), view.scroller.scrollTop < end - 90 * lineHeight, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([1, true, false]);
+    });
+
     it("keeps its line at the top when its view grows, and then moves by a scroll's mapped amount", async () => {
       const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
       const lineHeight: number = view.lineBox(0).height;
@@ -266,6 +282,103 @@ describe("CodeEditorComponent", () => {
       const top: number = view.scroller.getBoundingClientRect().top;
       expect([writes.length > 0, view.scroller.scrollTop < from]).toEqual([true, true]);
       expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
+    });
+
+    it("keeps a scroll to the end that the browser has not reported yet when an edit in the same frame changes the ratio", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      let reported: number = 0;
+      view.scroller.addEventListener("scroll", () => reported++);
+      view.scroller.scrollTop = view.scroller.scrollHeight;
+      const end: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      TestBed.inject(ApplicationRef).tick();
+      const reportedAtRender: number = reported;
+      await view.stableAsync();
+
+      expect([reportedAtRender, end > 0, Math.abs(view.scroller.scrollTop - end) <= 2, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([0, true, true, true]);
+    });
+
+    it("keeps its line at the top when its view grows near the end, where the browser can lower the scroll position to its new largest", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const short: number = view.scroller.clientHeight;
+      view.host.style.height = "45rem";
+      await DomWait.untilAsync("the view grows", () => view.scroller.clientHeight > short);
+      const growth: number = view.scroller.clientHeight - short;
+      view.host.style.height = "15rem";
+      await DomWait.untilAsync("the view shrinks back", () => view.scroller.clientHeight === short);
+      await view.stableAsync();
+      const largest: number = view.scroller.scrollHeight - short;
+      const before: number = (lines * lineHeight - short) / largest;
+      const kept: number = Math.floor((largest - growth * 0.9) * before / lineHeight);
+      view.editor.scrollTo(kept * lineHeight);
+      await view.stableAsync();
+      const stored: number = view.scroller.scrollTop;
+
+      view.host.style.height = "45rem";
+      await DomWait.untilAsync("the scroll position moves with the new ratio", () => view.scroller.clientHeight > short && view.scroller.scrollTop !== stored);
+      await DomWait.untilAsync("the kept line is back at the top", () => view.texts(".nol-code-editor-line").includes(`line ${kept}`)
+        && Math.abs(view.lineBox(view.drawnIndexOf(kept)).top - view.scroller.getBoundingClientRect().top) < 0.5);
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect(getComputedStyle(view.scroller).overflowAnchor).toBe("none");
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(kept)).top - top), `kept ${kept} at ${kept * lineHeight}, line ${lineHeight}, stored ${stored}, now ${view.scroller.scrollTop} of ${view.scroller.scrollHeight} by ${view.scroller.clientHeight}, growth ${growth}, ratio ${before}`).toBeCloseTo(0, 2);
+    });
+
+    it("takes a scroll up made in the same task as its view grows at the end, where the browser lowers its largest scroll position", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      await view.scrollToAsync(view.scroller.scrollHeight);
+      const short: number = view.scroller.clientHeight;
+      const before: number = (lines * lineHeight - short) / (view.scroller.scrollHeight - short);
+      const end: number = view.scroller.scrollTop;
+
+      view.host.style.height = "45rem";
+      view.scroller.scrollTop = end - 40_000;
+      const target: number = view.scroller.scrollTop;
+      view.scroller.dispatchEvent(new Event("scroll"));
+      await view.stableAsync();
+
+      const expected: number = Math.round(target * before / lineHeight);
+      await DomWait.untilAsync("the scrolled-to line shows", () => view.texts(".nol-code-editor-line").includes(`line ${expected}`));
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([view.scroller.clientHeight > short, target < end - 39_000]).toEqual([true, true]);
+      expect(Math.abs(view.lineBox(view.drawnIndexOf(expected)).top - top), `line ${expected} from the top`).toBeLessThan(10 * lineHeight);
+    });
+
+    it("keeps its line at the top when an edit changes the ratio after the browser moved the scroll position by no more than its 2-pixel step", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_000_000 * lineHeight);
+      await view.stableAsync();
+      let reported: number = 0;
+      view.scroller.addEventListener("scroll", () => reported++);
+      const from: number = view.scroller.scrollTop;
+      view.scroller.scrollTop = from + 2;
+      const stepped: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(lines - 1, 0, lines - 1, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      TestBed.inject(ApplicationRef).tick();
+      const reportedAtRender: number = reported;
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([reportedAtRender, stepped - from]).toEqual([0, 2]);
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
+    });
+
+    it("writes no scroll position when its view is hidden and the browser reports the scroll reset to 0", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(1000));
+      await view.scrollToAsync(5000);
+      const writes: readonly number[] = view.scrollTopWrites();
+
+      view.host.style.display = "none";
+      view.scroller.dispatchEvent(new Event("scroll"));
+      await view.stableAsync();
+
+      expect([view.scroller.clientHeight, writes]).toEqual([0, []]);
     });
 
     it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
@@ -347,7 +460,7 @@ describe("CodeEditorComponent", () => {
     expect(PageStyle.rem(caret.left)).toBeCloseTo(PageStyle.rem(view.columnLeft(0, 2)), 2);
     expect(PageStyle.rem(caret.top)).toBe(PageStyle.rem(view.lineBox(0).top));
     expect(PageStyle.rem(caret.height)).toBe(1.125);
-    expect(getComputedStyle(view.host).outlineStyle).toBe("solid");
+    expect(getComputedStyle(view.host).outlineStyle).toBe("none");
     const gutter: number = view.one(".nol-code-editor-gutter").getBoundingClientRect().left;
 
     await userEvent.keyboard("{ArrowDown}{End}");
@@ -363,6 +476,76 @@ describe("CodeEditorComponent", () => {
     await view.stableAsync();
     expect(getComputedStyle(view.one(".nol-code-editor-caret")).visibility).toBe("hidden");
     expect(getComputedStyle(view.host).outlineStyle).toBe("none");
+  });
+
+  it("draws no outline when focused, and a solid one when the system forces its colors", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc");
+    view.editor.focus();
+    await view.stableAsync();
+    const plain: string = getComputedStyle(view.host).outlineStyle;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    try {
+      await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
+
+      expect([plain, getComputedStyle(view.host).outlineStyle]).toEqual(["none", "solid"]);
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  });
+
+  it("blinks its caret every 500 ms while focused, keeps it solid for 500 ms after a key moves it, and stops blinking when it loses focus", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\ndef");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      view.editor.focus();
+      await view.stableAsync();
+      const blinking: readonly boolean[] = [await view.caretShownAfterAsync(0), await view.caretShownAfterAsync(499), await view.caretShownAfterAsync(1), await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(200)];
+      view.input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true, cancelable: true }));
+      await view.stableAsync();
+      const moved: readonly boolean[] = [await view.caretShownAfterAsync(0), await view.caretShownAfterAsync(400), await view.caretShownAfterAsync(100)];
+      view.input.blur();
+      await view.stableAsync();
+      const blurred: string[] = [];
+      for (let step: number = 0; step < 6; step++)
+        blurred.push(await view.caretStateAfterAsync(250));
+
+      expect([blinking, moved, view.carets()]).toEqual([[true, true, false, true, true], [true, true, false], ["0:1>0:1"]]);
+      expect([blurred, vi.getTimerCount()]).toEqual([Array.from({ length: 6 }, () => "hidden on"), 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no blink timer behind when it is destroyed mid-blink", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      view.editor.focus();
+      await view.stableAsync();
+      const hidden: boolean = await view.caretShownAfterAsync(750);
+      const pending: number = vi.getTimerCount();
+      view.fixture.destroy();
+      vi.advanceTimersByTime(1000);
+
+      expect([hidden, pending, vi.getTimerCount()]).toEqual([false, 1, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps its caret solid when the system asks for reduced motion", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const view: EditorFixture = await EditorFixture.renderAsync("abc");
+      view.editor.focus();
+      await view.stableAsync();
+
+      expect([await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(1000)]).toEqual([true, true, true]);
+    } finally {
+      vi.useRealTimers();
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
   });
 
   it("colors each token with the kit's code token color, on the kit's code background, and leaves the rest of the line plain", async () => {

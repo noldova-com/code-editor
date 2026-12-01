@@ -30,6 +30,7 @@
             ],
             "providersFile": "tests/test-providers.ts",
             "setupFiles": [
+              "tests/test-timeout.setup.ts",
               "tests/kit-stylesheet.setup.ts"
             ],
             "watch": false,

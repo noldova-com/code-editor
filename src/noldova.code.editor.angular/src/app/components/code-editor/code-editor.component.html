@@ -45,7 +45,7 @@ LICENSE file in the root directory of this source tree.
         }
       </div>
       @for (shape of caretShapes(); track $index) {
-        <div class="nol-code-editor-caret" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.height.px]="shape.height"></div>
+        <div class="nol-code-editor-caret" [class.nol-code-editor-caret-off]="!blink.shown()" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.height.px]="shape.height"></div>
       }
       @if (dropCaret(); as shape) {
         <div class="nol-code-editor-drop-caret" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.height.px]="shape.height"></div>
