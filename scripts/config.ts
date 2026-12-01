@@ -23,6 +23,7 @@ export default class Config {
   public static readonly UPPER_BOUND: string = Config.upperBound(Config.VERSION);
   public static readonly BUILD_FOLDER: string = "_build/node";
   public static readonly COVERAGE_FOLDER: string = "_build/coverage";
+  public static readonly TEST_RESULTS_FILE: string = `${Config.BUILD_FOLDER}/test-results.json`;
   public static readonly PACKAGES_FOLDER: string = "_packages";
 
   public static readonly PACKAGES_INFO: readonly PackageInfo[] = [

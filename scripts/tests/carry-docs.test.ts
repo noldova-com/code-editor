@@ -9,14 +9,22 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Writable } from "node:stream";
+import { pathToFileURL } from "node:url";
 
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { ScriptRunner } from "./fixtures/script-runner.fixture.js";
+interface ICarryDocs {
+  runAsync(arguments_: readonly string[]): Promise<number>;
+}
+
+interface ICarryDocsModule {
+  CarryDocs: new (root: string, output: Writable) => ICarryDocs;
+}
 
 @TestClass
 export class CarryDocsTests {
-  private static readonly ANGULAR_SCRIPTS_FOLDER: string = path.resolve("src", "noldova.code.editor.angular", "scripts");
+  private static readonly CARRY_DOCS_URL: string = pathToFileURL(path.resolve("src", "noldova.code.editor.angular", "scripts", "carry-docs.ts")).href;
   private static readonly COMPILED_ENTRY: string = "out/api/index.d.ts";
   private static readonly COMPILED_ENTRY_TEXT: string = "export { Greeter } from \"../app/greeter.js\";\n";
   private static readonly COMPILED_GREETER: string = "out/app/greeter.d.ts";
@@ -24,17 +32,11 @@ export class CarryDocsTests {
   private static readonly DIRECTORY_PREFIX: string = "noldova-carry-docs-";
   private static readonly DOCUMENTED_ENTRY: string = "src/api/index.d.ts";
   private static readonly DOCUMENTED_TEXT: string = "/**\n * A greeting.\n */\nexport declare class Greeter {\n  /**\n   * The name.\n   */\n  readonly name: string;\n}\n";
-  private static readonly DRIVER: string = `
-    const [scriptsUrl, root, ...arguments_] = process.argv.slice(1);
-    const { CarryDocs } = await import(new URL("carry-docs.ts", scriptsUrl).href);
-    const exitCode = await new CarryDocs(root, process.stdout).runAsync(arguments_);
-    console.log(\`exit \${exitCode}\`);
-  `;
   private static readonly ENTRY: string = "src/api/index.ts";
   private static readonly OUTPUT_FOLDER: string = "out";
   private static readonly PROJECT_FILE: string = "tsconfig.json";
   private static readonly PROJECT: string = `${JSON.stringify({
-    compilerOptions: { strict: true, target: "ES2022", module: "preserve", moduleResolution: "bundler", types: [] }
+    compilerOptions: { strict: true, target: "ES2022", module: "preserve", moduleResolution: "bundler", types: [], noLib: true }
   })}\n`;
   private static readonly REMOVAL_RETRIES: number = 5;
 
@@ -126,7 +128,7 @@ export class CarryDocsTests {
 
   @TestMethod
   public async printsItsUsageWithoutAnEntryAsync(): Promise<void> {
-    const output = await ScriptRunner.runAsync(CarryDocsTests.DRIVER, CarryDocsTests.ANGULAR_SCRIPTS_FOLDER, [tmpdir(), CarryDocsTests.PROJECT_FILE, CarryDocsTests.OUTPUT_FOLDER]);
+    const output = await CarryDocsTests.runAsync(tmpdir(), [CarryDocsTests.PROJECT_FILE, CarryDocsTests.OUTPUT_FOLDER]);
 
     Assert.isTrue(output.startsWith("Usage: node src/noldova.code.editor.angular/scripts/carry-docs.ts "), output);
     Assert.isTrue(output.endsWith("exit 2"), output);
@@ -142,12 +144,24 @@ export class CarryDocsTests {
   }
 
   private static async carryAsync(root: string): Promise<string> {
-    return await ScriptRunner.runAsync(CarryDocsTests.DRIVER, CarryDocsTests.ANGULAR_SCRIPTS_FOLDER, [
-      root,
+    return await CarryDocsTests.runAsync(root, [
       path.join(root, CarryDocsTests.PROJECT_FILE),
       path.join(root, CarryDocsTests.OUTPUT_FOLDER),
       path.join(root, CarryDocsTests.ENTRY)
     ]);
+  }
+
+  private static async runAsync(root: string, arguments_: readonly string[]): Promise<string> {
+    const module: ICarryDocsModule = await import(CarryDocsTests.CARRY_DOCS_URL);
+    let text = "";
+    const output = new Writable({
+      write(chunk: Buffer, _encoding: BufferEncoding, callback: () => void): void {
+        text += chunk.toString();
+        callback();
+      }
+    });
+    const exitCode = await new module.CarryDocs(root, output).runAsync(arguments_);
+    return `${text}exit ${exitCode}`;
   }
 
   private static async useFolderAsync(files: ReadonlyMap<string, string>, useAsync: (root: string) => Promise<void>): Promise<void> {

@@ -8,30 +8,27 @@
 
 import CommandFailedException from "./command-failed.exception.ts";
 import SuiteScript from "./suite-script.ts";
+import TestTimes from "./test-times.ts";
 
 export class TestTiming extends SuiteScript {
-  private static readonly RUNS: number = 3;
-  private static readonly FILE_BUDGET_MILLISECONDS: number = 2_000;
-  private static readonly MARGIN: number = 0.5;
-  private static readonly TIMING_FOLDER: string = "_build/timing";
-  private static readonly README_PATH: string = "README.md";
   private static readonly ENABLED_VALUE: string = "1";
+  private static readonly README_PATH: string = "README.md";
+  private static readonly RUNS: number = 3;
   private static readonly SKIP_TEST_DETAILS_VARIABLE: string = "CONTEXT_SKIP_TEST_DETAILS";
-  private static readonly NOT_BUILT: string = "The test projects are not built; run npm test first.";
+  private static readonly TIMING_FOLDER: string = "_build/timing";
 
   public override async runAsync(): Promise<void> {
+    const limitFactor = TestTimes.readLimitFactor(process.env[TestTimes.LIMIT_FACTOR_VARIABLE]);
     const projects = await this.listTestProjectsAsync();
     for (const project of projects)
-      if (!await this.pathExistsAsync(project.buildDirectory)) {
-        await this.writeLogAsync(TestTiming.NOT_BUILT);
-        process.exitCode = 1;
-        return;
-      }
+      await this.runStepAsync(TestTiming.compilingProject(project.projectName), async () => {
+        await this.removeDirectoryAsync(project.buildDirectory);
+        await this.executeTypeScriptCompilerAsync([TestTiming.TYPESCRIPT_PROJECT_OPTION, project.tsconfigPath]);
+      });
 
-    const testing = await import("@noldova/context.testing");
     await this.removeDirectoryAsync(TestTiming.TIMING_FOLDER);
     await this.createDirectoryAsync(TestTiming.TIMING_FOLDER);
-    const runs: InstanceType<typeof testing.TestTimeRecord>[][] = [];
+    const resultsFiles: string[] = [];
     for (let run = 1; run <= TestTiming.RUNS; run++) {
       const resultsFile = `${TestTiming.TIMING_FOLDER}/run-${run}.json`;
       const environment: Record<string, string> = {};
@@ -52,16 +49,15 @@ export class TestTiming extends SuiteScript {
         return;
       }
 
-      runs.push(testing.TestTimeRecord.parseAll(await this.readFileAsync(resultsFile)));
+      resultsFiles.push(resultsFile);
     }
 
-    const listed = testing.TestTimingCheck.readListed(await this.readFileAsync(TestTiming.README_PATH));
-    const timings = new testing.TestTimingCheck(TestTiming.FILE_BUDGET_MILLISECONDS, TestTiming.MARGIN, listed).judge(runs);
-    for (const timing of timings.filter(t => t.isOver || t.isListed))
-      await this.writeLogAsync(timing.format());
+    for (const line of await TestTimes.checkAsync(resultsFiles, TestTiming.README_PATH, limitFactor))
+      await this.writeLogAsync(line);
+  }
 
-    await this.writeLogAsync(testing.TestTimingCheck.formatSummary(timings, TestTiming.RUNS));
-    process.exitCode = timings.some(t => t.isOver) ? 1 : 0;
+  private static compilingProject(projectName: string): string {
+    return `Compiling "${projectName}"...`;
   }
 
   private static startingRun(run: number): string {
