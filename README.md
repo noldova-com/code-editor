@@ -80,13 +80,14 @@ Each Angular package gives each spec 60 seconds, through its `tests/test-timeout
 Every pull request runs "Check / Linked issue", which needs the pull request to name the issue it resolves, and "Build and test", which builds and tests on Linux, Windows and macOS, each on x64 and arm64, as CONTEXT's does.
 Build and test also checks that a second build packs the same archives, and that the archives pass the release's checks.
 
-One unit test file takes over the 1-second budget: it loads and compiles the grammar of each of the 33 default languages, which no smaller input does, so it is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds it to twice that.
+Two test files take over the 1-second budget: one loads and compiles the grammar of each of the 33 default languages, which no smaller input does, and one builds a small app with the Angular CLI and runs it in headless Chromium, which is the only way to check that an app's build bundles the diff worker; each is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds each to twice that.
 
 Test files slower than the timing check's budget:
 
 | Test file | Time | Why |
 |---|---|---|
 | `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 1907 ms | It loads and compiles every default language's grammar; accepted by a maintainer on 2026-11-30. |
+| `scripts/diff-worker-app.test.js` | 5193 ms | It builds a small app as the diff view's README says and runs it in headless Chromium; accepted for slow tests until 2027-01-12. |
 
 ## Releases
 
