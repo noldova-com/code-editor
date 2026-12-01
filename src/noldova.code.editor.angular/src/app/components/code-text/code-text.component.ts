@@ -7,18 +7,15 @@
  */
 
 import { Component, computed, inject, input, type InputSignal, type Signal } from "@angular/core";
-import { EditorRegistries, type ILanguageDefinition, type ILineTokenizer, TokenStyles } from "@noldova/code.editor";
-import type { IReadOnlyList } from "@noldova/context.collections";
+import { type EditorRegistries, type ILanguageDefinition, TextDocument, UndoHistory } from "@noldova/code.editor";
 
 import { Resources } from "../../../resources.ts";
-import { CodeTextLine } from "../../models/code-text-line.ts";
-import type { CodeTextSpan } from "../../models/code-text-span.ts";
-import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodeEditorRegistries } from "../../services/code-editor-registries.ts";
-import { TokenStyleSheet } from "../../services/token-style-sheet.ts";
+import { CodeEditorComponent } from "../code-editor/code-editor.component.ts";
 
 @Component({
   selector: "noldova-code-text",
+  imports: [CodeEditorComponent],
   templateUrl: "./code-text.component.html",
   styleUrl: "./code-text.component.css",
   host: {
@@ -29,16 +26,20 @@ export class CodeTextComponent {
   public readonly text: InputSignal<string> = input.required<string>();
   public readonly language: InputSignal<string | ILanguageDefinition | null> = input<string | ILanguageDefinition | null>(null);
 
-  private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
-  protected readonly lines: Signal<IReadOnlyList<CodeTextLine>> = computed(() => CodeTextLine.linesOf(this.text(), this.tokenizer()));
-  private readonly app: EditorRegistries = inject(CodeEditorRegistries).registries;
-  private readonly registries: EditorRegistries = new EditorRegistries(this.app);
+  protected readonly document: Signal<TextDocument> = computed(() => {
+    const text: string = this.text();
+    const lineBreak: string = Resources.finalLineBreaks.find(t => text.endsWith(t)) ?? Resources.empty;
 
-  public constructor() {
-    inject(TokenStyleSheet).apply(this.app.tokenTypes, Resources.textTokenClassPrefix);
-  }
+    return TextDocument.fromText(text.slice(0, text.length - lineBreak.length));
+  });
+  protected readonly history: Signal<UndoHistory> = computed(() => new UndoHistory(this.document()));
+  private readonly registries: EditorRegistries = inject(CodeEditorRegistries).registries;
+  protected readonly label: Signal<string> = computed(() => {
+    const language: string | ILanguageDefinition | null = this.language();
+    const definition: ILanguageDefinition | null = Object.isString(language) ? this.registries.languages.find(language) : language;
+    if (Object.isNull(definition))
+      return Object.isString(language) ? Resources.formatCodeLabel(language) : Resources.plainTextLabel;
 
-  protected classOf(span: CodeTextSpan): string {
-    return Resources.formatClassList(TokenStyles.classesOf(this.registries.tokenTypes, span.type, span.modifiers, Resources.textTokenClassPrefix));
-  }
+    return Resources.formatCodeLabel(definition.aliases?.firstOrDefault() ?? definition.id);
+  });
 }

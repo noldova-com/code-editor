@@ -11,7 +11,7 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
     public length: number;
     private constructor();
     public static ofLines(texts: string[], endings: string[]): LineChunk;
-    public static ofSource(source: string, starts: readonly number[], textEnds: readonly number[]): LineChunk;
+    public static ofSource(source: string, lineCount: number): LineChunk;
     public get lineCount(): number;
     public get texts(): readonly string[];
     public get endings(): readonly string[];
@@ -22,6 +22,7 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
     public replace(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void;
     public offsetOf(line: number): number;
     public lineAt(offset: number): number;
+    public index(source: string): void;
   }
 }
 

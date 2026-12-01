@@ -42,6 +42,19 @@ A merge view takes a base and two sides, gives the result's version after every 
   (resultChange)="version = $event" />
 ```
 
+A text view shows a read-only text, colored by its language, as plain as the text around it; it grows with its text up to the height its container gives it, then scrolls and draws only the lines in view, and with no height limit it draws every line:
+
+```html
+<noldova-code-text [text]="source" language="typescript" style="max-height: 20rem" />
+```
+
+It is the code view with `textOnly`, which shows only the text: no line numbers, caret, focus outline or background, in its container's font size, line height and color.
+A code view can take it too, for a read-only text that keeps the view's own document, selections and scrolling:
+
+```html
+<noldova-code-editor [document]="document" [history]="history" label="Log" [readOnly]="true" [textOnly]="true" />
+```
+
 [documents/ARCHITECTURE.md](documents/ARCHITECTURE.md) describes each view, its inputs and outputs, and the text model.
 
 ## Building from source
@@ -80,11 +93,12 @@ Each Angular package gives each spec 60 seconds, through its `tests/test-timeout
 Every pull request runs "Check / Linked issue", which needs the pull request to name the issue it resolves, and "Build and test", which builds and tests on Linux, Windows and macOS, each on x64 and arm64, as CONTEXT's does.
 Build and test also checks that a second build packs the same archives, and that the archives pass the release's checks.
 
-The code editor's budgets on a large document are `tests/budgets/code-editor.budgets.ts` in `src/noldova.code.editor.angular`, which `npm run budgets` there runs in Chromium without coverage, and which the timing check runs, so CI judges it only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured; it isn't a spec of the Angular package's `npm test` run, since the other runners are slower and differ from one another.
-On a 1,000,000-line document it fails when the first screen takes over 1 second, when the work before the frame of the slowest of 20 keystrokes or of 30 scroll frames takes over 16 ms, or when any other step blocks the page with a task over 50 ms, each times `NOLDOVA_TIMING_LIMIT_FACTOR`, which is 2 when it isn't set, as in CI.
+The code editor's budgets on a large document are `tests/budgets/code-editor.budgets.ts` and `tests/budgets/code-text.budgets.ts` in `src/noldova.code.editor.angular`, which `npm run budgets` there runs in Chromium without coverage, and which the timing check runs, so CI judges them only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured; neither is a spec of the Angular package's `npm test` run, since the other runners are slower and differ from one another.
+On a 1,000,000-line document `code-editor.budgets.ts` fails when the first screen takes over 1 second, when the work before the frame of the slowest of 20 keystrokes or of 30 scroll frames takes over 16 ms, or when any other step blocks the page with a task over 50 ms, each times `NOLDOVA_TIMING_LIMIT_FACTOR`, which is 2 when it isn't set, as in CI.
 Its steps are opening, typing at the start and in the middle, each keystroke's and scroll frame's work before its frame, scrolling, finding a word only on the last line, selecting all and copying, and an app reading the text whole and in ranges, plain and highlighted; it leaves out opening with the synchronous `fromText`, which blocks for the whole build by design; the highlighted first screen is judged by its longest task like the other steps, since a new tokenizer converts its grammars' patterns in slices before it resolves (#76).
 Copying is judged by the editor's own part, selecting all, building the text and every task through the next frame, with the time inside the clipboard's `DataTransfer.setData` taken out; the browser's conversion of the text in `setData` is measured as a step of its own and isn't judged, since nothing in the editor can shorten it (#85).
 The plain first screen is held to its total time, not its longest task, which #87 brings within budget.
+`code-text.budgets.ts` fails when the text view, at a height limit, takes over 100 ms times the factor to show the first screen of a 64 MiB text, or the screen a scroll to its end or back to its start reaches, when a scroll frame's work takes over 16 ms times the factor, or when a scroll blocks the page with a task over 50 ms times the factor, the code editor's limits.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
 
 Two test files take over the 1-second budget: one loads and compiles the grammar of each of the 33 default languages, which no smaller input does, and one builds a small app with the Angular CLI and runs it in headless Chromium, which is the only way to check that an app's build bundles the diff worker; each is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds each to twice that.

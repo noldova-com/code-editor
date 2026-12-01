@@ -311,3 +311,32 @@
   height: 1lh;
   visibility: hidden;
 }
+
+:host(.nol-code-editor-text-only) {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  background-color: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  tab-size: inherit;
+}
+
+:host(.nol-code-editor-text-only) .nol-code-editor-scroller {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+:host(.nol-code-editor-text-only) .nol-code-editor-content {
+  padding-inline: 0;
+}
+
+:host(.nol-code-editor-text-only) .nol-code-editor-probe {
+  margin-inline-start: 0;
+}
+
+:host(.nol-code-editor-text-only) .nol-code-editor-caret {
+  visibility: hidden;
+}
