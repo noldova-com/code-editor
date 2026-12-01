@@ -12,7 +12,6 @@ import TestTimes from "./test-times.ts";
 
 export class TestTiming extends SuiteScript {
   private static readonly ENABLED_VALUE: string = "1";
-  private static readonly NOT_BUILT: string = "The test projects are not built; run npm test first.";
   private static readonly README_PATH: string = "README.md";
   private static readonly RUNS: number = 3;
   private static readonly SKIP_TEST_DETAILS_VARIABLE: string = "CONTEXT_SKIP_TEST_DETAILS";
@@ -22,11 +21,10 @@ export class TestTiming extends SuiteScript {
     const limitFactor = TestTimes.readLimitFactor(process.env[TestTimes.LIMIT_FACTOR_VARIABLE]);
     const projects = await this.listTestProjectsAsync();
     for (const project of projects)
-      if (!await this.pathExistsAsync(project.buildDirectory)) {
-        await this.writeLogAsync(TestTiming.NOT_BUILT);
-        process.exitCode = 1;
-        return;
-      }
+      await this.runStepAsync(TestTiming.compilingProject(project.projectName), async () => {
+        await this.removeDirectoryAsync(project.buildDirectory);
+        await this.executeTypeScriptCompilerAsync([TestTiming.TYPESCRIPT_PROJECT_OPTION, project.tsconfigPath]);
+      });
 
     await this.removeDirectoryAsync(TestTiming.TIMING_FOLDER);
     await this.createDirectoryAsync(TestTiming.TIMING_FOLDER);
@@ -56,6 +54,10 @@ export class TestTiming extends SuiteScript {
 
     for (const line of await TestTimes.checkAsync(resultsFiles, TestTiming.README_PATH, limitFactor))
       await this.writeLogAsync(line);
+  }
+
+  private static compilingProject(projectName: string): string {
+    return `Compiling "${projectName}"...`;
   }
 
   private static startingRun(run: number): string {
