@@ -86,7 +86,7 @@ export class TextDocument {
   }
 
   public text(): string {
-    return this.chunks.map(t => t.text()).join(String.empty);
+    return this.chunks.reduce((text, chunk) => text + chunk.text(), String.empty);
   }
 
   public textIn(range: TextRange): string {
@@ -107,7 +107,7 @@ export class TextDocument {
     }
     parts.push(this.lineText(end.line).slice(0, end.column));
 
-    return parts.join(String.empty);
+    return parts.reduce((text, part) => text + part, String.empty);
   }
 
   public offsetAt(position: TextPosition): number {
