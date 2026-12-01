@@ -310,6 +310,27 @@ describe("CodeEditorComponent", () => {
       expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(kept)).top - top), `kept ${kept} at ${kept * lineHeight}, line ${lineHeight}, stored ${stored}, now ${view.scroller.scrollTop} of ${view.scroller.scrollHeight} by ${view.scroller.clientHeight}, growth ${growth}, ratio ${before}`).toBeCloseTo(0, 2);
     });
 
+    it("takes a scroll up made in the same task as its view grows at the end, where the browser lowers its largest scroll position", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      await view.scrollToAsync(view.scroller.scrollHeight);
+      const short: number = view.scroller.clientHeight;
+      const before: number = (lines * lineHeight - short) / (view.scroller.scrollHeight - short);
+      const end: number = view.scroller.scrollTop;
+
+      view.host.style.height = "45rem";
+      view.scroller.scrollTop = end - 40_000;
+      const target: number = view.scroller.scrollTop;
+      view.scroller.dispatchEvent(new Event("scroll"));
+      await view.stableAsync();
+
+      const expected: number = Math.round(target * before / lineHeight);
+      await DomWait.untilAsync("the scrolled-to line shows", () => view.texts(".nol-code-editor-line").includes(`line ${expected}`));
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([view.scroller.clientHeight > short, target < end - 39_000]).toEqual([true, true]);
+      expect(Math.abs(view.lineBox(view.drawnIndexOf(expected)).top - top), `line ${expected} from the top`).toBeLessThan(10 * lineHeight);
+    });
+
     it("keeps its line at the top when an edit changes the ratio after the browser moved the scroll position by no more than its 2-pixel step", async () => {
       const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
       const lineHeight: number = view.lineBox(0).height;

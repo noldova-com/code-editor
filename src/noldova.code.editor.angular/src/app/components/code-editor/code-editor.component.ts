@@ -282,7 +282,7 @@ export class CodeEditorComponent {
 
   protected onScroll(): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (this.scrollTop() > this.scale().height - scroller.clientHeight + Resources.scrollStepPixels)
+    if (this.isClamped(scroller))
       this.scrollTo(this.top());
     else if (scroller.scrollTop !== this.scrollTop()) {
       this.scrollTop.set(scroller.scrollTop);
@@ -614,6 +614,12 @@ export class CodeEditorComponent {
       this.onScroll();
     else
       this.scrollTo(this.top());
+  }
+
+  private isClamped(scroller: HTMLDivElement): boolean {
+    const largest: number = this.scale().height - scroller.clientHeight;
+
+    return this.scrollTop() > largest && scroller.scrollTop >= largest;
   }
 
   private clampedTop(top: number): number {
