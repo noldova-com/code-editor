@@ -3589,8 +3589,9 @@ export declare class SearchResults implements Disposable {
    * @param position The position to search from.
    * @returns The first match that starts at or after the position, or, once
    * the search is complete, the document's first match when none does,
-   * wrapping around; `null` when none is known yet, or when an edited line
-   * not searched again lies before the first known one.
+   * wrapping around; `null` when none is known yet, or when a line not
+   * searched yet, or an edited line not searched again, lies before the
+   * first known one.
    * @throws {ArgumentOutOfRangeException} When the position is on a line
    * the document does not have.
    * @example

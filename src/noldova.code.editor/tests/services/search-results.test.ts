@@ -95,6 +95,18 @@ export class SearchResultsTests {
   }
 
   @TestMethod
+  public answersTheNextMatchPastLinesSearchedOutOfOrderOnlyOnceEveryLineBeforeItIsSearched(): void {
+    const document: TextDocument = SearchResultsTests.documentOf(["bar", ...SearchResultsTests.linesOf(2000)]);
+    using results = new SearchResults(document, new CountingSearch(new SearchQuery("foo")));
+    results.matchesIn(1600, 1610);
+
+    const early: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5)), results.nextFound(new TextPosition(1599, 0))]);
+    results.advance(() => true);
+
+    Expect.same([["none", "1600:0-1600:3"], ["1501:0-1501:3"]], [early, SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5))])]);
+  }
+
+  @TestMethod
   public givesEachMatchsIndexInTheDocumentAndEveryMatchForAReplaceFinishingTheSearchFirst(): void {
     const document: TextDocument = SearchResultsTests.documentOf(SearchResultsTests.linesOf(3000));
     const search: TextSearch = new TextSearch(new SearchQuery("foo"));

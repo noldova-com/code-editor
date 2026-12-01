@@ -97,7 +97,7 @@ export class SearchResults implements Disposable {
     if (!Object.isUndefined(here))
       return here;
     const after: number = this.lines.nextWeightedIndex(position.line + 1);
-    if (this.stale.some(t => t > position.line && (after === -1 || t < after)))
+    if (this.stale.some(t => t > position.line && (after === -1 || t < after)) || this.hasUnsearched(Math.max(position.line + 1, this.frontier), after))
       return null;
     const line: number = after === -1 && this.complete ? this.lines.nextWeightedIndex(0) : after;
 
@@ -151,6 +151,15 @@ export class SearchResults implements Disposable {
     }
 
     return -1;
+  }
+
+  private hasUnsearched(from: number, to: number): boolean {
+    for (let line: number = from; line < to; line++) {
+      if (Object.isNull(this.lines.get(line)))
+        return true;
+    }
+
+    return false;
   }
 
   private rangesOf(line: number): readonly TextRange[] {
