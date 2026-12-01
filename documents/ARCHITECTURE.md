@@ -64,6 +64,8 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
 
 - A `TextDocument` keeps its lines in chunks of up to 512 lines, with each chunk's first line and first character offset.
   Finding a line by number, or a line by character offset, is a binary search over the chunks and a walk inside one; an edit changes one chunk and the chunks it removes, so a 1,000,000-line document, about 2,000 chunks, edits as fast as a short one.
+  Reading lines in order, as a search, a copy or an app's read does, keeps the chunk it read last and steps to the next one, searching again only after a jump, and the text of a range is joined a whole chunk at a time: `TextDocumentTests.readsEveryLineOfA100000LineDocumentInOrderSearchingForTheChunkOfALineOnlyAfterAJump` and `TextDocumentTests.givesTheTextOfARangeAcrossManyChunksAWholeChunkAtATimeAndAcrossAnEditedChunkAsItsLinesRead`.
+  On a 10,000,000-line document, selecting all and copying took 2.2 s with a line at a time and takes about 0.1 s with whole chunks, measured on Linux.
 - Positions are a line and a column in UTF-16 code units, as the DOM counts them; a view never splits a surrogate pair or a CRLF.
 - A document keeps each line's break, LF, CRLF or CR, as read, and writes the text back unchanged, a final break or its absence included.
 - Every change is an `EditTransaction`: a set of non-overlapping replacements against one version, with the selections before and after.

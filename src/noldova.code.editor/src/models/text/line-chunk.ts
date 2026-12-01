@@ -70,10 +70,14 @@ export class LineChunk {
   }
 
   public text(): string {
+    return Object.isNull(this.source) ? this.linesText(0, this.count) : this.source;
+  }
+
+  public linesText(from: number, to: number): string {
     if (!Object.isNull(this.source))
-      return this.source;
+      return this.source.slice(Required.at(this.starts, from), Required.at(this.starts, to));
     const parts: string[] = [];
-    for (let index = 0; index < this.count; index++)
+    for (let index = from; index < to; index++)
       parts.push(Required.at(this.lineTexts, index), Required.at(this.lineEndings, index));
 
     return parts.join(String.empty);
