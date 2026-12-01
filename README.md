@@ -33,13 +33,13 @@ npm install --save-exact @noldova/code.editor.angular @noldova/code.editor.merge
 
 Its peers are Angular 22, RxJS 7, `@noldova/ui.components.angular` 0.0.35 or later, and `@noldova/context.core`, `@noldova/context.collections`, `@noldova/context.exceptions` and `@noldova/context.threading` 0.0.17 or later, below 0.1.0.
 
-A merge view takes a base and two sides, and gives the result after every change:
+A merge view takes a base and two sides, gives the result's version after every change, and gives the result's text through `result()` when the app needs it:
 
 ```html
 <noldova-merge-editor
   [base]="base" [ours]="ours" [theirs]="theirs"
   oursLabel="main" theirsLabel="feature"
-  (resultChange)="result = $event" />
+  (resultChange)="version = $event" />
 ```
 
 A text view shows a read-only text, colored by its language, as plain as the text around it; it grows with its text up to the height its container gives it, then scrolls and draws only the lines in view, and with no height limit it draws every line:
@@ -73,8 +73,8 @@ The build writes the checkout's head commit into each package's `package.json` a
 `npm test` compiles the core's, the merge model's and the scripts' tests, runs them, which are `@noldova/context.testing` test classes, against the installed core and merge packages with a 100% coverage gate, and prints its ten slowest tests with their times, which fail nothing; it then runs each Angular package's specs in Chromium, each with its own 100% coverage gate, which it installs through Playwright, as Angular's test builder runs them.
 `npm test -- <filter>` runs only the core's, the merge model's and the scripts' tests whose package, file, class or method name holds the filter, and the Angular specs whose suite or test name matches one of the filters, without the coverage gates; it fails when a test fails, and when no test and no spec matched, but not when only specs matched, which it then says after the core's runner reports that no test matched.
 The Flake proof workflow, started by hand, runs `npm test` with its filters many times over on the targets it is given, to prove a flaky test's fix.
-`npm run test:timing`, after `npm test`, is the timing check: it runs the built suite three times without coverage, takes each test file's median time, and fails a file over 2 seconds, or a listed file over the time the list gives it, each with a margin of 50%; this README lists no file slower than that.
-`npm run perf`, after `npm run build`, measures the editor in headless Chromium, with Angular in production mode, and prints one table of each case's median and slowest time: opening a 1,000,000-line document plain and highlighted, the first highlighted open with a new tokenizer apart, a keypress in its middle and each scroll frame from top to bottom, both until painted and the work before the frame, searching it until the first matches show, both the work before the frame and until painted, and until it counts the last, and a diff of two 100,000-line documents in a worker until the changes show; it runs the Angular packages' `tests/perf` files, each of which writes its samples as JSON into `_build/perf`, reads them back, fails nothing on a slow figure but fails on a case with no samples, and isn't a CI check.
+`npm run test:timing`, after `npm run build`, is the timing check: it compiles the tests and runs them three times without coverage, takes each test file's median time, and fails a file over `NOLDOVA_TIMING_LIMIT_FACTOR` times its budget of 1 second, or a listed file over that many times the time the list gives it, and then runs the code editor's budgets, `npm run budgets` in `src/noldova.code.editor.angular`; CI sets the factor to 2 and runs the check only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured.
+`npm run perf`, after `npm run build`, measures the editor in headless Chromium, with Angular in production mode, and prints one table of each case's median and slowest time: opening a 1,000,000-line document plain and highlighted, the first highlighted open with a new tokenizer apart, a keypress in its middle and each scroll frame from top to bottom, both until painted and the work before the frame, searching it until the first matches show, both the work before the frame and until painted, and until it counts the last, a diff of two 100,000-line documents in a worker until the changes show, and each step of the budgets spec on a 10,000,000-line document, both its time and its longest task; it runs the Angular packages' `tests/perf` files, each of which writes its samples as JSON into `_build/perf`, reads them back, fails nothing on a slow figure but fails on a case with no samples, and isn't a CI check.
 The entry points live in `scripts/`, the same scripts as CONTEXT's.
 Two options shorten `npm test`'s output, as the CI run uses them:
 
@@ -92,6 +92,21 @@ Each Angular package gives each spec 60 seconds, through its `tests/test-timeout
 
 Every pull request runs "Check / Linked issue", which needs the pull request to name the issue it resolves, and "Build and test", which builds and tests on Linux, Windows and macOS, each on x64 and arm64, as CONTEXT's does.
 Build and test also checks that a second build packs the same archives, and that the archives pass the release's checks.
+
+The code editor's budgets on a large document are `tests/budgets/code-editor.budgets.ts` in `src/noldova.code.editor.angular`, which `npm run budgets` there runs in Chromium without coverage, and which the timing check runs, so CI judges it only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured; it isn't a spec of the Angular package's `npm test` run, since the other runners are slower and differ from one another.
+On a 1,000,000-line document it fails when the first screen takes over 1 second, when the work before the frame of the slowest of 20 keystrokes or of 30 scroll frames takes over 16 ms, or when any other step blocks the page with a task over 50 ms, each times `NOLDOVA_TIMING_LIMIT_FACTOR`, which is 2 when it isn't set, as in CI.
+Its steps are opening, typing at the start and in the middle, each keystroke's and scroll frame's work before its frame, scrolling, finding a word only on the last line, selecting all and copying, and an app reading the text whole and in ranges, plain and highlighted; it leaves out opening with the synchronous `fromText`, which blocks for the whole build by design, and the highlighted first screen, which #76 brings within budget.
+The first screen is held to its total time, not its longest task, which #76 also brings within budget.
+`npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
+
+Two test files take over the 1-second budget: one loads and compiles the grammar of each of the 33 default languages, which no smaller input does, and one builds a small app with the Angular CLI and runs it in headless Chromium, which is the only way to check that an app's build bundles the diff worker; each is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds each to twice that.
+
+Test files slower than the timing check's budget:
+
+| Test file | Time | Why |
+|---|---|---|
+| `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 1907 ms | It loads and compiles every default language's grammar; accepted by a maintainer on 2026-11-30. |
+| `scripts/diff-worker-app.test.js` | 5193 ms | It builds a small app as the diff view's README says and runs it in headless Chromium; accepted for slow tests until 2027-01-12. |
 
 ## Releases
 

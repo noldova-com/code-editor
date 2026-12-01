@@ -72,6 +72,41 @@ export class SearchResultsTests {
   }
 
   @TestMethod
+  public findsTheNextOrPreviousMatchOnlyAmongTheLinesSearchedSoFarWrappingAroundOnceTheSearchIsCompleteAndNeverPastAnEditedLine(): void {
+    const document: TextDocument = SearchResultsTests.documentOf(["bar", ...SearchResultsTests.linesOf(2000), "foo end"]);
+    const search: CountingSearch = new CountingSearch(new SearchQuery("foo"));
+    using results = new SearchResults(document, search);
+
+    const fresh: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5)), results.previousFound(new TextPosition(1500, 5))]);
+    const searched: readonly number[] = [...search.searched];
+    results.advance(() => false);
+    const sliced: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2, 0)), results.previousFound(new TextPosition(2, 0)), results.nextFound(new TextPosition(1500, 5)), results.previousFound(new TextPosition(1500, 5)), results.nextFound(new TextPosition(1, 1)), results.previousFound(new TextPosition(1, 6))]);
+    results.advance(() => true);
+    using unmatched = new SearchResults(SearchResultsTests.documentOf(["bar"]), new CountingSearch(new SearchQuery("foo")));
+    unmatched.advance(() => true);
+    const wrapped: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2001, 1)), results.previousFound(new TextPosition(0, 0)), unmatched.nextFound(new TextPosition(0, 0)), unmatched.previousFound(new TextPosition(0, 0))]);
+    document.apply(new List([new TextEdit(TextRange.of(6, 0, 6, 5), "foo")]));
+    const edited: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))]);
+    results.advance(() => true);
+
+    Expect.same([["none", "none"], [1500]], [fresh, searched]);
+    Expect.same([["4:0-4:3", "1:6-1:9", "none", "none", "1:6-1:9", "1:0-1:3"], ["1:0-1:3", "2001:0-2001:3", "none", "none"]], [sliced, wrapped]);
+    Expect.same([["none", "none"], ["6:0-6:3", "6:0-6:3"]], [edited, SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))])]);
+  }
+
+  @TestMethod
+  public answersTheNextMatchPastLinesSearchedOutOfOrderOnlyOnceEveryLineBeforeItIsSearched(): void {
+    const document: TextDocument = SearchResultsTests.documentOf(["bar", ...SearchResultsTests.linesOf(2000)]);
+    using results = new SearchResults(document, new CountingSearch(new SearchQuery("foo")));
+    results.matchesIn(1600, 1610);
+
+    const early: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5)), results.nextFound(new TextPosition(1599, 0))]);
+    results.advance(() => true);
+
+    Expect.same([["none", "1600:0-1600:3"], ["1501:0-1501:3"]], [early, SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5))])]);
+  }
+
+  @TestMethod
   public givesEachMatchsIndexInTheDocumentAndEveryMatchForAReplaceFinishingTheSearchFirst(): void {
     const document: TextDocument = SearchResultsTests.documentOf(SearchResultsTests.linesOf(3000));
     const search: TextSearch = new TextSearch(new SearchQuery("foo"));

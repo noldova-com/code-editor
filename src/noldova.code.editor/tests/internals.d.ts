@@ -18,6 +18,7 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
     public textAt(line: number): string;
     public endingAt(line: number): string;
     public text(): string;
+    public linesText(from: number, to: number): string;
     public replace(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void;
     public offsetOf(line: number): number;
     public lineAt(offset: number): number;

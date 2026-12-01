@@ -11,8 +11,8 @@ import "@noldova/context.core";
 import { ApplicationRef } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
-import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
-  UndoHistory } from "@noldova/code.editor";
+import { CoreCommands, type IKeyBindingRule, KeyBindingRule, Required, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition,
+  type TokenTypeRegistry, UndoHistory } from "@noldova/code.editor";
 import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
@@ -198,6 +198,32 @@ describe("CodeEditorComponent", () => {
     const rowHeight: number = probe.getBoundingClientRect().height;
     expect([whileHidden, view.texts(".nol-code-editor-line"), rowHeight > 0]).toEqual([["abc", "d", "e"], ["abc", "d", "e"], true]);
     expect(view.lineBox(1).top - view.lineBox(0).top).toBeCloseTo(rowHeight, 1);
+  });
+
+  it("finds a match far past the caret in background slices rather than at once, and drops the jump to it when the caret moves before the search gets there", async () => {
+    const lines: number = 1_000_000;
+    const view: EditorFixture = await EditorFixture.renderAsync(`${EditorFixture.lines(lines)}\nneedle needle`);
+    view.editor.focus();
+    await userEvent.keyboard(`{${MOD}>}f{/${MOD}}`);
+    const field: HTMLInputElement = Required.value(view.host.querySelector<HTMLInputElement>(".nol-find-bar-field"));
+    const searched: MockInstance<(line: number) => string> = vi.spyOn(TextDocument.prototype, "lineText");
+
+    field.value = "needle";
+    field.dispatchEvent(new Event("input"));
+    const atOnce: number = searched.mock.calls.length;
+    searched.mockRestore();
+    await DomWait.untilAsync("the caret reaches the match", () => view.carets().join() === `${lines}:0>${lines}:6`, 60_000);
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(5, 0))]));
+    await view.stableAsync();
+    field.value = "edle n";
+    field.dispatchEvent(new Event("input"));
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(7, 0))]));
+    await DomWait.untilAsync("the search for the new query ends, its match not selected", () => view.one(".nol-find-bar-status").textContent.trim() === "? of 1", 60_000);
+    await view.stableAsync();
+
+    expect(atOnce, `Lines searched while the query changed: ${atOnce}`).toBeLessThan(lines / 10);
+    expect(view.carets()).toEqual(["7:0>7:0"]);
+    view.fixture.destroy();
   });
 
   describe("on a 2,000,000-line document, taller than the browser's largest element", () => {

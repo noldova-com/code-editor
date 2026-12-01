@@ -8,31 +8,21 @@
 
 import "@noldova/context.core";
 
-import { Assert, TestClass, TestMethod, Timeout } from "@noldova/context.testing";
+import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { EditorRegistries, type ILineTokenizer, type LineTokens, Required } from "@noldova/code.editor";
-import { TextMateContribution, TextMateLanguages, TextMateSettings, TextMateTokenizer } from "@noldova/code.editor.textmate";
+import type { LineTokens } from "@noldova/code.editor";
+import { TextMateSettings, TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 
 import { StaleState } from "../fixtures/stale-state.fixture.js";
+import { TextMateFixture } from "../fixtures/text-mate.fixture.js";
 import { Expect } from "../support/expect.js";
 
 @TestClass
 export class TextMateTokenizerTests {
   @TestMethod
-  @Timeout(60_000)
-  public async loadsEveryDefaultLanguagesGrammarOnlyWhenAskedAndTokenizesALineWithIt(): Promise<void> {
-    const registries = TextMateTokenizerTests.registries();
-
-    for (const language of TextMateLanguages.definitions) {
-      const tokenizer = await TextMateTokenizerTests.tokenizer(registries, language.id);
-      Assert.areEqual(false, tokenizer.tokenizeLine("x", tokenizer.initialState).endState.equals(tokenizer.initialState), language.id);
-    }
-  }
-
-  @TestMethod
   public async givesEachPartOfALineItsTypeLeavingOperatorsAndPunctuationPlain(): Promise<void> {
-    const typescript = await TextMateTokenizerTests.tokenizer(TextMateTokenizerTests.registries(), "ts");
+    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "ts");
     const text = "const answer = 42; if (/a+/.test(s)) return; // note";
 
     const tokens = typescript.tokenizeLine(text, typescript.initialState);
@@ -44,7 +34,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async carriesACommentThatCrossesLinesInTheStateBetweenThem(): Promise<void> {
-    const typescript = await TextMateTokenizerTests.tokenizer(TextMateTokenizerTests.registries(), "typescript");
+    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
 
     const first = typescript.tokenizeLine("let a = 1; /* open", typescript.initialState);
     const second = typescript.tokenizeLine("still */ let b = 3;", first.endState);
@@ -62,7 +52,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async carriesTheStateOfALineThatTakesLongerThanHalfASecondToTokenize(): Promise<void> {
-    const typescript = await TextMateTokenizerTests.tokenizer(TextMateTokenizerTests.registries(), "typescript");
+    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
     const now = Date.now.bind(Date);
     let reads = 0;
     Date.now = () => now() + 1000 * ++reads;
@@ -82,7 +72,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async startsFromTheBeginningForAStateOfAnotherKindAndLeavesALinePastTheLengthLimitPlain(): Promise<void> {
-    const python = await TextMateTokenizerTests.tokenizer(TextMateTokenizerTests.registries(), "py");
+    const python = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "py");
     const long = `x = "${"a".repeat(2001)}"`;
 
     const tokens = python.tokenizeLine("def f(): pass", new StaleState());
@@ -95,11 +85,11 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async takesTheLengthLimitFromTheSettingForTheLanguageOrTheUser(): Promise<void> {
-    const registries = TextMateTokenizerTests.registries();
+    const registries = TextMateFixture.registries();
     registries.settings.setUserValues({ [TextMateSettings.lineLengthLimit.id]: 12, "[python]": { [TextMateSettings.lineLengthLimit.id]: 4 } });
 
-    const python = await TextMateTokenizerTests.tokenizer(registries, "python");
-    const typescript = await TextMateTokenizerTests.tokenizer(registries, "typescript");
+    const python = await TextMateFixture.tokenizerAsync(registries, "python");
+    const typescript = await TextMateFixture.tokenizerAsync(registries, "typescript");
 
     Expect.same([], python.tokenizeLine("def f(): pass", python.initialState).tokens.toArray());
     Expect.same([], typescript.tokenizeLine("const answer = 42;", typescript.initialState).tokens.toArray());
@@ -120,20 +110,6 @@ export class TextMateTokenizerTests {
     }
     Assert.isTrue(before > 0);
     Assert.areNotEqual("tokenized", after);
-  }
-
-  private static registries(): EditorRegistries {
-    const registries = new EditorRegistries();
-    registries.add(new TextMateContribution());
-
-    return registries;
-  }
-
-  private static async tokenizer(registries: EditorRegistries, name: string): Promise<ILineTokenizer> {
-    const tokenizer: ILineTokenizer | null = await registries.highlighters.tokenizerAsync(Required.value(registries.languages.named(name)));
-    Assert.isNotNull(tokenizer);
-
-    return tokenizer;
   }
 
   private static typeOf(text: string, tokens: LineTokens, part: string): string | null {

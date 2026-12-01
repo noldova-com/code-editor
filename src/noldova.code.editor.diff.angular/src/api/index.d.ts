@@ -6,8 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { InputSignal, Signal } from "@angular/core";
-import type { ConditionKey, EditorFeature, EditorRegistries, ICommand, IEditorContribution, ILanguageDefinition, Setting, UndoHistory } from "@noldova/code.editor";
+import type { EnvironmentProviders, InputSignal, Signal } from "@angular/core";
+import type { ConditionKey, EditorFeature, EditorRegistries, IBackgroundRunner, ICommand, IEditorContribution, ILanguageDefinition, Setting, UndoHistory } from "@noldova/code.editor";
 import type { WorkerRunner } from "@noldova/code.editor.angular";
 import type { DocumentDiff } from "@noldova/code.editor.diff";
 import type { IReadOnlyList } from "@noldova/context.collections";
@@ -252,28 +252,107 @@ export declare class DiffEditorRegistries {
 }
 
 /**
- * Makes the runner a diff runs its line diff on in the browser: a worker
- * that serves the default algorithm's line diff job.
+ * The runner a diff runs its line diff on in the browser: one worker for the
+ * app that serves the default algorithm's line diff job, so the page never
+ * waits for a diff.
  *
  * @remarks
- * Give it to `DocumentDiff`, so the page never waits for the diff. A host's
- * own algorithm needs a worker script of its own that serves its job; this
- * worker runs it on the calling thread instead. The app's build bundles the
- * package's `diff.worker.ts` through `webWorkerTsConfig`.
+ * An app's build bundles a worker only from the app's own source, never from
+ * a package, so the app keeps a worker file whose only work is
+ * `DiffWorkerHost.serve(self)` from `@noldova/code.editor.diff`, and starts it
+ * through {@link DiffWorker.provide} with
+ * `new Worker(new URL(...), { type: "module" })` in its own source. Its
+ * build sets `webWorkerTsConfig` so that file is bundled as a worker.
+ * {@link DiffWorker.runner} is then a runner on that worker, ended when the
+ * app is destroyed; give it to every `DocumentDiff`.
+ *
+ * When no worker is provided, `runner` runs the diff a slice at a time on the
+ * page, and the console says so once; when the worker fails, as when its file
+ * isn't found, the console says so once and the diff runs on the page from
+ * then on. A diff on the page holds it for the algorithm's whole call, which
+ * on a large file is long. On the server, as when a page is prerendered, no
+ * worker starts and nothing is said. A host's own algorithm needs a worker of
+ * its own that serves its job; this worker runs it on the page instead.
  *
  * @example
  * ```ts
- * import { TextDocument } from "@noldova/code.editor";
- * import { DocumentDiff } from "@noldova/code.editor.diff";
+ * // src/app/diff.worker.ts
+ * import { DiffWorkerHost } from "@noldova/code.editor.diff";
+ *
+ * DiffWorkerHost.serve(self);
+ * ```
+ *
+ * ```ts
+ * // src/app/app.config.ts
+ * import type { ApplicationConfig } from "@angular/core";
  * import { DiffWorker } from "@noldova/code.editor.diff.angular";
  *
- * using runner = DiffWorker.create();
- * using diff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"), undefined, runner);
+ * export const appConfig: ApplicationConfig = {
+ *   providers: [DiffWorker.provide(() => new Worker(new URL("./diff.worker", import.meta.url), { type: "module" }))]
+ * };
+ * ```
+ *
+ * ```ts
+ * import { Component, inject } from "@angular/core";
+ * import { TextDocument } from "@noldova/code.editor";
+ * import { DocumentDiff } from "@noldova/code.editor.diff";
+ * import { DiffEditorComponent, DiffWorker } from "@noldova/code.editor.diff.angular";
+ *
+ * @Component({
+ *   selector: "app-changes",
+ *   imports: [DiffEditorComponent],
+ *   template: "<noldova-diff-editor [diff]=\"diff\" />"
+ * })
+ * export class ChangesComponent {
+ *   protected readonly diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"), undefined, inject(DiffWorker).runner);
+ * }
  * ```
  */
 export declare class DiffWorker {
   /**
-   * Starts a worker running the package's `diff.worker.ts`.
+   * The app's diff runner: a worker runner on the provided worker in the
+   * browser, or a sliced runner on the page when none is provided or on the
+   * server.
+   */
+  readonly runner: IBackgroundRunner;
+
+  /**
+   * Creates the app's diff runner, starting the provided worker once in the
+   * browser; Angular creates it once per app and disposes of the worker with
+   * the app.
+   *
+   * @example
+   * ```ts
+   * import { inject } from "@angular/core";
+   * import { DiffWorker } from "@noldova/code.editor.diff.angular";
+   *
+   * const runner = inject(DiffWorker).runner;
+   * ```
+   */
+  constructor();
+
+  /**
+   * Gives the app its diff worker.
+   *
+   * @param start Starts the app's worker, whose file calls
+   * `DiffWorkerHost.serve(self)`; called once, when {@link DiffWorker.runner}
+   * is first needed in the browser.
+   * @returns The providers to add to the app's configuration.
+   * @example
+   * ```ts
+   * import { DiffWorker } from "@noldova/code.editor.diff.angular";
+   *
+   * const providers = [DiffWorker.provide(() => new Worker(new URL("./diff.worker", import.meta.url), { type: "module" }))];
+   * ```
+   */
+  static provide(start: () => Worker): EnvironmentProviders;
+
+  /**
+   * Starts a worker running the package's own `diff.worker.ts`, which works
+   * only where that source is built, as in this package's tests; an app's
+   * build doesn't bundle it, so an app uses {@link DiffWorker.provide} and
+   * {@link DiffWorker.runner} instead. When the worker fails, the console
+   * says so once and the runner runs the diff on the page.
    *
    * @returns The runner; dispose it to end its worker.
    * @example
@@ -370,7 +449,7 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    *
    * @example
    * ```ts
-   * import { Component } from "@angular/core";
+   * import { Component, inject } from "@angular/core";
    * import { TextDocument, UndoHistory } from "@noldova/code.editor";
    * import { DocumentDiff } from "@noldova/code.editor.diff";
    * import { DiffEditorComponent, DiffWorker } from "@noldova/code.editor.diff.angular";
@@ -381,7 +460,7 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    *   template: "<noldova-diff-editor [diff]=\"diff\" [history]=\"history\" originalLabel=\"main\" modifiedLabel=\"Working tree\" />"
    * })
    * export class ChangesComponent {
-   *   protected readonly diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"), undefined, DiffWorker.create());
+   *   protected readonly diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"), undefined, inject(DiffWorker).runner);
    *   protected readonly history: UndoHistory = new UndoHistory(this.diff.modified);
    * }
    * ```

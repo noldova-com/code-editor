@@ -15,7 +15,7 @@ Every comparison goes through an `IBackgroundRunner` from `@noldova/code.editor`
 - In the browser, `@noldova/code.editor.diff.angular`'s diff editor uses a worker. That is the default path, so the page never waits for the diff.
 - Without a worker, as in tests and server rendering, the default `SlicedRunner` runs the job on the calling thread, a slice at a time. The slices fall around the algorithm's single `lines` call, not inside it, so one large diff still holds the thread for its whole time. noldova-com/diff#8 asks for a resumable diff that would let the slices reach inside the diff too.
 
-A worker runs the default algorithm's job. For a host's own algorithm, its worker script must serve a `LineDiffJob` of that algorithm, or the job runs on the calling thread instead.
+`DiffWorkerHost.serve(self)` makes an app's worker file serve the default algorithm's job, as `@noldova/code.editor.diff.angular`'s README says. For a host's own algorithm, its worker script must serve a `LineDiffJob` of that algorithm, or the job runs on the calling thread instead.
 
 ## Settings
 

@@ -158,9 +158,12 @@ export declare class MergeEditorComponent {
   readonly showBase: InputSignal<boolean>;
 
   /**
-   * Emits the result text after every change to it.
+   * Emits the result's version after every change to it: the
+   * `version` of the result's `TextDocument`. Read the text
+   * with {@link MergeEditorComponent.result} when it is needed, so a
+   * keystroke never builds the whole text.
    */
-  readonly resultChange: OutputEmitterRef<string>;
+  readonly resultChange: OutputEmitterRef<number>;
 
   /**
    * Emits the conflicts' states, in order, at the start and whenever they
@@ -197,13 +200,13 @@ export declare class MergeEditorComponent {
    * @Component({
    *   selector: "app-merge",
    *   imports: [MergeEditorComponent],
-   *   template: "<noldova-merge-editor [base]=\"base\" [ours]=\"ours\" [theirs]=\"theirs\" oursLabel=\"main\" theirsLabel=\"feature\" (resultChange)=\"result = $event\" />"
+   *   template: "<noldova-merge-editor [base]=\"base\" [ours]=\"ours\" [theirs]=\"theirs\" oursLabel=\"main\" theirsLabel=\"feature\" (resultChange)=\"version = $event\" />"
    * })
    * export class MergeComponent {
    *   protected readonly base: string = "a\n";
    *   protected readonly ours: string = "b\n";
    *   protected readonly theirs: string = "c\n";
-   *   protected result: string = "";
+   *   protected version: number = 0;
    * }
    * ```
    */

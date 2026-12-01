@@ -29,7 +29,6 @@ export class Test extends SuiteScript {
   private static readonly NODE_MODULES_DIRECTORY_NAME: string = "node_modules";
   private static readonly OPTION_PREFIX: string = "--";
   private static readonly OUTPUT_FILE_OPTION: string = "--output-file";
-  private static readonly RESULTS_FILE_PATH: string = `${Config.BUILD_FOLDER}/test-results.json`;
   private static readonly SLOWEST_TEST_COUNT: number = 10;
   private static readonly SKIP_COVERAGE_DETAILS_OPTION: string = "--skip-coverage-details";
   private static readonly SKIP_TEST_DETAILS_OPTION: string = "--skip-test-details";
@@ -67,8 +66,8 @@ export class Test extends SuiteScript {
 
     const environment: Record<string, string> = {};
     environment[Test.FILTERS_VARIABLE] = JSON.stringify(filters);
-    environment[Test.RESULTS_FILE_VARIABLE] = Test.RESULTS_FILE_PATH;
-    await this.removeDirectoryAsync(Test.RESULTS_FILE_PATH);
+    environment[Test.RESULTS_FILE_VARIABLE] = Config.TEST_RESULTS_FILE;
+    await this.removeDirectoryAsync(Config.TEST_RESULTS_FILE);
 
     if (flags.has(Test.SKIP_TEST_DETAILS_OPTION))
       environment[Test.SKIP_TEST_DETAILS_VARIABLE] = Test.ENABLED_VALUE;
@@ -165,11 +164,11 @@ export class Test extends SuiteScript {
   }
 
   private async writeSlowestTestsAsync(): Promise<number | undefined> {
-    if (!await this.pathExistsAsync(Test.RESULTS_FILE_PATH))
+    if (!await this.pathExistsAsync(Config.TEST_RESULTS_FILE))
       return undefined;
 
     const testing = await import("@noldova/context.testing");
-    const records = testing.TestTimeRecord.parseAll(await this.readFileAsync(Test.RESULTS_FILE_PATH));
+    const records = testing.TestTimeRecord.parseAll(await this.readFileAsync(Config.TEST_RESULTS_FILE));
     await this.writeLogAsync(Test.BLANK_LINE);
     for (const line of testing.TestTimeRecord.formatSlowest(records, Test.SLOWEST_TEST_COUNT))
       await this.writeLogAsync(line);

@@ -53,6 +53,29 @@
             }
           }
         },
+        "budgets": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "code-editor:build:development",
+            "tsConfig": "tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "vitest.config.ts",
+            "browsers": [
+              "chromiumHeadless"
+            ],
+            "browserViewport": "1280x800",
+            "include": [
+              "tests/budgets/**/*.budgets.ts"
+            ],
+            "providersFile": "tests/test-providers.ts",
+            "setupFiles": [
+              "tests/test-timeout.setup.ts",
+              "tests/kit-stylesheet.setup.ts"
+            ],
+            "watch": false,
+            "coverage": false
+          }
+        },
         "perf": {
           "builder": "@angular/build:unit-test",
           "options": {

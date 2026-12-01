@@ -7,7 +7,7 @@
  */
 
 import "@noldova/context.core";
-import type { DiffSpan, EditorRegistries, IBackgroundJob, IBackgroundRunner, IDiffAlgorithm, IEditorContribution, SlicedRunner, TextDocument, TextRange } from "@noldova/code.editor";
+import type { DiffSpan, EditorRegistries, IBackgroundJob, IBackgroundRunner, IDiffAlgorithm, IEditorContribution, IMessageScope, SlicedRunner, TextDocument, TextRange } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
 /**
@@ -261,6 +261,34 @@ export declare class LineChangeCodec {
    * ```
    */
   static decode(values: Int32Array): IReadOnlyList<LineChange>;
+}
+
+/**
+ * The worker side of the diff: serves the default algorithm's line diff, a
+ * {@link LineDiffJob} of {@link DefaultDiffAlgorithm}, to the page's worker
+ * runner. It imports no Angular, so it runs in a web worker.
+ *
+ * @remarks
+ * An app's build bundles a worker only from the app's own source, so the app
+ * keeps a worker file whose only work is this call, and starts it with
+ * `new Worker(new URL(...), { type: "module" })` in its own source, as
+ * `@noldova/code.editor.diff.angular`'s `DiffWorker.provide` shows.
+ *
+ * @example
+ * ```ts
+ * // src/app/diff.worker.ts
+ * import { DiffWorkerHost } from "@noldova/code.editor.diff";
+ *
+ * DiffWorkerHost.serve(self);
+ * ```
+ */
+export declare class DiffWorkerHost {
+  /**
+   * Answers the line diff jobs the scope receives, from now on.
+   *
+   * @param scope The worker's global scope, `self`.
+   */
+  static serve(scope: IMessageScope): void;
 }
 
 /**
