@@ -173,12 +173,12 @@ export class LargeFileRun {
     const start: number = performance.now();
     view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
     const copied: number = performance.now() - start;
-    LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
     await view.stableAsync();
     await LargeFileRun.nextFrameAsync();
     const settled: number = performance.now() - start;
     tasks.push(...observer.takeRecords());
     observer.disconnect();
+    LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
     const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
 
     return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest)),
