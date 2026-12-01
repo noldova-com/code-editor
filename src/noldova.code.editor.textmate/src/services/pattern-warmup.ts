@@ -20,15 +20,20 @@ import { Resources } from "../resources.js";
 // before it is matched. A pattern holding `\A` or `\G` is warmed with each of them also standing in for a character no text holds, as the grammar
 // matches it so where the line or the last match cannot start.
 export class PatternWarmup {
+  // The patterns each engine has warmed, so a later tokenizer on the same engine, such as a highlighter's next one, warms only what is new to it.
+  private static readonly WARMED_BY: WeakMap<RegexEngine, Set<string>> = new WeakMap<RegexEngine, Set<string>>();
   private readonly engine: RegexEngine;
+  private readonly warmed: Set<string>;
   private readonly patterns: readonly string[];
   private next: number = 0;
   private scanner: PatternScanner | null = null;
 
   public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[]) {
     this.engine = engine;
+    this.warmed = PatternWarmup.WARMED_BY.get(engine) ?? new Set<string>();
+    PatternWarmup.WARMED_BY.set(engine, this.warmed);
     this.patterns = [...new Set(PatternWarmup.patternsOf(languages).flatMap(t => [t, PatternWarmup.anchored(t, false, true), PatternWarmup.anchored(t, true, false),
-      PatternWarmup.anchored(t, false, false)]))];
+      PatternWarmup.anchored(t, false, false)]))].filter(t => !this.warmed.has(t));
   }
 
   public get count(): number {
@@ -58,7 +63,7 @@ export class PatternWarmup {
       this.run(this.scanner);
 
     if (Object.isNull(this.scanner))
-      this.next++;
+      this.warmed.add(Required.at(this.patterns, this.next++));
   }
 
   private convert(pattern: string): PatternScanner | null {

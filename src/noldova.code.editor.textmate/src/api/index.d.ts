@@ -363,7 +363,8 @@ export declare class TextMateTokenizer implements ILineTokenizer, Disposable {
    * a pattern's runs at a time, in slices of 5 ms or more, each its own
    * task, so the first lines tokenized find them ready rather than holding
    * the page while they convert and compile; a pattern the engine refuses
-   * is passed over.
+   * is passed over, and a pattern the same engine has already warmed is
+   * left out.
    *
    * @param grammar The name the loaded grammar registers under.
    * @param load The grammar, or what loads it.

@@ -47,6 +47,25 @@ export class PatternWarmupTests {
   }
 
   @TestMethod
+  public warmsOnlyThePatternsItsEngineHasNotWarmedYet(): void {
+    const engine = new RecordingEngine();
+    const first = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    first.advance(() => false);
+    const afterConverting = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    first.advance(() => false);
+    const afterRunning = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    first.advance(() => true);
+    const afterAll = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    const otherEngine = new PatternWarmup(new RecordingEngine(), [PatternWarmupTests.LANGUAGE]);
+
+    Assert.areEqual(11, afterConverting.count);
+    Assert.areEqual(10, afterRunning.count);
+    Assert.areEqual(0, afterAll.count);
+    Assert.areEqual(false, afterAll.advance(() => true));
+    Assert.areEqual(11, otherEngine.count);
+  }
+
+  @TestMethod
   public convertsAPatternInOneStepAndRunsItTwiceInTheNext(): void {
     const engine = new RecordingEngine();
     const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
