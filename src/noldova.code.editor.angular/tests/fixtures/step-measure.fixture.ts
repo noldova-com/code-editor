@@ -10,14 +10,16 @@ export class StepMeasure {
   public readonly name: string;
   public readonly milliseconds: number;
   public readonly longestTask: number;
+  public readonly longestTaskCpu: number;
 
-  public constructor(name: string, milliseconds: number, longestTask: number) {
+  public constructor(name: string, milliseconds: number, longestTask: number, longestTaskCpu: number) {
     this.name = name;
     this.milliseconds = milliseconds;
     this.longestTask = longestTask;
+    this.longestTaskCpu = longestTaskCpu;
   }
 
   public format(): string {
-    return `${this.name}: ${Math.round(this.milliseconds)} ms, longest task ${Math.round(this.longestTask)} ms`;
+    return `${this.name}: ${Math.round(this.milliseconds)} ms, longest task ${Math.round(this.longestTask)} ms, most CPU time in a task ${Math.round(this.longestTaskCpu)} ms`;
   }
 }
