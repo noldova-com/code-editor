@@ -56,14 +56,20 @@ export class LargeFileRun {
     });
     observer.observe({ type: "longtask" });
     const trace: StepTrace = await StepTrace.startAsync();
-    const start: number = performance.now();
-    await work();
-    const milliseconds: number = performance.now() - start;
-    await LargeFileRun.nextFrameAsync();
-    for (const entry of observer.takeRecords())
-      longest = Math.max(longest, entry.duration);
-    observer.disconnect();
-    const longestCpu: number = await trace.endAsync();
+    let milliseconds: number = 0;
+    let longestCpu: number = 0;
+    try {
+      const start: number = performance.now();
+      await work();
+      milliseconds = performance.now() - start;
+      await LargeFileRun.nextFrameAsync();
+      for (const entry of observer.takeRecords())
+        longest = Math.max(longest, entry.duration);
+    }
+    finally {
+      observer.disconnect();
+      longestCpu = await trace.endAsync();
+    }
 
     return new StepMeasure(name, milliseconds, longest, longestCpu);
   }
@@ -176,19 +182,26 @@ export class LargeFileRun {
     observer.observe({ type: "longtask" });
     const trace: StepTrace = await StepTrace.startAsync();
     const start: number = performance.now();
-    view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
-    const copied: number = performance.now() - start;
-    await view.stableAsync();
-    await LargeFileRun.nextFrameAsync();
-    const settled: number = performance.now() - start;
-    tasks.push(...observer.takeRecords());
-    observer.disconnect();
-    const traced: number = await trace.endAsync();
+    let copied: number = 0;
+    let settled: number = 0;
+    let traced: number = 0;
+    try {
+      view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      copied = performance.now() - start;
+      await view.stableAsync();
+      await LargeFileRun.nextFrameAsync();
+      settled = performance.now() - start;
+      tasks.push(...observer.takeRecords());
+    }
+    finally {
+      observer.disconnect();
+      traced = await trace.endAsync();
+    }
     LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
     const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
 
     return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest),
-      Math.max(selected.longestTaskCpu, Math.min(longest, traced))), new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written, written)];
+      Math.max(selected.longestTaskCpu, Math.min(longest, traced))), new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written, traced)];
   }
 
   private static async typeAsync(view: EditorFixture, keys: string): Promise<void> {
