@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import { ApplicationRef } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
@@ -253,13 +254,17 @@ describe("CodeEditorComponent", () => {
 
     it("keeps a scroll to the end that the browser has not reported yet when an edit in the same frame changes the ratio", async () => {
       const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      let reported: number = 0;
+      view.scroller.addEventListener("scroll", () => reported++);
       view.scroller.scrollTop = view.scroller.scrollHeight;
       const end: number = view.scroller.scrollTop;
 
       view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      TestBed.inject(ApplicationRef).tick();
+      const reportedAtRender: number = reported;
       await view.stableAsync();
 
-      expect([end > 0, Math.abs(view.scroller.scrollTop - end) <= 2, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([true, true, true]);
+      expect([reportedAtRender, end > 0, Math.abs(view.scroller.scrollTop - end) <= 2, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([0, true, true, true]);
     });
 
     it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
