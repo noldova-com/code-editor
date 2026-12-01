@@ -237,6 +237,22 @@ describe("CodeEditorComponent's decorations", () => {
     expect(PageStyle.rem(sizer.height)).toBeCloseTo(PageStyle.rem(first.height) * 7, 5);
   });
 
+  it("ends at the line after its last line, at a fold's line after it when the fold ends it, or, inside inserted rows, at the line they stand before with the rows it draws", async () => {
+    const lines: string = Array.from({ length: 300 }, (_, i) => `line ${i}`).join("\n");
+    const inserted: DecoratedFixture = await DecoratedFixture.renderAsync(lines, [new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
+      new List<CodeGutterMarker>(), new List<CodeInsertedRows>([new CodeSpacer(5, 500)]))]);
+    const drawnSpacers: number = inserted.kinds().filter(t => t === "spacer").length;
+    const insideRows: readonly number[] = [inserted.fixture.componentInstance.viewEnd(), inserted.fixture.componentInstance.viewEndRows()];
+    inserted.fixture.destroy();
+    const folded: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n"), [], [new CodeFold(6, 6, true)]);
+    const atFold: readonly number[] = [folded.fixture.componentInstance.viewEnd(), folded.fixture.componentInstance.viewEndRows()];
+    folded.fixture.destroy();
+    const plain: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", []);
+
+    expect(drawnSpacers).toBeGreaterThan(0);
+    expect([insideRows, atFold, [plain.fixture.componentInstance.viewEnd(), plain.fixture.componentInstance.viewEndRows()]]).toEqual([[5, drawnSpacers], [7, 0], [3, 0]]);
+  });
+
   it("takes its font size, line height, gutter width and end, signs and text inset from the public custom properties on its element", async () => {
     const variables: ReadonlyMap<string, string> = new Map<string, string>([
       ["--nol-code-editor-font-size", "1rem"], ["--nol-code-editor-line-height", "1.5rem"], ["--nol-code-editor-gutter-width", "5rem"],

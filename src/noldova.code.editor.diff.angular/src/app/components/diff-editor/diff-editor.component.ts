@@ -97,8 +97,9 @@ export class DiffEditorComponent implements IDiffNavigator {
   protected readonly announcement: WritableSignal<string> = signal<string>(Resources.empty);
   private readonly originalHighlightEnd: Signal<number> = computed(() => {
     this.version();
+    const view: CodeEditorComponent = this.modifiedView();
 
-    return DiffEditorComponent.originalLineAt(this.diff(), this.modifiedView().viewEnd()) + Resources.highlightAheadLines;
+    return DiffEditorComponent.originalLineAt(this.diff(), view.viewEnd()) + view.viewEndRows() + Resources.highlightAheadLines;
   });
 
   public constructor() {
@@ -228,7 +229,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   private static originalLineAt(diff: DocumentDiff, line: number): number {
-    const change: LineChange | undefined = diff.changes.lastOrDefault(t => t.modifiedStart <= line);
+    const change: LineChange | undefined = diff.changes.lastOrDefault(t => t.modifiedStart < line);
     if (Object.isUndefined(change))
       return line;
 
