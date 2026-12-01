@@ -25,14 +25,13 @@ export class StepTrace {
   private static readonly MARK: string = "nol-step-trace";
   private static readonly MICROSECONDS: number = 1000;
   private readonly events: TraceEvent[] = [];
-  private readonly collect: (data: TraceData) => void = data => {
-    for (const event of data.value)
-      this.events.push({ name: String(event["name"]), cpu: Number(event["tdur"] ?? event["dur"] ?? 0), pid: Number(event["pid"]), tid: Number(event["tid"]) });
-  };
+  private collecting: boolean = true;
+  private completed: () => void = () => undefined;
 
   public static async startAsync(): Promise<StepTrace> {
     const trace: StepTrace = new StepTrace();
-    cdp().on("Tracing.dataCollected", trace.collect);
+    cdp().on("Tracing.dataCollected", (data: TraceData) => trace.collect(data));
+    cdp().on("Tracing.tracingComplete", () => trace.completed());
     await cdp().send("Tracing.start", { categories: StepTrace.CATEGORIES, transferMode: "ReportEvents" });
 
     return trace;
@@ -41,12 +40,24 @@ export class StepTrace {
   public async endAsync(): Promise<number> {
     performance.mark(StepTrace.MARK);
     performance.clearMarks(StepTrace.MARK);
-    const complete: Promise<void> = new Promise<void>(resolve => cdp().once("Tracing.tracingComplete", () => resolve()));
+    const complete: Promise<void> = new Promise<void>(resolve => {
+      this.completed = resolve;
+    });
     await cdp().send("Tracing.end");
     await complete;
-    cdp().off("Tracing.dataCollected", this.collect);
+    this.collecting = false;
+    this.completed = () => undefined;
+    const longest: number = this.longestTaskCpu();
+    this.events.length = 0;
 
-    return this.longestTaskCpu();
+    return longest;
+  }
+
+  private collect(data: TraceData): void {
+    if (!this.collecting)
+      return;
+    for (const event of data.value)
+      this.events.push({ name: String(event["name"]), cpu: Number(event["tdur"] ?? event["dur"] ?? 0), pid: Number(event["pid"]), tid: Number(event["tid"]) });
   }
 
   private longestTaskCpu(): number {
