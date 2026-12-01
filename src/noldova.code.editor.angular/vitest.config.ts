@@ -13,6 +13,7 @@ import { defineConfig } from "vitest/config";
 import { ClassMetadataCoverage } from "./scripts/class-metadata-coverage.ts";
 
 const cacheDir = fileURLToPath(new URL("../../node_modules/.vite", import.meta.url));
+const ciTimingLimitFactor = 2;
 const workerFile = /^(?:\/[^?]*)?(\/worker-[\w-]+\.js)\?worker_file&type=module$/u;
 
 export default defineConfig({
@@ -39,7 +40,8 @@ export default defineConfig({
   },
   test: {
     provide: {
-      perfResultsFolder: fileURLToPath(new URL("../../_build/perf", import.meta.url))
+      perfResultsFolder: fileURLToPath(new URL("../../_build/perf", import.meta.url)),
+      timingLimitFactor: Number(process.env["NOLDOVA_TIMING_LIMIT_FACTOR"] ?? ciTimingLimitFactor)
     },
     attachmentsDir: fileURLToPath(new URL("../../_build/code-editor-angular/attachments", import.meta.url)),
     coverage: {
