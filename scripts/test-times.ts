@@ -16,7 +16,6 @@ import CommandFailedException from "./command-failed.exception.ts";
 export default class TestTimes {
   public static readonly LIMIT_FACTOR_VARIABLE: string = "NOLDOVA_TIMING_LIMIT_FACTOR";
   private static readonly FILE_BUDGET_MILLISECONDS: number = 1_000;
-  private static readonly RUNS: number = 1;
   private static readonly TEXT_ENCODING: BufferEncoding = "utf8";
 
   public static readLimitFactor(value: string | undefined): number {
@@ -27,15 +26,18 @@ export default class TestTimes {
     return factor;
   }
 
-  public static async checkAsync(resultsFile: string, readmeFile: string, limitFactor: number): Promise<readonly string[]> {
-    if (!existsSync(resultsFile))
-      throw new CommandFailedException(TestTimes.resultsMissing(resultsFile));
+  public static async checkAsync(resultsFiles: readonly string[], readmeFile: string, limitFactor: number): Promise<readonly string[]> {
+    const missing: string | undefined = resultsFiles.find(t => !existsSync(t));
+    if (!Object.isUndefined(missing))
+      throw new CommandFailedException(TestTimes.resultsMissing(missing));
 
     const testing = await import("@noldova/context.testing");
-    const records = testing.TestTimeRecord.parseAll(await fs.readFile(resultsFile, TestTimes.TEXT_ENCODING));
+    const runs: InstanceType<typeof testing.TestTimeRecord>[][] = [];
+    for (const resultsFile of resultsFiles)
+      runs.push(testing.TestTimeRecord.parseAll(await fs.readFile(resultsFile, TestTimes.TEXT_ENCODING)));
     const listed = testing.TestTimingCheck.readListed(await fs.readFile(readmeFile, TestTimes.TEXT_ENCODING));
-    const timings = new testing.TestTimingCheck(TestTimes.FILE_BUDGET_MILLISECONDS, limitFactor - 1, listed).judge([records]);
-    const lines = [...timings.filter(t => t.isOver || t.isListed).map(t => t.format()), testing.TestTimingCheck.formatSummary(timings, TestTimes.RUNS)];
+    const timings = new testing.TestTimingCheck(TestTimes.FILE_BUDGET_MILLISECONDS, limitFactor - 1, listed).judge(runs);
+    const lines = [...timings.filter(t => t.isOver || t.isListed).map(t => t.format()), testing.TestTimingCheck.formatSummary(timings, resultsFiles.length)];
     if (timings.some(t => t.isOver))
       throw new CommandFailedException(lines.join("\n"));
 
@@ -47,6 +49,6 @@ export default class TestTimes {
   }
 
   private static resultsMissing(resultsFile: string): string {
-    return `${resultsFile} is missing; run npm test first, which records the times the timing check judges.`;
+    return `${resultsFile} is missing; the timing run that records it didn't finish.`;
   }
 }
