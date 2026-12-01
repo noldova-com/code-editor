@@ -242,15 +242,24 @@ describe("CodeEditorComponent's decorations", () => {
     const inserted: DecoratedFixture = await DecoratedFixture.renderAsync(lines, [new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
       new List<CodeGutterMarker>(), new List<CodeInsertedRows>([new CodeSpacer(5, 500)]))]);
     const drawnSpacers: number = inserted.kinds().filter(t => t === "spacer").length;
-    const insideRows: readonly number[] = [inserted.fixture.componentInstance.viewEnd(), inserted.fixture.componentInstance.viewEndRows()];
+    const insideEnd: number = inserted.fixture.componentInstance.viewEnd();
+    const insideRows: number = inserted.fixture.componentInstance.viewEndRows();
     inserted.fixture.destroy();
     const folded: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n"), [], [new CodeFold(6, 6, true)]);
-    const atFold: readonly number[] = [folded.fixture.componentInstance.viewEnd(), folded.fixture.componentInstance.viewEndRows()];
+    const foldEnd: number = folded.fixture.componentInstance.viewEnd();
+    const foldRows: number = folded.fixture.componentInstance.viewEndRows();
     folded.fixture.destroy();
     const plain: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", []);
+    const plainEnd: number = plain.fixture.componentInstance.viewEnd();
+    const plainRows: number = plain.fixture.componentInstance.viewEndRows();
 
     expect(drawnSpacers).toBeGreaterThan(0);
-    expect([insideRows, atFold, [plain.fixture.componentInstance.viewEnd(), plain.fixture.componentInstance.viewEndRows()]]).toEqual([[5, drawnSpacers], [7, 0], [3, 0]]);
+    expect(insideEnd).toBe(5);
+    expect(insideRows).toBe(drawnSpacers);
+    expect(foldEnd).toBe(7);
+    expect(foldRows).toBe(0);
+    expect(plainEnd).toBe(3);
+    expect(plainRows).toBe(0);
   });
 
   it("takes its font size, line height, gutter width and end, signs and text inset from the public custom properties on its element", async () => {
