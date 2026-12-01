@@ -13,7 +13,7 @@ import { ScriptRunner } from "./fixtures/script-runner.fixture.js";
 
 @TestClass
 export class FilteredRunTests {
-  // Answers each case of one FilteredRun method in a single Node process, since a process for each case kept the file near its time budget.
+  // Answers every case of one FilteredRun method in one Node process, since starting Node takes most of each case's time.
   private static readonly DRIVER: string = `
     const [scriptsUrl, method, cases] = process.argv.slice(1);
     const { default: CommandFailedException } = await import(new URL("command-failed.exception.ts", scriptsUrl).href);
