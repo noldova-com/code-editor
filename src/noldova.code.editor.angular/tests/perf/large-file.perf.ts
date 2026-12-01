@@ -23,6 +23,7 @@ function record(measures: readonly StepMeasure[]): void {
   for (const measure of measures) {
     PerfReport.record(`10,000,000 lines, ${measure.name}`, measure.milliseconds);
     PerfReport.record(`10,000,000 lines, ${measure.name}, longest task`, measure.longestTask);
+    PerfReport.record(`10,000,000 lines, ${measure.name}, most CPU time in a task`, measure.longestTaskCpu);
   }
 }
 

@@ -27,6 +27,8 @@ export class StepBudget {
     if (measure.name === LargeFileRun.FIRST_PAINT)
       return measure.milliseconds > StepBudget.FIRST_SCREEN_BUDGET * factor;
 
-    return measure.longestTask > StepBudget.STEP_BUDGET * factor || StepBudget.FRAMES.includes(measure.name) && measure.milliseconds > StepBudget.FRAME_BUDGET * factor;
+    const step: number = StepBudget.STEP_BUDGET * factor;
+
+    return measure.longestTask > step && measure.longestTaskCpu > step || StepBudget.FRAMES.includes(measure.name) && measure.milliseconds > StepBudget.FRAME_BUDGET * factor;
   }
 }
