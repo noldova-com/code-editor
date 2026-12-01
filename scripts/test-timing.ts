@@ -11,6 +11,10 @@ import SuiteScript from "./suite-script.ts";
 import TestTimes from "./test-times.ts";
 
 export class TestTiming extends SuiteScript {
+  private static readonly BUDGETS_ARGUMENTS: readonly string[] = ["run", "budgets", "--silent"];
+  private static readonly BUDGETS_FAILED: string = "The code editor's budgets failed.";
+  private static readonly BUDGETS_FOLDER: string = "src/noldova.code.editor.angular";
+  private static readonly CHECKING_BUDGETS: string = "Checking the code editor's budgets on a 1,000,000-line document...";
   private static readonly ENABLED_VALUE: string = "1";
   private static readonly README_PATH: string = "README.md";
   private static readonly RUNS: number = 3;
@@ -50,6 +54,19 @@ export class TestTiming extends SuiteScript {
       }
 
       resultsFiles.push(resultsFile);
+    }
+
+    await this.writeLogAsync(TestTiming.CHECKING_BUDGETS);
+    try {
+      await this.executeNPMCommandAsync(TestTiming.BUDGETS_ARGUMENTS, TestTiming.BUDGETS_FOLDER);
+    }
+    catch (exception) {
+      if (!(exception instanceof CommandFailedException))
+        throw exception;
+
+      await this.writeLogAsync(exception.message);
+      await this.writeLogAsync(TestTiming.BUDGETS_FAILED);
+      process.exitCode = 1;
     }
 
     for (const line of await TestTimes.checkAsync(resultsFiles, TestTiming.README_PATH, limitFactor))

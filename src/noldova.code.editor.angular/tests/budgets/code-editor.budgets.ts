@@ -12,9 +12,9 @@ import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { describe, expect, it } from "vitest";
 
-import { LargeFileRun } from "../../../fixtures/large-file-run.fixture.ts";
-import type { StepMeasure } from "../../../fixtures/step-measure.fixture.ts";
-import { TimingLimit } from "../../../fixtures/timing-limit.fixture.ts";
+import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
+import type { StepMeasure } from "../fixtures/step-measure.fixture.ts";
+import { TimingLimit } from "../fixtures/timing-limit.fixture.ts";
 
 const LINES: number = 1_000_000;
 const STEP_BUDGET: number = 50;
