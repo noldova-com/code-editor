@@ -26,6 +26,8 @@ export class LargeFileRun {
   public static readonly HIGHLIGHTED_KEYSTROKE_FRAME: string = "highlighted, a keystroke in the middle, the slowest of 20, work before the frame";
   public static readonly HIGHLIGHTED_SCROLL_FRAME: string = "highlighted, a scroll frame, the slowest of 30, work before the frame";
   private static readonly PRESSES: number = 20;
+  private static readonly PRESSED: string = "x";
+  private static readonly PRESSED_CODE: string = "KeyX";
   private static readonly BLOCK: readonly string[] = ["const value = 1;", "if (value) {", "  call(value);", "}", "", "let name = \"text\";", "name += value;", "return name;", "// note", "end();"];
   private static readonly MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
   private static readonly RANGE_LINES: number = 50_000;
@@ -177,22 +179,26 @@ export class LargeFileRun {
 
   private static async keystrokeFramesAsync(name: string, view: EditorFixture): Promise<StepMeasure> {
     let slowest: number = 0;
+    const before: number = view.document.length;
     const measure: StepMeasure = await LargeFileRun.measureAsync(name, async () => {
       for (let press: number = 0; press < LargeFileRun.PRESSES; press++) {
         const start: number = performance.now();
-        view.input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "x", cancelable: true }));
+        view.input.dispatchEvent(new KeyboardEvent("keydown", { key: LargeFileRun.PRESSED, code: LargeFileRun.PRESSED_CODE, bubbles: true, cancelable: true }));
+        view.input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: LargeFileRun.PRESSED, bubbles: true, cancelable: true }));
         view.fixture.detectChanges();
         view.host.getBoundingClientRect();
         slowest = Math.max(slowest, performance.now() - start);
         await LargeFileRun.nextFrameAsync();
       }
     });
+    LargeFileRun.requireLength("The keystrokes", view.document.length - before, LargeFileRun.PRESSES);
 
     return new StepMeasure(name, slowest, measure.longestTask);
   }
 
   private static async scrollFramesAsync(name: string, view: EditorFixture): Promise<StepMeasure> {
     let slowest: number = 0;
+    const before: number = view.scroller.scrollTop;
     const measure: StepMeasure = await LargeFileRun.measureAsync(name, async () => {
       for (let frame: number = 0; frame < LargeFileRun.SCROLL_FRAMES; frame++) {
         const start: number = performance.now();
@@ -204,6 +210,7 @@ export class LargeFileRun {
         await LargeFileRun.nextFrameAsync();
       }
     });
+    LargeFileRun.requireMoved(Math.round(view.scroller.scrollTop - before), LargeFileRun.SCROLL_FRAMES * LargeFileRun.SCROLL_STEP);
 
     return new StepMeasure(name, slowest, measure.longestTask);
   }
@@ -218,5 +225,10 @@ export class LargeFileRun {
   private static requireLength(what: string, actual: number, expected: number): void {
     if (actual !== expected)
       throw new Error(`${what} gave ${actual} characters, not ${expected}.`);
+  }
+
+  private static requireMoved(actual: number, expected: number): void {
+    if (actual !== expected)
+      throw new Error(`The scroll frames moved the view ${actual} pixels, not ${expected}.`);
   }
 }

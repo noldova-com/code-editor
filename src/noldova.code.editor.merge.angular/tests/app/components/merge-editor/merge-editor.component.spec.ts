@@ -387,11 +387,15 @@ describe("MergeEditorComponent", () => {
     view.caretAt(0, 0);
     await view.stableAsync();
     const read: MockInstance<() => string> = vi.spyOn(TextDocument.prototype, "text");
-
-    await userEvent.keyboard("zy");
-    await view.stableAsync();
-    const reads: number = read.mock.calls.length;
-    read.mockRestore();
+    let reads: number;
+    try {
+      await userEvent.keyboard("zy");
+      await view.stableAsync();
+      reads = read.mock.calls.length;
+    }
+    finally {
+      read.mockRestore();
+    }
 
     expect(view.results).toEqual([1, 2]);
     expect(reads).toBe(0);
