@@ -167,14 +167,22 @@ export class LargeFileRun {
       write(format, text);
       written += performance.now() - start;
     };
+    const tasks: PerformanceEntry[] = [];
+    const observer: PerformanceObserver = new PerformanceObserver(list => tasks.push(...list.getEntries()));
+    observer.observe({ type: "longtask" });
     const start: number = performance.now();
     view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
     const copied: number = performance.now() - start;
     LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
-    const editor: number = copied - written;
+    await view.stableAsync();
     await LargeFileRun.nextFrameAsync();
+    const settled: number = performance.now() - start;
+    tasks.push(...observer.takeRecords());
+    observer.disconnect();
+    const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
 
-    return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + editor, Math.max(selected.longestTask, editor)), new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written)];
+    return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest)),
+      new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written)];
   }
 
   private static async typeAsync(view: EditorFixture, keys: string): Promise<void> {
