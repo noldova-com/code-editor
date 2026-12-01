@@ -3832,8 +3832,11 @@ export declare class TokenCache implements Disposable {
    * Tokenizes lines not yet current, for background work between frames.
    *
    * @param hasTime Called after each line; returning false stops the work.
-   * At least one line is tokenized when any remains.
-   * @returns True while lines remain to tokenize.
+   * At least one line is tokenized when any remains before `endLine`.
+   * @param endLine The zero-based line the work stops before, such as a
+   * margin past the last line in view, so lines nobody sees yet cost no
+   * work; the end of the document when left out.
+   * @returns True while lines before `endLine` remain to tokenize.
    * @example
    * ```ts
    * import { TextDocument, TokenCache, type ILineTokenizer } from "@noldova/code.editor";
@@ -3841,10 +3844,10 @@ export declare class TokenCache implements Disposable {
    * declare const tokenizer: ILineTokenizer;
    * using cache = new TokenCache(TextDocument.fromText("let a;\nlet b;"), tokenizer);
    * const deadline = performance.now() + 5;
-   * cache.advance(() => performance.now() < deadline);
+   * cache.advance(() => performance.now() < deadline, 1); // tokenizes line 0 only
    * ```
    */
-  advance(hasTime: () => boolean): boolean;
+  advance(hasTime: () => boolean, endLine?: number): boolean;
 
   /**
    * Stops following the document's edits; the tokenizer is left open.

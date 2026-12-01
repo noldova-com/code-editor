@@ -43,6 +43,7 @@ export class Resources {
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;
   public static readonly backgroundSliceMilliseconds: number = 5;
+  public static readonly highlightAheadLines: number = 1_000;
   public static readonly caretBlinkMilliseconds: number = 500;
   public static readonly reducedMotionQuery: string = "(prefers-reduced-motion: reduce)";
   public static readonly statusSliceMilliseconds: number = 2;

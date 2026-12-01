@@ -51,14 +51,15 @@ export class TokenCache implements Disposable {
     return this.lines.get(line);
   }
 
-  public advance(hasTime: () => boolean): boolean {
-    while (this.validLines < this.lines.count()) {
+  public advance(hasTime: () => boolean, endLine: number = Number.POSITIVE_INFINITY): boolean {
+    const end: number = Math.min(endLine, this.lines.count());
+    while (this.validLines < end) {
       this.tokenizeNext();
       if (!hasTime())
         break;
     }
 
-    return this.validLines < this.lines.count();
+    return this.validLines < end;
   }
 
   public [Symbol.dispose](): void {

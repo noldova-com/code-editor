@@ -74,6 +74,7 @@ export class CodeEditorComponent {
   private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly cache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
   private pendingMatch: MatchRequest | null = null;
   private readonly textVersion: WritableSignal<number> = signal<number>(0);
@@ -135,6 +136,22 @@ export class CodeEditorComponent {
 
     return lineHeight === 0 ? 0 : Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
+  private readonly endRow: Signal<LayoutRow | null> = computed(() => {
+    const lastRow: number = this.lastRow();
+
+    return lastRow === 0 ? null : this.layout().rowAt(lastRow - 1);
+  });
+  public readonly viewEndRows: Signal<number> = computed(() => {
+    const row: LayoutRow | null = this.endRow();
+
+    return Object.isNull(row) || Object.isNull(row.block) || Object.isNull(row.block.rows) ? 0 : row.index + 1;
+  });
+  public readonly viewEnd: Signal<number> = computed(() => {
+    const row: LayoutRow | null = this.endRow();
+
+    return Object.isNull(row) ? 0 : row.line + (this.viewEndRows() === 0 ? 1 : 0);
+  });
+  private readonly highlightEnd: Signal<number> = computed(() => this.viewEnd() + Resources.highlightAheadLines);
   protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
@@ -193,16 +210,22 @@ export class CodeEditorComponent {
       const cache: TokenCache | null = Object.isNull(tokenizer) ? null : new TokenCache(document, tokenizer);
       const ticker: BackgroundTicker | null = Object.isNull(cache) ? null : new BackgroundTicker(document, hasTime => {
         const from: number = cache.validLineCount;
-        const more: boolean = cache.advance(hasTime);
+        const more: boolean = cache.advance(hasTime, untracked(this.highlightEnd));
         this.onTokens(from, cache.validLineCount);
 
         return more;
       });
       this.cache.set(cache);
+      this.highlightTicker = ticker;
       onCleanup(() => {
+        this.highlightTicker = null;
         ticker?.[Symbol.dispose]();
         cache?.[Symbol.dispose]();
       });
+    });
+    effect(() => {
+      this.highlightEnd();
+      untracked(() => this.highlightTicker?.resume());
     });
     effect(onCleanup => {
       const results: SearchResults | null = this.results();

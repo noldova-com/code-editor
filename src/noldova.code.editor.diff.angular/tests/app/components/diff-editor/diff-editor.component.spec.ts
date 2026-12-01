@@ -33,7 +33,9 @@ import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
+import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { RemovedChainTokenizer } from "../../../fixtures/removed-chain-tokenizer.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 
@@ -168,6 +170,36 @@ describe(DiffEditorComponent.name, () => {
     expect(view.texts(0, DiffSelectors.line).at(-1)).toBe("line 39");
     expect(view.all(view.host, DiffSelectors.lineFold).length).toBe(1);
   });
+
+  it("highlights the removed lines inline in the background only to a margin past the last one in view, or past the original line at the view's end, and goes on only as the view moves down",
+    async () => {
+      DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+      const removed: readonly string[] = Array.from({ length: 3_000 }, (_, i) => `${RemovedChainTokenizer.PREFIX}${i}`);
+      const added: readonly string[] = Array.from({ length: 100 }, (_, i) => `added ${i}`);
+      const kept: readonly string[] = DiffFixture.lines(20_000);
+      const tokenizer: RemovedChainTokenizer = new RemovedChainTokenizer();
+      const view: DiffFixture = await DiffFixture.renderAsync([...removed, ...kept].join("\n"), [...added, ...kept].join("\n"), DiffLayout.Inline, tokenizer);
+      const rows: readonly string[] = [...removed, ...added, ...kept];
+      const originalLineAt: (line: number) => number = line => line === 0 ? 0 : line < added.length ? removed.length : line - added.length + removed.length;
+      const scroller: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
+      const lineHeight: number = view.box(0, DiffSelectors.line, 0).height;
+      const ends: number[] = [];
+      const reached: number[] = [];
+
+      for (const row of [0, 3_010, 8_000, 2_000]) {
+        scroller.scrollTop = row * lineHeight;
+        await DomWait.untilAsync(`the view shows row ${row}`, () => view.texts(0, DiffSelectors.line).includes(rows[row] ?? ""));
+        const end: number = Math.max(ends.at(-1) ?? 0, originalLineAt(view.view(0).viewEnd()) + view.view(0).viewEndRows() + Resources.highlightAheadLines);
+        ends.push(end);
+        await tokenizer.reachedAsync(end);
+        for (let turn: number = 0; turn < 10; turn++)
+          await NextTask.waitAsync();
+        reached.push(tokenizer.reached);
+      }
+
+      expect(ends[0]).toBeLessThan(removed.length);
+      expect(reached).toEqual(ends);
+    });
 
   it("searches the modified text inline, marking matches only on its own lines", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("foo x\nfoo", "foo y\nfoo", DiffLayout.Inline);

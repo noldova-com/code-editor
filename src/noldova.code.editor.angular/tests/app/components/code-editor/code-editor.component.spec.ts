@@ -22,10 +22,13 @@ import { cdp, userEvent } from "vitest/browser";
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
 import { CodeEditorRegistries } from "../../../../src/app/services/code-editor-registries.ts";
+import { Resources } from "../../../../src/resources.ts";
+import { ChainTokenizer } from "../../../fixtures/chain-tokenizer.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
 import { LineReads } from "../../../fixtures/line-reads.fixture.ts";
+import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { RenderOptions } from "../../../fixtures/render-options.fixture.ts";
@@ -132,6 +135,28 @@ describe("CodeEditorComponent", () => {
 
     await DomWait.untilAsync("line 10 is tokenized as a comment", () => EditorFixture.kindsAt(view, 10).join() === "nol-code-editor-token-comment");
     expect(EditorFixture.kindsAt(view, 10)).toEqual(["nol-code-editor-token-comment"]);
+    view.fixture.destroy();
+  });
+
+  it("highlights in the background only to a margin past the last line in view, and goes on past it only as the view moves down", async () => {
+    const tokenizer: ChainTokenizer = new ChainTokenizer();
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(20_000), new RenderOptions(tokenizer));
+    const ends: number[] = [];
+    const reached: number[] = [];
+
+    for (const line of [0, 5_000, 2_000]) {
+      await view.scrollToAsync(line * view.lineBox(0).height);
+      const end: number = Math.max(...ends, Number(view.texts(".nol-code-editor-line-number").at(-1)) + Resources.highlightAheadLines);
+      await tokenizer.reachedAsync(end);
+      for (let turn: number = 0; turn < 10; turn++)
+        await NextTask.waitAsync();
+      ends.push(end);
+      reached.push(tokenizer.reached);
+    }
+
+    expect(reached).toEqual(ends);
+    expect(ends[1]).toBeGreaterThan(5_000 + Resources.highlightAheadLines);
+    expect(ends[2]).toBe(ends[1]);
     view.fixture.destroy();
   });
 
