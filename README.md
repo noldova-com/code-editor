@@ -86,13 +86,14 @@ Its steps are opening, typing at the start and in the middle, scrolling, finding
 The first screen is held to its total time, not its longest task, which #76 also brings within budget.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
 
-One unit test file takes over the 1-second budget: it loads and compiles the grammar of each of the 33 default languages, which no smaller input does, so it is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds it to twice that.
+Two test files take over the 1-second budget: one loads and compiles the grammar of each of the 33 default languages, which no smaller input does, and one builds a small app with the Angular CLI and runs it in headless Chromium, which is the only way to check that an app's build bundles the diff worker; each is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds each to twice that.
 
 Test files slower than the timing check's budget:
 
 | Test file | Time | Why |
 |---|---|---|
 | `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 1907 ms | It loads and compiles every default language's grammar; accepted by a maintainer on 2026-11-30. |
+| `scripts/diff-worker-app.test.js` | 5193 ms | It builds a small app as the diff view's README says and runs it in headless Chromium; accepted for slow tests until 2027-01-12. |
 
 ## Releases
 

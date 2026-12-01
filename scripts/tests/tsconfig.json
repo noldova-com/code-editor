@@ -1,6 +1,11 @@
 {
   "extends": "../../tsconfig-base.json",
   "compilerOptions": {
+    "lib": [
+      "ES2025",
+      "ESNext.Disposable",
+      "DOM"
+    ],
     "rootDir": ".",
     "outDir": "../../_build/node/scripts.tests",
     "typeRoots": [
@@ -9,5 +14,8 @@
     "types": [
       "node"
     ]
-  }
+  },
+  "exclude": [
+    "fixtures/diff-worker-app"
+  ]
 }
