@@ -25,11 +25,11 @@ describe("StepBudget", () => {
     const stalled: StepMeasure = new StepMeasure(FIND, 900, 276, new TraceCpu(8, 300));
     const nearly: StepMeasure = new StepMeasure(FIND, 900, 120, new TraceCpu(99, 300));
     const busy: StepMeasure = new StepMeasure(FIND, 900, 120, new TraceCpu(101, 300));
-    const frame: StepMeasure = new StepMeasure(LargeFileRun.KEYSTROKE_FRAME, 40, 40, new TraceCpu(0, 0));
+    const frame: StepMeasure = new StepMeasure(LargeFileRun.KEYSTROKE_FRAME, 40, 40, new TraceCpu(30, 400), true);
 
     expect(StepBudget.overBudget([stalled, nearly, busy, frame], FACTOR)).toEqual([
       "find a word only on the last line: 900 ms, 300 ms of it on the CPU, longest task 120 ms, most CPU time in a task 101 ms",
-      "a keystroke in the middle, the slowest of 20, work before the frame: 40 ms, 0 ms of it on the CPU, longest task 40 ms, most CPU time in a task 0 ms"
+      "a keystroke in the middle, the slowest of 20, work before the frame: 40 ms, 400 ms on the CPU over all its frames, longest task 40 ms, most CPU time in a task 30 ms"
     ]);
   });
 
