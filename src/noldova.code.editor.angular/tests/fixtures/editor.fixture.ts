@@ -12,6 +12,7 @@ import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { type ILineTokenizer, TextDocument, type TextSelection, UndoHistory } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
+import { vi } from "vitest";
 
 import { CodeEditorComponent } from "../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeEditorRegistries } from "../../src/app/services/code-editor-registries.ts";
@@ -80,6 +81,56 @@ export class EditorFixture {
 
   public async stableAsync(): Promise<void> {
     await this.fixture.whenStable();
+  }
+
+  public async caretShownAfterAsync(milliseconds: number): Promise<boolean> {
+    vi.advanceTimersByTime(milliseconds);
+    await this.stableAsync();
+
+    return getComputedStyle(this.one(".nol-code-editor-caret")).visibility === "visible";
+  }
+
+  public async caretStateAfterAsync(milliseconds: number): Promise<string> {
+    vi.advanceTimersByTime(milliseconds);
+    await this.stableAsync();
+    const caret: HTMLElement = this.one(".nol-code-editor-caret");
+
+    return `${getComputedStyle(caret).visibility} ${caret.classList.contains("nol-code-editor-caret-off") ? "off" : "on"}`;
+  }
+
+  public async scrollToAsync(top: number): Promise<void> {
+    this.scroller.scrollTop = top;
+    this.scroller.dispatchEvent(new Event("scroll"));
+    await this.stableAsync();
+  }
+
+  public scrollTopWrites(): readonly number[] {
+    const writes: number[] = [];
+    const scrollTop: PropertyDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop") ?? EditorFixture.missing("scrollTop property");
+    Object.defineProperty(this.scroller, "scrollTop", {
+      configurable: true,
+      get: function (this: Element): number {
+        return Number(scrollTop.get?.call(this));
+      },
+      set: function (this: Element, value: number): void {
+        writes.push(value);
+        scrollTop.set?.call(this, value);
+      }
+    });
+
+    return writes;
+  }
+
+  public drawnIndexOf(line: number): number {
+    const index: number = this.texts(".nol-code-editor-line").indexOf(`line ${line}`);
+
+    return index >= 0 ? index : EditorFixture.missing(`drawn line ${line}`);
+  }
+
+  public click(line: number, column: number, shiftKey: boolean = false): void {
+    const point: MouseEventInit = EditorFixture.pointAt(this, this.drawnIndexOf(line), column);
+    this.scroller.dispatchEvent(new MouseEvent("mousedown", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
+    document.dispatchEvent(new MouseEvent("mouseup", { ...point, bubbles: true, cancelable: true, button: 0, shiftKey }));
   }
 
   public static async renderAsync(text: string, options: RenderOptions = new RenderOptions()): Promise<EditorFixture> {

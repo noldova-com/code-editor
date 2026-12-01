@@ -4,6 +4,17 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.3
+
+The seven packages over CONTEXT 0.0.18; their own API doesn't change.
+
+- `@noldova/code.editor.angular`: a focused code view draws no outline around itself, and in forced-colors mode it keeps a Highlight outline as its focus cue; its caret blinks, shown and hidden for 500 ms each, stays solid for 500 ms after each change of the selection, stops when the view loses focus, and stays solid when the system asks for reduced motion.
+- `@noldova/code.editor.angular`: a text taller than the browser's largest element, 30,000,000 pixels, scrolls to its last line: the view maps the scroll position to the text by the ratio of the two scroll ranges, and `scrollTo` and `scrollChange` stay in the text's own pixels.
+- `@noldova/code.editor`: a 1,000,000-line document opens without waiting between its slices, background slices yield through a `MessageChannel` task, and a search counts its matches in a 1,000,000-line document in under a second.
+- `@noldova/code.editor.textmate`: tokenizers share their grammars' compiled patterns.
+- `@noldova/code.editor.angular`: the find bar searches its status slice only when the query or the text changes.
+- Every package takes CONTEXT's packages as peers from 0.0.18, `>=0.0.18 <0.1.0`, and the three Angular packages take `@noldova/ui.components.angular` from 0.0.47, `>=0.0.47 <0.1.0`.
+
 ## 0.0.2
 
 The seven packages over CONTEXT 0.0.17; their own API doesn't change.

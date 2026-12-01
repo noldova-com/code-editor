@@ -76,12 +76,15 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
 
 ## The code view
 
-- Only the lines in view, and a margin of lines on each side, are in the DOM; a spacer gives the scroll area the height of every line at the fixed line height.
+- Only the lines in view, and a margin of lines on each side, are in the DOM; a spacer gives the scroll area the height of every line at the fixed line height, up to 30,000,000 pixels, below the browser's largest element.
+  A text taller than that keeps the spacer at 30,000,000 pixels and maps the scroll position to the text by the ratio of the two scroll ranges, so its last line can be reached; `scrollTo` and `scrollChange` stay in the text's own pixels, the rows and shapes in view are drawn at their mapped place, and a click hits the row drawn under it.
+  When the ratio changes, with the view's or the text's height, the view keeps its top in the text and moves the scroll position to match; a scroll's top is held within the text, since above 16,777,216 pixels the browser scrolls in steps of 2 pixels and can report a position a pixel past an odd end.
   At 20px a line, 1,000,000 lines are 20,000,000px, under Chromium's element height limit of about 33,500,000px, the only engine the app runs on.
 - Scrolling moves the rendered lines in one transform per frame and reuses line elements, so a frame changes only the lines that enter or leave the view.
 - Lines do not wrap in this stage; a long line scrolls sideways.
 - The gutter shows line numbers, and the markers and fold toggles its owner gives it; it scrolls vertically with the lines and stays in place sideways.
 - Input goes through one hidden `textarea` that holds the focus, as the platform's text input expects: keys, paste, cut and composition events reach it, and the view turns them into transactions.
+  A focused view draws no outline of its own, only in forced-colors mode, where it keeps a Highlight outline; its caret blinks, shown and hidden for 500 ms each, stays shown for 500 ms after each change of the selection, and stays shown when the system asks for reduced motion.
   A text dragged over the view shows a drop caret where it would land, and dropping it inserts it there, selected, as one transaction; a dropped file, or anything without plain text, is refused, and so is any drop on a read-only view.
   Dragging the selected text within the view moves it, with the same drop caret, as one transaction; a click inside the selection without a drag places the caret.
   During an IME composition, the view shows the composing text in place, underlined, and commits it as one transaction when the composition ends.

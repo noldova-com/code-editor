@@ -58,7 +58,8 @@ npm test
 The build writes the checkout's head commit into each package's `package.json` as `gitHead`, and fails before building when git can't read it.
 `npm run build --silent -- --list-copies` builds nothing and prints each file the build copies into the packages, one per line, with tabs between its source, the package's name and its path inside the package, and then `end of copies`.
 `npm test` compiles the core's, the merge model's and the scripts' tests, runs them, which are `@noldova/context.testing` test classes, against the installed core and merge packages with a 100% coverage gate, and prints its ten slowest tests with their times, which fail nothing; it then runs each Angular package's specs in Chromium, each with its own 100% coverage gate, which it installs through Playwright, as Angular's test builder runs them.
-`npm test -- <filter>` runs only the core's, the merge model's and the scripts' tests whose package, file, class or method name holds the filter, without the coverage gate or the views' specs.
+`npm test -- <filter>` runs only the core's, the merge model's and the scripts' tests whose package, file, class or method name holds the filter, and the Angular specs whose suite or test name matches one of the filters, without the coverage gates; it fails when a test fails, and when no test and no spec matched, but not when only specs matched, which it then says after the core's runner reports that no test matched.
+The Flake proof workflow, started by hand, runs `npm test` with its filters many times over on the targets it is given, to prove a flaky test's fix.
 `npm run test:timing`, after `npm test`, is the timing check: it judges the time each test file took in the run `npm test` just recorded, and fails a file over `NOLDOVA_TIMING_LIMIT_FACTOR` times its budget of 1 second, or a listed file over that many times the time the list gives it; CI sets the factor to 2 and runs the check only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured.
 One file is slower than the budget: it loads and compiles the grammar of each of the 33 default languages, which no smaller input does, so it is listed with the time it is allowed.
 
@@ -80,6 +81,7 @@ npm test -- --skip-test-details --skip-coverage-details
 - `--skip-coverage-details` hides the coverage rows of fully covered files; files with gaps and the overall row still print.
 
 The suite has one hang limit, 60 seconds, which `scripts/suite-script.ts` sets for every run of it; no test carries a limit of its own.
+Each Angular package gives each spec 60 seconds, through its `tests/test-timeout.setup.ts`, rather than Vitest's 15, since a spec that clicks and types can take several times as long on a slow runner.
 
 ## Checks
 

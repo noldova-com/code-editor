@@ -23,11 +23,9 @@
 }
 
 :host(.nol-code-editor-focused) {
-  outline: var(--nol-border-width) solid var(--nol-accent);
-  outline-offset: calc(0px - var(--nol-border-width));
-
   @media (forced-colors: active) {
     outline: calc(var(--nol-border-width) * 2) solid Highlight;
+    outline-offset: calc(0px - var(--nol-border-width));
   }
 }
 
@@ -276,7 +274,8 @@
   pointer-events: none;
 }
 
-:host(:not(.nol-code-editor-focused)) .nol-code-editor-caret {
+:host(:not(.nol-code-editor-focused)) .nol-code-editor-caret,
+.nol-code-editor-caret-off {
   visibility: hidden;
 }
 
