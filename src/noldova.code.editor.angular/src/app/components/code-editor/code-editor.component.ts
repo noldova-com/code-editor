@@ -303,7 +303,9 @@ export class CodeEditorComponent {
   }
 
   public hasFocus(): boolean {
-    return this.focused();
+    const region: HTMLDivElement = this.scroller().nativeElement;
+
+    return this.focused() || this.textOnly() && region.contains(region.ownerDocument.activeElement);
   }
 
   public refreshTokens(): void {

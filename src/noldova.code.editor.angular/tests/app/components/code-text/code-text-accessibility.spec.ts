@@ -9,9 +9,11 @@
 import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
 import type { CodeTextComponent } from "../../../../src/app/components/code-text/code-text.component.ts";
 import { AccessibleNode } from "../../../fixtures/accessible-node.fixture.ts";
 import { CodeTextFixture } from "../../../fixtures/code-text.fixture.ts";
@@ -144,6 +146,27 @@ describe("CodeTextComponent for assistive technology", () => {
 
     expect([focusedLong, focusedLong?.closest("[aria-hidden]")]).toEqual([scroller(long), null]);
     expect([document.activeElement, document.activeElement?.closest("[aria-hidden]"), scroller(short).getAttribute("tabindex")]).toEqual([scroller(short), null, "-1"]);
+  });
+
+  it("says it has the focus while its region or anything inside it holds it, and not once the focus leaves", async () => {
+    const outside: HTMLButtonElement = button("Outside");
+    document.body.append(outside);
+    const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.renderLanguage(linesOf(20).join("\n"), null);
+    const host: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
+    const editor: CodeEditorComponent = fixture.debugElement.query(By.directive(CodeEditorComponent)).injector.get(CodeEditorComponent);
+    const textBox: HTMLElement = host.querySelector<HTMLElement>(".nol-code-editor-input") ?? expect.unreachable("The text view has no text box.");
+
+    outside.focus();
+    const before: boolean = editor.hasFocus();
+    editor.focus();
+    const onRegion: [Element | null, boolean] = [document.activeElement, editor.hasFocus()];
+    textBox.focus();
+    const inside: boolean = editor.hasFocus();
+    outside.focus();
+
+    expect([before, onRegion, inside, editor.hasFocus()]).toEqual([false, [scroller(host), true], true, false]);
   });
 
   it("selects the lines a drag crosses and keeps the focus on the region", async () => {

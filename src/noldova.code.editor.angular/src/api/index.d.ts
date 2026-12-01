@@ -1408,9 +1408,9 @@ export declare class CodeEditorComponent {
   caret(): TextPosition;
 
   /**
-   * Tells whether the view's text box holds the focus.
+   * Tells whether the view holds the focus: its text box, or for a text-only view, its region or anything inside it.
    *
-   * @returns True while the view has the focus.
+   * @returns True while the view has the focus, such as just after `focus()`.
    * @example
    * ```ts
    * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
