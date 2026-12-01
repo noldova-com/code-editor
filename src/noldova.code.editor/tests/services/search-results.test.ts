@@ -80,15 +80,17 @@ export class SearchResultsTests {
     const fresh: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(1500, 5)), results.previousFound(new TextPosition(1500, 5))]);
     const searched: readonly number[] = [...search.searched];
     results.advance(() => false);
-    const sliced: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2, 0)), results.previousFound(new TextPosition(2, 0)), results.nextFound(new TextPosition(1500, 5)), results.previousFound(new TextPosition(1500, 5))]);
+    const sliced: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2, 0)), results.previousFound(new TextPosition(2, 0)), results.nextFound(new TextPosition(1500, 5)), results.previousFound(new TextPosition(1500, 5)), results.nextFound(new TextPosition(1, 1)), results.previousFound(new TextPosition(1, 6))]);
     results.advance(() => true);
-    const wrapped: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2001, 1)), results.previousFound(new TextPosition(0, 0))]);
+    using unmatched = new SearchResults(SearchResultsTests.documentOf(["bar"]), new CountingSearch(new SearchQuery("foo")));
+    unmatched.advance(() => true);
+    const wrapped: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2001, 1)), results.previousFound(new TextPosition(0, 0)), unmatched.nextFound(new TextPosition(0, 0)), unmatched.previousFound(new TextPosition(0, 0))]);
     document.apply(new List([new TextEdit(TextRange.of(6, 0, 6, 5), "foo")]));
     const edited: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))]);
     results.advance(() => true);
 
     Expect.same([["none", "none"], [1500]], [fresh, searched]);
-    Expect.same([["4:0-4:3", "1:6-1:9", "none", "none"], ["1:0-1:3", "2001:0-2001:3"]], [sliced, wrapped]);
+    Expect.same([["4:0-4:3", "1:6-1:9", "none", "none", "1:6-1:9", "1:0-1:3"], ["1:0-1:3", "2001:0-2001:3", "none", "none"]], [sliced, wrapped]);
     Expect.same([["none", "none"], ["6:0-6:3", "6:0-6:3"]], [edited, SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))])]);
   }
 
