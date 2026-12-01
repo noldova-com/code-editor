@@ -46,7 +46,7 @@ A merge view takes a base and two sides, gives the result's version after every 
 
 ## Building from source
 
-The repository needs Node.js 26.13.1 and npm 11.20.0, as `package.json` says under `engines`.
+The repository needs Node.js 26.14.0 and npm 11.21.3, as `package.json` says under `engines`.
 
 ```bash
 npm ci
