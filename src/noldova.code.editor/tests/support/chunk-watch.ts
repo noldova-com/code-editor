@@ -16,6 +16,7 @@ export class ChunkWatch {
   public searches: number = 0;
   public lineReads: number = 0;
   public rangeReads: number = 0;
+  public longestJoin: number = 0;
 
   public whileOpening<T>(work: () => T): T {
     const ofSource: typeof LineChunk.ofSource = LineChunk.ofSource;
@@ -37,7 +38,14 @@ export class ChunkWatch {
     const floorIndex: typeof BinarySearchService.floorIndex = BinarySearchService.floorIndex;
     const textAt: LineChunk["textAt"] = LineChunk.prototype.textAt;
     const linesText: LineChunk["linesText"] = LineChunk.prototype.linesText;
+    const join: typeof Array.prototype.join = Array.prototype.join;
     const watch: ChunkWatch = this;
+    Array.prototype.join = function (this: unknown[], separator?: string): string {
+      const joined: string = join.call(this, separator);
+      watch.longestJoin = Math.max(watch.longestJoin, joined.length);
+
+      return joined;
+    };
     BinarySearchService.floorIndex = (...search: Parameters<typeof floorIndex>): ReturnType<typeof floorIndex> => {
       watch.searches++;
 
@@ -57,6 +65,7 @@ export class ChunkWatch {
       return work();
     }
     finally {
+      Array.prototype.join = join;
       BinarySearchService.floorIndex = floorIndex;
       LineChunk.prototype.textAt = textAt;
       LineChunk.prototype.linesText = linesText;
