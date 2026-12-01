@@ -237,7 +237,7 @@ export class CodeEditorComponent {
     });
     afterRenderEffect(() => {
       this.ratio();
-      untracked(() => this.scrollTo(this.top()));
+      untracked(() => this.resync());
     });
     afterNextRender(() => {
       this.measure.set(new TextMeasure(this.probe().nativeElement, this.content().nativeElement));
@@ -292,7 +292,9 @@ export class CodeEditorComponent {
 
   protected onScroll(): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (scroller.scrollTop !== this.scrollTop()) {
+    if (this.isClamped(scroller))
+      this.scrollTo(this.top());
+    else if (scroller.scrollTop !== this.scrollTop()) {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
@@ -614,6 +616,20 @@ export class CodeEditorComponent {
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
     return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+  }
+
+  private resync(): void {
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    if (Math.abs(scroller.scrollTop - this.scrollTop()) > Resources.scrollStepPixels)
+      this.onScroll();
+    else
+      this.scrollTo(this.top());
+  }
+
+  private isClamped(scroller: HTMLDivElement): boolean {
+    const largest: number = this.scale().height - scroller.clientHeight;
+
+    return this.scrollTop() > largest && scroller.scrollTop >= largest;
   }
 
   private clampedTop(top: number): number {

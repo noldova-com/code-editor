@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import { ApplicationRef } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { CoreCommands, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, TokenTypeDefinition, type TokenTypeRegistry,
@@ -195,6 +196,21 @@ describe("CodeEditorComponent", () => {
       expect(Math.abs(gap), `last line ${gap} px past the view`).toBeLessThanOrEqual(1);
     });
 
+    it("takes a scroll up from its end in a view of an odd height, whose end the browser reports a pixel past its largest position", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const even: number = view.scroller.clientHeight;
+      view.host.style.height = "calc(15rem + 1px)";
+      await DomWait.untilAsync("the view grows by a pixel", () => view.scroller.clientHeight === even + 1);
+      await view.stableAsync();
+      await view.scrollToAsync(view.scroller.scrollHeight);
+      const end: number = view.scroller.scrollTop;
+
+      await view.scrollToAsync(end - 100 * lineHeight);
+
+      expect([end - (view.scroller.scrollHeight - view.scroller.clientHeight), view.scroller.scrollTop < end - 90 * lineHeight, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([1, true, false]);
+    });
+
     it("keeps its line at the top when its view grows, and then moves by a scroll's mapped amount", async () => {
       const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
       const lineHeight: number = view.lineBox(0).height;
@@ -249,6 +265,103 @@ describe("CodeEditorComponent", () => {
       const top: number = view.scroller.getBoundingClientRect().top;
       expect([writes.length > 0, view.scroller.scrollTop < from]).toEqual([true, true]);
       expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
+    });
+
+    it("keeps a scroll to the end that the browser has not reported yet when an edit in the same frame changes the ratio", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      let reported: number = 0;
+      view.scroller.addEventListener("scroll", () => reported++);
+      view.scroller.scrollTop = view.scroller.scrollHeight;
+      const end: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      TestBed.inject(ApplicationRef).tick();
+      const reportedAtRender: number = reported;
+      await view.stableAsync();
+
+      expect([reportedAtRender, end > 0, Math.abs(view.scroller.scrollTop - end) <= 2, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([0, true, true, true]);
+    });
+
+    it("keeps its line at the top when its view grows near the end, where the browser can lower the scroll position to its new largest", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      const short: number = view.scroller.clientHeight;
+      view.host.style.height = "45rem";
+      await DomWait.untilAsync("the view grows", () => view.scroller.clientHeight > short);
+      const growth: number = view.scroller.clientHeight - short;
+      view.host.style.height = "15rem";
+      await DomWait.untilAsync("the view shrinks back", () => view.scroller.clientHeight === short);
+      await view.stableAsync();
+      const largest: number = view.scroller.scrollHeight - short;
+      const before: number = (lines * lineHeight - short) / largest;
+      const kept: number = Math.floor((largest - growth * 0.9) * before / lineHeight);
+      view.editor.scrollTo(kept * lineHeight);
+      await view.stableAsync();
+      const stored: number = view.scroller.scrollTop;
+
+      view.host.style.height = "45rem";
+      await DomWait.untilAsync("the scroll position moves with the new ratio", () => view.scroller.clientHeight > short && view.scroller.scrollTop !== stored);
+      await DomWait.untilAsync("the kept line is back at the top", () => view.texts(".nol-code-editor-line").includes(`line ${kept}`)
+        && Math.abs(view.lineBox(view.drawnIndexOf(kept)).top - view.scroller.getBoundingClientRect().top) < 0.5);
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect(getComputedStyle(view.scroller).overflowAnchor).toBe("none");
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(kept)).top - top), `kept ${kept} at ${kept * lineHeight}, line ${lineHeight}, stored ${stored}, now ${view.scroller.scrollTop} of ${view.scroller.scrollHeight} by ${view.scroller.clientHeight}, growth ${growth}, ratio ${before}`).toBeCloseTo(0, 2);
+    });
+
+    it("takes a scroll up made in the same task as its view grows at the end, where the browser lowers its largest scroll position", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      await view.scrollToAsync(view.scroller.scrollHeight);
+      const short: number = view.scroller.clientHeight;
+      const before: number = (lines * lineHeight - short) / (view.scroller.scrollHeight - short);
+      const end: number = view.scroller.scrollTop;
+
+      view.host.style.height = "45rem";
+      view.scroller.scrollTop = end - 40_000;
+      const target: number = view.scroller.scrollTop;
+      view.scroller.dispatchEvent(new Event("scroll"));
+      await view.stableAsync();
+
+      const expected: number = Math.round(target * before / lineHeight);
+      await DomWait.untilAsync("the scrolled-to line shows", () => view.texts(".nol-code-editor-line").includes(`line ${expected}`));
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([view.scroller.clientHeight > short, target < end - 39_000]).toEqual([true, true]);
+      expect(Math.abs(view.lineBox(view.drawnIndexOf(expected)).top - top), `line ${expected} from the top`).toBeLessThan(10 * lineHeight);
+    });
+
+    it("keeps its line at the top when an edit changes the ratio after the browser moved the scroll position by no more than its 2-pixel step", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      const lineHeight: number = view.lineBox(0).height;
+      view.editor.scrollTo(1_000_000 * lineHeight);
+      await view.stableAsync();
+      let reported: number = 0;
+      view.scroller.addEventListener("scroll", () => reported++);
+      const from: number = view.scroller.scrollTop;
+      view.scroller.scrollTop = from + 2;
+      const stepped: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(lines - 1, 0, lines - 1, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      TestBed.inject(ApplicationRef).tick();
+      const reportedAtRender: number = reported;
+      await view.stableAsync();
+
+      const top: number = view.scroller.getBoundingClientRect().top;
+      expect([reportedAtRender, stepped - from]).toEqual([0, 2]);
+      expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
+    });
+
+    it("writes no scroll position when its view is hidden and the browser reports the scroll reset to 0", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(1000));
+      await view.scrollToAsync(5000);
+      const writes: readonly number[] = view.scrollTopWrites();
+
+      view.host.style.display = "none";
+      view.scroller.dispatchEvent(new Event("scroll"));
+      await view.stableAsync();
+
+      expect([view.scroller.clientHeight, writes]).toEqual([0, []]);
     });
 
     it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
