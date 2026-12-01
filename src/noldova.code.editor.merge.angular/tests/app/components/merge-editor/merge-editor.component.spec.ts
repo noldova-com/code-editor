@@ -11,11 +11,11 @@ import "@noldova/context.core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextPosition } from "@noldova/code.editor";
+import { CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition } from "@noldova/code.editor";
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictState } from "@noldova/code.editor.merge";
 import { List } from "@noldova/context.collections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type MockInstance, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ActiveConflict } from "../../../../src/app/models/active-conflict.ts";
@@ -122,7 +122,7 @@ describe("MergeEditorComponent", () => {
     view.button("Accept theirs").click();
     await view.stableAsync();
     expect(view.editor.result()).toBe("a\nY\nc\n");
-    expect(view.results).toEqual(["a\nY\nc\n"]);
+    expect(view.results).toEqual([1]);
     expect(view.conflicts).toEqual([["Unresolved"], ["Theirs"]]);
     expect(view.status).toBe("Conflict 1 of 1, theirs accepted, 0 unresolved");
     expect(view.summary).toBe("0 of 1 conflict unresolved");
@@ -376,8 +376,30 @@ describe("MergeEditorComponent", () => {
     await userEvent.keyboard("z");
     await view.stableAsync();
     expect(view.editor.result()).toBe("za\nb\nc\nd\ne");
-    expect(view.results).toEqual(["za\nb\nc\nd\ne"]);
+    expect(view.results).toEqual([1]);
     expect(view.conflicts.length).toBe(reported);
+  });
+
+  it("reports each keystroke in the result by the result's version, without building the whole text", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
+    await MergeFixture.linesAsync(view, view.result);
+    view.view(view.result).focus();
+    view.caretAt(0, 0);
+    await view.stableAsync();
+    const read: MockInstance<() => string> = vi.spyOn(TextDocument.prototype, "text");
+    let reads: number;
+    try {
+      await userEvent.keyboard("zy");
+      await view.stableAsync();
+      reads = read.mock.calls.length;
+    }
+    finally {
+      read.mockRestore();
+    }
+
+    expect(view.results).toEqual([1, 2]);
+    expect(reads).toBe(0);
+    expect(view.editor.result()?.startsWith("zya\n")).toBe(true);
   });
 
   it("exposes the conflict with the caret, its base, its state and the result's lines it covers as they change, and none away from a conflict",
