@@ -21,6 +21,8 @@ export class LargeFileRun {
   public static readonly OPEN: string = "open with fromText";
   public static readonly FIRST_PAINT: string = "first paint";
   public static readonly HIGHLIGHTED_FIRST_PAINT: string = "highlighted first paint";
+  public static readonly COPY: string = "select all and copy, the editor's part";
+  public static readonly CLIPBOARD_WRITE: string = "the clipboard's setData of the copied text";
   public static readonly KEYSTROKE_FRAME: string = "a keystroke in the middle, the slowest of 20, work before the frame";
   public static readonly SCROLL_FRAME: string = "a scroll frame, the slowest of 30, work before the frame";
   public static readonly HIGHLIGHTED_KEYSTROKE_FRAME: string = "highlighted, a keystroke in the middle, the slowest of 20, work before the frame";
@@ -105,13 +107,7 @@ export class LargeFileRun {
     await userEvent.keyboard("{Escape}");
     shown.editor.focus();
     await shown.stableAsync();
-    measures.push(await LargeFileRun.measureAsync("select all and copy", async () => {
-      await userEvent.keyboard(`{${LargeFileRun.MOD}>}a{/${LargeFileRun.MOD}}`);
-      await shown.stableAsync();
-      const data: DataTransfer = new DataTransfer();
-      shown.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
-      LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, document.length);
-    }));
+    measures.push(...await LargeFileRun.copyAsync(shown, document.length));
     measures.push(await LargeFileRun.measureAsync("an app reads text()", () => {
       LargeFileRun.requireLength("text()", document.text().length, document.length);
 
@@ -156,6 +152,37 @@ export class LargeFileRun {
 
   private static nextFrameAsync(): Promise<void> {
     return new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  }
+
+  private static async copyAsync(view: EditorFixture, length: number): Promise<readonly StepMeasure[]> {
+    const selected: StepMeasure = await LargeFileRun.measureAsync(LargeFileRun.COPY, async () => {
+      await userEvent.keyboard(`{${LargeFileRun.MOD}>}a{/${LargeFileRun.MOD}}`);
+      await view.stableAsync();
+    });
+    const data: DataTransfer = new DataTransfer();
+    const write: (format: string, text: string) => void = data.setData.bind(data);
+    let written: number = 0;
+    data.setData = (format: string, text: string): void => {
+      const start: number = performance.now();
+      write(format, text);
+      written += performance.now() - start;
+    };
+    const tasks: PerformanceEntry[] = [];
+    const observer: PerformanceObserver = new PerformanceObserver(list => tasks.push(...list.getEntries()));
+    observer.observe({ type: "longtask" });
+    const start: number = performance.now();
+    view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+    const copied: number = performance.now() - start;
+    await view.stableAsync();
+    await LargeFileRun.nextFrameAsync();
+    const settled: number = performance.now() - start;
+    tasks.push(...observer.takeRecords());
+    observer.disconnect();
+    LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
+    const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
+
+    return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest)),
+      new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written)];
   }
 
   private static async typeAsync(view: EditorFixture, keys: string): Promise<void> {
