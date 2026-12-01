@@ -175,9 +175,11 @@ describe(DiffEditorComponent.name, () => {
     async () => {
       DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
       const removed: readonly string[] = Array.from({ length: 10 }, (_, i) => `${RemovedChainTokenizer.PREFIX}${i}`);
+      const added: readonly string[] = Array.from({ length: 100 }, (_, i) => `added ${i}`);
       const kept: readonly string[] = DiffFixture.lines(20_000);
       const tokenizer: RemovedChainTokenizer = new RemovedChainTokenizer();
-      const view: DiffFixture = await DiffFixture.renderAsync([...removed, ...kept].join("\n"), kept.join("\n"), DiffLayout.Inline, tokenizer);
+      const view: DiffFixture = await DiffFixture.renderAsync([...removed, ...kept].join("\n"), [...added, ...kept].join("\n"), DiffLayout.Inline, tokenizer);
+      const originalLineAt: (line: number) => number = line => line < added.length ? removed.length : line - added.length + removed.length;
       const scroller: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
       const lineHeight: number = view.box(0, DiffSelectors.line, 0).height;
       const ends: number[] = [];
@@ -186,7 +188,7 @@ describe(DiffEditorComponent.name, () => {
       for (const line of [0, 5_000, 2_000]) {
         scroller.scrollTop = line * lineHeight;
         await DomWait.untilAsync(`the view moves to line ${line}`, () => view.view(0).viewEnd() > line && view.view(0).viewEnd() < line + 100);
-        const end: number = Math.max(ends.at(-1) ?? 0, view.view(0).viewEnd() + removed.length + Resources.highlightAheadLines);
+        const end: number = Math.max(ends.at(-1) ?? 0, originalLineAt(view.view(0).viewEnd()) + Resources.highlightAheadLines);
         ends.push(end);
         await tokenizer.reachedAsync(end);
         for (let turn: number = 0; turn < 10; turn++)
