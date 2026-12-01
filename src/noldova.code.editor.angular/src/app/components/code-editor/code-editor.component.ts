@@ -282,7 +282,9 @@ export class CodeEditorComponent {
 
   protected onScroll(): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (scroller.scrollTop !== this.scrollTop()) {
+    if (this.scrollTop() > this.scale().height - scroller.clientHeight + Resources.scrollStepPixels)
+      this.scrollTo(this.top());
+    else if (scroller.scrollTop !== this.scrollTop()) {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
@@ -608,10 +610,10 @@ export class CodeEditorComponent {
 
   private resync(): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (scroller.scrollTop === this.scrollTop())
-      this.scrollTo(this.top());
-    else
+    if (Math.abs(scroller.scrollTop - this.scrollTop()) > Resources.scrollStepPixels)
       this.onScroll();
+    else
+      this.scrollTo(this.top());
   }
 
   private clampedTop(top: number): number {

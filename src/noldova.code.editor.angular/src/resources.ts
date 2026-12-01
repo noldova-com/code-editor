@@ -41,6 +41,7 @@ export class Resources {
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
   public static readonly maxScrollHeight: number = 30_000_000;
+  public static readonly scrollStepPixels: number = 2;
   public static readonly backgroundSliceMilliseconds: number = 5;
   public static readonly statusSliceMilliseconds: number = 2;
   public static readonly plainSegmentClass: string = "nol-code-editor-plain";
