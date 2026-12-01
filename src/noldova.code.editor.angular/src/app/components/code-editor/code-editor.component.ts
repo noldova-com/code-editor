@@ -31,6 +31,7 @@ import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
 import { CodeSearch } from "../../models/code-search.ts";
+import { MatchRequest } from "../../models/match-request.ts";
 import { CodeShape } from "../../models/shapes/code-shape.ts";
 import type { LayoutRow } from "../../models/rows/layout-row.ts";
 import type { MatchShape } from "../../models/shapes/match-shape.ts";
@@ -74,6 +75,7 @@ export class CodeEditorComponent {
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly cache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
+  private pendingMatch: MatchRequest | null = null;
   private readonly textVersion: WritableSignal<number> = signal<number>(0);
   private readonly measure: WritableSignal<TextMeasure | null> = signal<TextMeasure | null>(null);
   private readonly scrollTop: WritableSignal<number> = signal<number>(0);
@@ -207,6 +209,7 @@ export class CodeEditorComponent {
       const ticker: BackgroundTicker | null = Object.isNull(results) ? null : new BackgroundTicker(this.document(), hasTime => {
         const more: boolean = results.advance(hasTime);
         this.searchProgress.update(t => t + 1);
+        this.seekPending();
 
         return more;
       });
@@ -433,15 +436,15 @@ export class CodeEditorComponent {
   protected onQuery(query: SearchQuery): void {
     this.query.set(query);
     this.searchSeed.set(query.text);
-    this.goTo(this.results()?.next(CodeSearch.rangeOf(this.session().primary).start) ?? null);
+    this.seekFrom(false, true);
   }
 
   protected findNext(): void {
-    this.goTo(this.results()?.next(CodeSearch.rangeOf(this.session().primary).end) ?? null);
+    this.seekFrom(true, true);
   }
 
   protected findPrevious(): void {
-    this.goTo(this.results()?.previous(CodeSearch.rangeOf(this.session().primary).start) ?? null);
+    this.seekFrom(false, false);
   }
 
   protected replaceOne(text: string): void {
@@ -464,6 +467,7 @@ export class CodeEditorComponent {
   }
 
   protected closeSearch(): void {
+    this.pendingMatch = null;
     this.searchOpen.set(false);
     this.query.set(null);
     this.focus();
@@ -532,6 +536,32 @@ export class CodeEditorComponent {
       this.changed();
     }, { signal: listening.signal });
     this.stopDrag = end;
+  }
+
+  private seekFrom(isFromEnd: boolean, isForward: boolean): void {
+    const primary: TextSelection = this.session().primary;
+    const range: TextRange = CodeSearch.rangeOf(primary);
+    this.searched();
+    this.seek(new MatchRequest(primary, isFromEnd ? range.end : range.start, isForward));
+  }
+
+  private seekPending(): void {
+    const pending: MatchRequest | null = this.pendingMatch;
+    if (!Object.isNull(pending) && pending.from.equals(this.session().primary))
+      this.seek(pending);
+    else
+      this.pendingMatch = null;
+  }
+
+  private seek(request: MatchRequest): void {
+    const results: SearchResults | null = this.results();
+    this.pendingMatch = null;
+    if (Object.isNull(results))
+      return;
+    const match: TextRange | null = request.foundIn(results);
+    if (Object.isNull(match) && !results.complete)
+      this.pendingMatch = request;
+    this.goTo(match);
   }
 
   private goTo(match: TextRange | null): void {
