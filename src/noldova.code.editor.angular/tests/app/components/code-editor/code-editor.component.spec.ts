@@ -251,6 +251,17 @@ describe("CodeEditorComponent", () => {
       expect(PageStyle.rem(view.lineBox(view.drawnIndexOf(1_000_000)).top - top)).toBeCloseTo(0, 2);
     });
 
+    it("keeps a scroll to the end that the browser has not reported yet when an edit in the same frame changes the ratio", async () => {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
+      view.scroller.scrollTop = view.scroller.scrollHeight;
+      const end: number = view.scroller.scrollTop;
+
+      view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), `${EditorFixture.lines(100_000)}\n`)]));
+      await view.stableAsync();
+
+      expect([end > 0, Math.abs(view.scroller.scrollTop - end) <= 2, view.texts(".nol-code-editor-line").includes(`line ${lines - 1}`)]).toEqual([true, true, true]);
+    });
+
     it("keeps its top when a fold takes it under the limit, and then moves by a scroll's own amount", async () => {
       const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(lines));
       const lineHeight: number = view.lineBox(0).height;

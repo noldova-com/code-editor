@@ -228,7 +228,7 @@ export class CodeEditorComponent {
     });
     afterRenderEffect(() => {
       this.ratio();
-      untracked(() => this.scrollTo(this.top()));
+      untracked(() => this.resync());
     });
     afterNextRender(() => {
       this.measure.set(new TextMeasure(this.probe().nativeElement, this.content().nativeElement));
@@ -604,6 +604,14 @@ export class CodeEditorComponent {
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
     return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+  }
+
+  private resync(): void {
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    if (scroller.scrollTop === this.scrollTop())
+      this.scrollTo(this.top());
+    else
+      this.onScroll();
   }
 
   private clampedTop(top: number): number {
