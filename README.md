@@ -61,14 +61,6 @@ The build writes the checkout's head commit into each package's `package.json` a
 `npm test -- <filter>` runs only the core's, the merge model's and the scripts' tests whose package, file, class or method name holds the filter, and the Angular specs whose suite or test name matches one of the filters, without the coverage gates; it fails when a test fails, and when no test and no spec matched, but not when only specs matched, which it then says after the core's runner reports that no test matched.
 The Flake proof workflow, started by hand, runs `npm test` with its filters many times over on the targets it is given, to prove a flaky test's fix.
 `npm run test:timing`, after `npm run build`, is the timing check: it compiles the tests and runs them three times without coverage, takes each test file's median time, and fails a file over `NOLDOVA_TIMING_LIMIT_FACTOR` times its budget of 1 second, or a listed file over that many times the time the list gives it; CI sets the factor to 2 and runs the check only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured.
-One file is slower than the budget: it loads and compiles the grammar of each of the 33 default languages, which no smaller input does, so it is listed with the time it is allowed.
-
-Test files slower than the timing check's budget:
-
-| Test file | Time | Why |
-|---|---|---|
-| `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 2500 ms | It loads and compiles every default language's grammar; accepted by LEAD, Nov 30. |
-
 `npm run perf`, after `npm run build`, measures the editor in headless Chromium, with Angular in production mode, and prints one table of each case's median and slowest time: opening a 1,000,000-line document plain and highlighted, the first highlighted open with a new tokenizer apart, a keypress in its middle and each scroll frame from top to bottom, both until painted and the work before the frame, searching it until the first matches show, both the work before the frame and until painted, and until it counts the last, and a diff of two 100,000-line documents in a worker until the changes show; it runs the Angular packages' `tests/perf` files, each of which writes its samples as JSON into `_build/perf`, reads them back, fails nothing on a slow figure but fails on a case with no samples, and isn't a CI check.
 The entry points live in `scripts/`, the same scripts as CONTEXT's.
 Two options shorten `npm test`'s output, as the CI run uses them:
@@ -87,6 +79,14 @@ Each Angular package gives each spec 60 seconds, through its `tests/test-timeout
 
 Every pull request runs "Check / Linked issue", which needs the pull request to name the issue it resolves, and "Build and test", which builds and tests on Linux, Windows and macOS, each on x64 and arm64, as CONTEXT's does.
 Build and test also checks that a second build packs the same archives, and that the archives pass the release's checks.
+
+One unit test file takes over the 1-second budget: it loads and compiles the grammar of each of the 33 default languages, which no smaller input does, so it is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds it to twice that.
+
+Test files slower than the timing check's budget:
+
+| Test file | Time | Why |
+|---|---|---|
+| `noldova.code.editor.textmate/services/text-mate-languages.test.js` | 1907 ms | It loads and compiles every default language's grammar; accepted by a maintainer on 2026-11-30. |
 
 ## Releases
 
