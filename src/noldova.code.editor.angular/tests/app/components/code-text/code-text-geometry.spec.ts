@@ -24,11 +24,11 @@ describe("CodeTextComponent's geometry", () => {
   const modes: readonly string[] = ["Light", "Dark"];
   const lineHeight: number = 21;
   const long: string = "x".repeat(300);
-  const styles: readonly (readonly [string, string])[] = [["width", "20rem"], ["color", "rgb(1, 2, 3)"], ["font-size", "15px"], ["line-height", `${lineHeight}px`]];
+  const styles: ReadonlyMap<string, string> = new Map([["width", "20rem"], ["color", "rgb(1, 2, 3)"], ["font-size", "15px"], ["line-height", `${lineHeight}px`]]);
 
   afterEach(() => {
     document.documentElement.removeAttribute(modeAttribute);
-    for (const [name] of styles)
+    for (const name of styles.keys())
       document.body.style.removeProperty(name);
   });
 

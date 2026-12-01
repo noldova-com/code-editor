@@ -130,6 +130,8 @@ The code view's owner draws on it through a public API of marks over its lines a
 - `textOnly` hides the gutter, the caret, the focus outline, the background and the inset before the text, and takes the font size, line height, color and tab size of its container, so the text looks as the text around it; selection, copy and the find bar stay the code view's.
 - Its height follows its text up to the height its container gives it, as a `height` or `max-height`, and then it scrolls and keeps only the lines in view, and the margin, in the DOM, as the code view does; with no height limit, every line is in view, and so in the DOM.
 - A line longer than the view scrolls sideways inside it, as in the code view.
+- For screen readers, `textOnly` makes the view a `region` named by its owner, with its drawn lines readable as text in browse mode and its textarea hidden; it is a tab stop only while it scrolls, so the arrow and page keys scroll it, and its shortcuts, such as select all and find, move the focus to the textarea and run there.
+  `noldova-code-text` names its region for its language, such as "TypeScript code", from the language's first alias or its id, or "Text" when it has none.
 
 ## The diff view
 

@@ -124,6 +124,7 @@ export class CodeEditorComponent {
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
   private readonly ratio: Signal<number> = computed(() => this.scale().ratio);
   protected readonly height: Signal<number> = computed(() => this.scale().height);
+  protected readonly scrolls: Signal<boolean> = computed(() => this.height() > this.viewportHeight());
   private readonly top: WritableSignal<number> = signal<number>(0);
   private readonly shift: Signal<number> = computed(() => this.top() - this.scrollTop());
   protected readonly digits: Signal<number> = computed(() => String(this.plan().largestNumber).length);
@@ -325,6 +326,13 @@ export class CodeEditorComponent {
     event.preventDefault();
     if (this.session().selections !== before)
       this.changed();
+  }
+
+  protected onScrollerKeyDown(event: KeyboardEvent): void {
+    if (event.target !== this.scroller().nativeElement || !event.ctrlKey && !event.metaKey)
+      return;
+    this.focus();
+    this.onKeyDown(event);
   }
 
   protected onBeforeInput(event: InputEvent): void {

@@ -324,6 +324,10 @@ export declare class LineIndex<TItem extends {} | null> {
  * lines in view, plus a margin, so a large text shows as fast as a small
  * one. With no height limit it draws every line, however long the text.
  *
+ * Screen readers find it as a region named for its language, such as
+ * "TypeScript code", or "Text" with no language, and read its lines as text;
+ * it is a tab stop only while it scrolls.
+ *
  * @example
  * ```ts
  * import { Component } from "@angular/core";
@@ -1241,8 +1245,8 @@ export declare class CodeEditorComponent {
   readonly language: InputSignal<string | ILanguageDefinition | null>;
 
   /**
-   * The view's accessible name, which screen readers read for its text box;
-   * required.
+   * The view's accessible name, which screen readers read for its text box,
+   * or for its region with `textOnly`; required.
    */
   readonly label: InputSignal<string>;
 
@@ -1277,6 +1281,8 @@ export declare class CodeEditorComponent {
    * height, color and tab size of its container; false when not bound. Its
    * height then follows its text up to the height its container gives it,
    * rather than filling it, and it still selects, copies and finds.
+   * Screen readers find it as a region named by `label`, whose lines they read
+   * as text, and it is a tab stop only while it scrolls.
    *
    * @example
    * ```ts

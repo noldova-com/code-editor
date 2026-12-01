@@ -37,7 +37,9 @@ describe("CodeTextComponent", () => {
     const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render("let a = 1;\nx /* open\nstill */ let b\n", new TinyTokenizer());
     await fixture.whenStable();
     const host: HTMLElement = fixture.nativeElement;
-    const [keyword, comment, plain] = [PageStyle.styleOf(StyleColor.Text, "--nol-code-keyword", host), PageStyle.styleOf(StyleColor.Text, "--nol-code-comment", host), getComputedStyle(host).color];
+    const keyword: string = PageStyle.styleOf(StyleColor.Text, "--nol-code-keyword", host);
+    const comment: string = PageStyle.styleOf(StyleColor.Text, "--nol-code-comment", host);
+    const plain: string = getComputedStyle(host).color;
 
     const runs: readonly TextRun[] = await shownAsync(host, "the comment colors the third line", t => t.some(u => u.text === "still */" && u.color === comment));
 

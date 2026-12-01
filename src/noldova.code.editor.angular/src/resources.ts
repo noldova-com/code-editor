@@ -58,7 +58,8 @@ export class Resources {
   public static readonly unchangedWord: string = "unchanged";
   public static readonly keyEnter: string = "Enter";
   public static readonly keyEscape: string = "Escape";
-  public static readonly codeTextLabel: string = "Code";
+  public static readonly plainTextLabel: string = "Text";
+  public static readonly regionRole: string = "region";
   public static readonly findLabel: string = "Find";
   public static readonly replaceLabel: string = "Replace";
   public static readonly matchCaseLabel: string = "Match case";
@@ -130,6 +131,10 @@ export class Resources {
     const classes: IReadOnlyList<string> = TokenStyles.classesOf(registry, segment.type, segment.modifiers, Resources.tokenClassPrefix);
 
     return classes.any() ? Resources.formatClassList(classes) : Resources.plainSegmentClass;
+  }
+
+  public static formatCodeLabel(language: string): string {
+    return `${language} code`;
   }
 
   public static formatClassList(classes: IReadOnlyList<string>): string {
