@@ -6,74 +6,76 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Assert, TestClass, TestData, TestMethod } from "@noldova/context.testing";
+import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
+import { FilteredRunCase } from "./fixtures/filtered-run-case.fixture.js";
 import { ScriptRunner } from "./fixtures/script-runner.fixture.js";
 
 @TestClass
 export class FilteredRunTests {
-  private static readonly RAN_SPECS_DRIVER: string = `
-    const [scriptsUrl, results] = process.argv.slice(1);
+  // Answers every case of one FilteredRun method in one Node process, since starting Node takes most of each case's time.
+  private static readonly DRIVER: string = `
+    const [scriptsUrl, method, cases] = process.argv.slice(1);
     const { default: CommandFailedException } = await import(new URL("command-failed.exception.ts", scriptsUrl).href);
-    try {
-      const { default: FilteredRun } = await import(new URL("filtered-run.ts", scriptsUrl).href);
-      console.log(FilteredRun.ranSpecs(results, "results.json"));
-    }
-    catch (exception) {
-      if (!(exception instanceof CommandFailedException))
-        throw exception;
-      console.log(exception.message);
-    }
-  `;
-  private static readonly NOTE_DRIVER: string = `
-    const [scriptsUrl, testsSelectedNone, ranSpecs] = process.argv.slice(1);
     const { default: FilteredRun } = await import(new URL("filtered-run.ts", scriptsUrl).href);
-    console.log(String(FilteredRun.note(testsSelectedNone === "true", Number(ranSpecs))));
+    const outputs = JSON.parse(cases).map(arguments_ => {
+      try {
+        return String(FilteredRun[method](...arguments_.map(t => t ?? undefined)));
+      }
+      catch (exception) {
+        if (!(exception instanceof CommandFailedException))
+          throw exception;
+        return exception.message;
+      }
+    });
+    console.log(JSON.stringify(outputs));
   `;
-  private static readonly FAILURE_DRIVER: string = `
-    const [scriptsUrl, testsFailure, testsSelectedNone, ranSpecs] = process.argv.slice(1);
-    const { default: FilteredRun } = await import(new URL("filtered-run.ts", scriptsUrl).href);
-    console.log(String(FilteredRun.failure(testsFailure === "" ? undefined : testsFailure, testsSelectedNone === "true", Number(ranSpecs))));
-  `;
+  private static readonly FAILURE: string = "failure";
+  private static readonly NOTE: string = "note";
+  private static readonly RAN_SPECS: string = "ranSpecs";
+  private static readonly RESULTS_FILE: string = "results.json";
 
-  @TestData("true", "3", "No core, merge model or scripts test matched the filters, but 3 Angular specs ran, so the run doesn't fail for it.")
-  @TestData("true", "1", "No core, merge model or scripts test matched the filters, but 1 Angular spec ran, so the run doesn't fail for it.")
-  @TestData("true", "0", "undefined")
-  @TestData("false", "3", "undefined")
   @TestMethod
-  public async notesASpecOnlyRunAfterTheCoreRunnersOwnLineThatNoTestMatchedAsync(testsSelectedNone: string, ranSpecs: string, expected: string): Promise<void> {
-    const output = await ScriptRunner.runAsync(FilteredRunTests.NOTE_DRIVER, ScriptRunner.SCRIPTS_FOLDER, [testsSelectedNone, ranSpecs]);
-
-    Assert.areEqual(expected, output);
+  public async notesASpecOnlyRunAfterTheCoreRunnersOwnLineThatNoTestMatchedAsync(): Promise<void> {
+    await FilteredRunTests.expectAsync(FilteredRunTests.NOTE, [
+      new FilteredRunCase([true, 3], "No core, merge model or scripts test matched the filters, but 3 Angular specs ran, so the run doesn't fail for it."),
+      new FilteredRunCase([true, 1], "No core, merge model or scripts test matched the filters, but 1 Angular spec ran, so the run doesn't fail for it."),
+      new FilteredRunCase([true, 0], "undefined"),
+      new FilteredRunCase([false, 3], "undefined")
+    ]);
   }
 
   @TestMethod
   public async countsTheSpecsThatPassedOrFailedButNotThoseSkippedAsync(): Promise<void> {
-    const output = await ScriptRunner.runAsync(FilteredRunTests.RAN_SPECS_DRIVER, ScriptRunner.SCRIPTS_FOLDER,
-      [JSON.stringify({ numTotalTests: 100, numPassedTests: 3, numFailedTests: 1, numPendingTests: 96 })]);
-
-    Assert.areEqual("4", output);
+    await FilteredRunTests.expectAsync(FilteredRunTests.RAN_SPECS, [
+      new FilteredRunCase([JSON.stringify({ numTotalTests: 100, numPassedTests: 3, numFailedTests: 1, numPendingTests: 96 }), FilteredRunTests.RESULTS_FILE], "4")
+    ]);
   }
 
-  @TestData("not json")
-  @TestData("[3, 1]")
-  @TestData("{\"numPassedTests\": \"3\", \"numFailedTests\": 1}")
-  @TestData("{\"numPassedTests\": 3}")
   @TestMethod
-  public async refusesAResultsFileThatHoldsNoCountsOfSpecsAsync(results: string): Promise<void> {
-    const output = await ScriptRunner.runAsync(FilteredRunTests.RAN_SPECS_DRIVER, ScriptRunner.SCRIPTS_FOLDER, [results]);
-
-    Assert.areEqual("results.json doesn't hold the Angular specs' results.", output);
+  public async refusesAResultsFileThatHoldsNoCountsOfSpecsAsync(): Promise<void> {
+    const refused: string = "results.json doesn't hold the Angular specs' results.";
+    await FilteredRunTests.expectAsync(FilteredRunTests.RAN_SPECS, [
+      new FilteredRunCase(["not json", FilteredRunTests.RESULTS_FILE], refused),
+      new FilteredRunCase(["[3, 1]", FilteredRunTests.RESULTS_FILE], refused),
+      new FilteredRunCase(["{\"numPassedTests\": \"3\", \"numFailedTests\": 1}", FilteredRunTests.RESULTS_FILE], refused),
+      new FilteredRunCase(["{\"numPassedTests\": 3}", FilteredRunTests.RESULTS_FILE], refused)
+    ]);
   }
 
-  @TestData("", "false", "0", "undefined")
-  @TestData("2 tests failed.", "true", "5", "undefined")
-  @TestData("No test matched.", "true", "0", "No test or Angular spec matched the filters.")
-  @TestData("2 tests failed.", "false", "5", "2 tests failed.")
   @TestMethod
-  public async failsOnAFailedTestOrWhenNothingMatchedButNotWhenOnlyAngularSpecsMatchedAsync(testsFailure: string, testsSelectedNone: string, ranSpecs: string, expected: string): Promise<void> {
-    const output = await ScriptRunner.runAsync(FilteredRunTests.FAILURE_DRIVER, ScriptRunner.SCRIPTS_FOLDER, [testsFailure, testsSelectedNone, ranSpecs]);
+  public async failsOnAFailedTestOrWhenNothingMatchedButNotWhenOnlyAngularSpecsMatchedAsync(): Promise<void> {
+    await FilteredRunTests.expectAsync(FilteredRunTests.FAILURE, [
+      new FilteredRunCase([null, false, 0], "undefined"),
+      new FilteredRunCase(["2 tests failed.", true, 5], "undefined"),
+      new FilteredRunCase(["No test matched.", true, 0], "No test or Angular spec matched the filters."),
+      new FilteredRunCase(["2 tests failed.", false, 5], "2 tests failed.")
+    ]);
+  }
 
-    Assert.areEqual(expected, output);
+  private static async expectAsync(method: string, cases: readonly FilteredRunCase[]): Promise<void> {
+    const output = await ScriptRunner.runAsync(FilteredRunTests.DRIVER, ScriptRunner.SCRIPTS_FOLDER, [method, JSON.stringify(cases.map(t => t.arguments))]);
+
+    Assert.areEqual(JSON.stringify(cases.map(t => t.expected)), output);
   }
 }
