@@ -109,4 +109,19 @@ describe("CodeTextComponent for assistive technology", () => {
     expect([document.activeElement, scroller(long).closest("[aria-hidden]")]).toEqual([scroller(long), null]);
     expect([copy.defaultPrevented, data.getData("text/plain")]).toEqual([true, lines.join("\n")]);
   });
+
+  it("leaves a copy that starts on a line inside the region to the browser, even with the whole text selected", async () => {
+    const host: HTMLElement = await renderAsync(linesOf(20).join("\n"), null, true);
+    await DomWait.untilAsync("the view becomes a tab stop", () => scroller(host).getAttribute("tabindex") === "0");
+    scroller(host).focus();
+    await userEvent.keyboard(`{${MOD}>}a{/${MOD}}`);
+    await DomWait.untilAsync("the selection shows", () => !Object.isNull(host.querySelector(".nol-code-editor-selection")));
+    const line: HTMLElement = Array.from(scroller(host).querySelectorAll<HTMLElement>("*")).find(t => t.childElementCount === 0 && t.textContent === "line 5")
+      ?? expect.unreachable("No element shows line 5.");
+    const data: DataTransfer = new DataTransfer();
+    const copy: ClipboardEvent = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true });
+    line.dispatchEvent(copy);
+
+    expect([copy.defaultPrevented, data.types]).toEqual([false, []]);
+  });
 });
