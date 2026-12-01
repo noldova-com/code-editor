@@ -356,15 +356,24 @@ export declare class TextMateTokenizer implements ILineTokenizer, Disposable {
    */
   readonly initialState: ITokenizerState;
   /**
+   * Resolves once the warm-up {@link TextMateTokenizer.createAsync} began
+   * has converted and run every pattern of the tokenizer's grammars, or has
+   * stopped as the tokenizer was disposed.
+   */
+  readonly warmed: Promise<void>;
+  /**
    * Loads a grammar, and the grammars it embeds, and makes its tokenizer.
-   * Before it resolves, it has the engine convert each of the grammars'
-   * patterns and run it twice, with `\A` and `\G` also standing in for a
-   * character no text holds, as the grammar matches them, a conversion or
-   * a pattern's runs at a time, in slices of 5 ms or more, each its own
-   * task, so the first lines tokenized find them ready rather than holding
-   * the page while they convert and compile; a pattern the engine refuses
-   * is passed over, and a pattern the same engine has already warmed is
-   * left out.
+   * It has the engine convert each of the grammars' patterns and run it
+   * twice, with `\A` and `\G` also standing in for a character no text
+   * holds, as the grammar matches them, a conversion or a pattern's runs at
+   * a time, so the lines tokenized find them ready rather than holding the
+   * page while they convert and compile. It resolves once the patterns the
+   * grammar's root rules reach are warm, warmed in slices of 5 ms or more,
+   * each its own task, and warms the rest in the page's idle periods, each
+   * for the time it has left, or in such slices from the next task where the
+   * page can't tell when it is idle, the rules a line enters first before
+   * those it enters deeper; {@link TextMateTokenizer.warmed} tells when it
+   * ends. A pattern the engine refuses is passed over.
    *
    * @param grammar The name the loaded grammar registers under.
    * @param load The grammar, or what loads it.

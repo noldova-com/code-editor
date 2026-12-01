@@ -8,8 +8,6 @@
 
 import "@noldova/context.core";
 
-import { TextMateTokenizer } from "@noldova/code.editor.textmate";
-import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { describe, expect, it } from "vitest";
 
 import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
@@ -32,8 +30,7 @@ describe("CodeEditorComponent on a 1,000,000-line document", () => {
   }, TIMEOUT);
 
   it("highlighted, keeps a keystroke's and a scroll frame's work within 16 ms and blocks the page for no step over 50 ms, its first screen included, each times the shared timing limit factor", async () => {
-    using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
-    const measures: readonly StepMeasure[] = await LargeFileRun.highlightedAsync(LINES, tokenizer);
+    const measures: readonly StepMeasure[] = await LargeFileRun.highlightedAsync(LINES);
     const factor: number = TimingLimit.factor;
 
     expect(measures).toHaveLength(HIGHLIGHTED_STEPS);

@@ -22,7 +22,7 @@ export class TextMateLanguagesTests {
     const registries = TextMateFixture.registries();
 
     for (const language of TextMateLanguages.definitions) {
-      const tokenizer = await TextMateFixture.tokenizerAsync(registries, language.id);
+      using tokenizer = await TextMateFixture.textMateAsync(registries, language.id);
       Assert.areEqual(false, tokenizer.tokenizeLine("x", tokenizer.initialState).endState.equals(tokenizer.initialState), language.id);
     }
   }

@@ -19,11 +19,28 @@ const STAND_IN: string = String.fromCharCode(0xffff);
 
 @TestClass
 export class PatternWarmupTests {
+  private static readonly OTHER: LanguageRegistration = {
+    name: "other",
+    scopeName: "source.other",
+    patterns: [{ match: "o" }],
+    repository: { word: { match: "w" } }
+  };
+
   private static readonly LANGUAGE: LanguageRegistration = {
     name: "warm",
     scopeName: "source.warm",
-    patterns: [{ match: "a+" }, { begin: "(['\"])", end: "\\1", patterns: [{ match: "a+" }, { include: "#inner" }] }],
+    patterns: [
+      { match: "a+" },
+      { include: "#group" },
+      { begin: "(['\"])", end: "\\1", patterns: [{ match: "a+" }, { include: "#inner" }, { include: "$self" }] },
+      { include: "source.other" },
+      { include: "source.other#word" },
+      { include: "#missing" },
+      { include: "source.none" },
+      { include: "$base" }
+    ],
     repository: {
+      group: { patterns: [{ match: "g" }, { include: "#group" }] },
       inner: { begin: "<", end: ">", name: "meta.angle" },
       lines: { begin: "^(\\s*)-", while: "^\\1 ", patterns: [{ match: "(x)\\1" }] },
       anchored: { match: "\\Gb|\\Ac" },
@@ -31,56 +48,72 @@ export class PatternWarmupTests {
     }
   };
 
+  private static readonly ROOT: readonly string[] = ["a+", "(['\"])", "w", "g", "o"];
+
   @TestMethod
-  public warmsEachPatternAndItsAnchorVariantsLeavingOutEndAndWhilePatternsThatReferToTheBeginningAndPassingOverOnesTheEngineRefuses(): void {
+  public warmsTheRootRulesPatternsFirstThenEachDeeperLevelThenTheRestLeavingOutReferencesToTheBeginningAndPassingOverRefusedOnes(): void {
     const engine = new RecordingEngine();
-    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
 
-    const hasMore: boolean = warmup.advance(() => true);
-    const againHasMore: boolean = warmup.advance(() => true);
+    const steps: number = [...warmup.steps(warmup.count)].length;
 
-    Assert.areEqual(11, warmup.count);
-    Assert.areEqual(false, hasMore);
-    Assert.areEqual(false, againHasMore);
-    Expect.same(["a+", "(['\"])", "<", ">", "^(\\s*)-", "(x)\\1", "\\Gb|\\Ac", `\\Gb|\\${STAND_IN}c`, `\\${STAND_IN}b|\\Ac`, `\\${STAND_IN}b|\\${STAND_IN}c`, "("],
-      engine.scanned);
+    Assert.areEqual(5, warmup.rootCount);
+    Assert.areEqual(14, warmup.count);
+    Assert.areEqual(27, steps);
+    Expect.same([...PatternWarmupTests.ROOT, "<", ">", "^(\\s*)-", "(x)\\1", "\\Gb|\\Ac", `\\Gb|\\${STAND_IN}c`, `\\${STAND_IN}b|\\Ac`,
+      `\\${STAND_IN}b|\\${STAND_IN}c`, "("], engine.scanned);
   }
 
   @TestMethod
-  public warmsOnlyThePatternsItsEngineHasNotWarmedYet(): void {
+  public warmsUpToTheCountItIsGivenAndGoesOnFromThereNextTime(): void {
     const engine = new RecordingEngine();
-    const first = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
-    first.advance(() => false);
-    const afterConverting = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
-    first.advance(() => false);
-    const afterRunning = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
-    first.advance(() => true);
-    const afterAll = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
-    const otherEngine = new PatternWarmup(new RecordingEngine(), [PatternWarmupTests.LANGUAGE]);
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
 
-    Assert.areEqual(11, afterConverting.count);
-    Assert.areEqual(10, afterRunning.count);
-    Assert.areEqual(0, afterAll.count);
-    Assert.areEqual(false, afterAll.advance(() => true));
-    Assert.areEqual(11, otherEngine.count);
+    Array.from(warmup.steps(warmup.rootCount));
+    const scannedFirst: readonly string[] = [...engine.scanned];
+    Array.from(warmup.steps(warmup.rootCount + 1));
+
+    Expect.same(PatternWarmupTests.ROOT, scannedFirst);
+    Expect.same([...PatternWarmupTests.ROOT, "<"], engine.scanned);
   }
 
   @TestMethod
   public convertsAPatternInOneStepAndRunsItTwiceInTheNext(): void {
     const engine = new RecordingEngine();
-    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE]);
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
+    const steps: Generator<void, void, void> = warmup.steps(warmup.count);
 
-    const convertedHasMore: boolean = warmup.advance(() => false);
+    steps.next();
     const scannedAfterConverting: readonly string[] = [...engine.scanned];
     const searchedAfterConverting: readonly string[] = [...engine.searched];
-    const ranHasMore: boolean = warmup.advance(() => false);
-    const scannedAfterRunning: readonly string[] = [...engine.scanned];
+    steps.next();
 
-    Assert.areEqual(true, convertedHasMore);
     Expect.same(["a+"], scannedAfterConverting);
     Expect.same([], searchedAfterConverting);
-    Assert.areEqual(true, ranHasMore);
-    Expect.same(["a+"], scannedAfterRunning);
+    Expect.same(["a+"], engine.scanned);
     Expect.same(["a+", "a+"], engine.searched);
+  }
+
+  @TestMethod
+  public endsOnceStoppedAfterThePatternItIsWarming(): void {
+    const engine = new RecordingEngine();
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
+    const steps: Generator<void, void, void> = warmup.steps(warmup.count);
+
+    steps.next();
+    warmup.stop();
+    const left: number = [...steps].length;
+
+    Assert.areEqual(1, left);
+    Expect.same(["a+"], engine.scanned);
+    Expect.same(["a+", "a+"], engine.searched);
+  }
+
+  @TestMethod
+  public warmsNothingFirstWhenNoLanguageHasTheGrammarsName(): void {
+    const warmup = new PatternWarmup(new RecordingEngine(), [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "none");
+
+    Assert.areEqual(0, warmup.rootCount);
+    Assert.areEqual(14, warmup.count);
   }
 }

@@ -9,8 +9,10 @@
 import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
-import { type ILineTokenizer, TextDocument, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
+import { TextDocument, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
+import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
+import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { userEvent } from "vitest/browser";
 
 import { DomWait } from "./dom-wait.fixture.ts";
@@ -82,7 +84,7 @@ export class LargeFileRun {
       view = await EditorFixture.renderDocumentAsync(document);
       await LargeFileRun.nextFrameAsync();
     }));
-    const shown: EditorFixture = LargeFileRun.required(view);
+    const shown: EditorFixture = LargeFileRun.required<EditorFixture>(view);
     shown.editor.focus();
     await shown.stableAsync();
     measures.push(await LargeFileRun.measureAsync("keystroke at the start", () => LargeFileRun.typeAsync(shown, "x")));
@@ -130,15 +132,19 @@ export class LargeFileRun {
     return measures;
   }
 
-  public static async highlightedAsync(lines: number, tokenizer: ILineTokenizer): Promise<readonly StepMeasure[]> {
+  // Opens the document highlighted, making a new TypeScript tokenizer as part of its first screen, as an app's first highlighted open does.
+  public static async highlightedAsync(lines: number): Promise<readonly StepMeasure[]> {
     const document: TextDocument = await TextDocument.fromTextAsync(LargeFileRun.textOf(lines));
     const measures: StepMeasure[] = [];
     let view: EditorFixture | null = null;
+    let made: TextMateTokenizer | null = null;
     measures.push(await LargeFileRun.measureAsync(LargeFileRun.HIGHLIGHTED_FIRST_PAINT, async () => {
-      view = await EditorFixture.renderDocumentAsync(document, new RenderOptions(tokenizer));
+      made = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
+      view = await EditorFixture.renderDocumentAsync(document, new RenderOptions(made));
       await LargeFileRun.nextFrameAsync();
     }));
-    const shown: EditorFixture = LargeFileRun.required(view);
+    const tokenizer: TextMateTokenizer = LargeFileRun.required<TextMateTokenizer>(made);
+    const shown: EditorFixture = LargeFileRun.required<EditorFixture>(view);
     measures.push(await LargeFileRun.measureAsync("highlighted, 1 s of background work after opening", () => new Promise<void>(resolve => setTimeout(resolve, LargeFileRun.BACKGROUND_MILLISECONDS))));
     shown.editor.focus();
     await LargeFileRun.selectAsync(shown, Math.floor(lines / 2));
@@ -147,6 +153,7 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.HIGHLIGHTED_KEYSTROKE_FRAME, shown));
     measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.HIGHLIGHTED_SCROLL_FRAME, shown.scroller, shown.fixture));
     shown.fixture.destroy();
+    tokenizer[Symbol.dispose]();
 
     return measures;
   }
@@ -243,11 +250,11 @@ export class LargeFileRun {
     return new StepMeasure(name, slowest, measure.longestTask);
   }
 
-  private static required(view: EditorFixture | null): EditorFixture {
-    if (Object.isNull(view))
-      throw new Error("The editor did not render.");
+  private static required<T>(value: T | null): T {
+    if (Object.isNull(value))
+      throw new Error("The editor did not open.");
 
-    return view;
+    return value;
   }
 
   private static requireLength(what: string, actual: number, expected: number): void {

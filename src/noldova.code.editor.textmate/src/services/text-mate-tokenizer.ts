@@ -23,11 +23,15 @@ import { ScopeRules } from "./scope-rules.js";
 
 export class TextMateTokenizer implements ILineTokenizer, Disposable {
   public readonly initialState: ITokenizerState = new TextMateState(null, Resources.themeName);
+  public readonly warmed: Promise<void>;
   private readonly primitive: ShikiPrimitive;
   private readonly options: CodeToTokensBaseOptions;
+  private readonly warmup: PatternWarmup;
 
-  private constructor(primitive: ShikiPrimitive, grammar: string, lineLengthLimit: number) {
+  private constructor(primitive: ShikiPrimitive, grammar: string, lineLengthLimit: number, warmup: PatternWarmup) {
     this.primitive = primitive;
+    this.warmup = warmup;
+    this.warmed = warmup.warmRestAsync();
     this.options = { lang: grammar, theme: Resources.themeName, tokenizeMaxLineLength: lineLengthLimit + 1, tokenizeTimeLimit: Resources.noTimeLimit };
   }
 
@@ -36,9 +40,10 @@ export class TextMateTokenizer implements ILineTokenizer, Disposable {
     const primitive: ShikiPrimitive = createShikiPrimitive({ engine, themes: [ScopeRules.themeOf(rules)] });
     const languages: LanguageRegistration[] = await resolveLangs([load]);
     await primitive.loadLanguage(languages);
-    await new PatternWarmup(engine, languages).runAsync();
+    const warmup: PatternWarmup = new PatternWarmup(engine, languages, grammar);
+    await warmup.warmAsync(warmup.rootCount);
 
-    return new TextMateTokenizer(primitive, grammar, lineLengthLimit);
+    return new TextMateTokenizer(primitive, grammar, lineLengthLimit, warmup);
   }
 
   public tokenizeLine(text: string, state: ITokenizerState): LineTokens {
@@ -57,6 +62,7 @@ export class TextMateTokenizer implements ILineTokenizer, Disposable {
   }
 
   public [Symbol.dispose](): void {
+    this.warmup.stop();
     this.primitive.dispose();
   }
 }

@@ -114,13 +114,14 @@ export class TextMateTokenizerTests {
   }
 
   @TestMethod
-  public async convertsAndRunsTheGrammarsPatternsBeforeItResolvesSoItsFirstLinesCompileNone(): Promise<void> {
+  public async convertsAndRunsTheRootRulesPatternsBeforeItResolvesAndTheRestAfterSoItsLinesCompileNone(): Promise<void> {
     const engine = createJavaScriptRegexEngine();
     const made: TextMateTokenizer[] = [];
     const compiledMaking: number = await PatternWatch.compiledWhileAsync(async () => {
       made.push(await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), engine));
     });
     using tokenizer = Required.at(made, 0);
+    const compiledAfter: number = await PatternWatch.compiledWhileAsync(() => tokenizer.warmed);
     let state: ITokenizerState = tokenizer.initialState;
 
     const compiledTokenizing: number = PatternWatch.compiledWhile(() => {
@@ -129,7 +130,69 @@ export class TextMateTokenizerTests {
     });
 
     Assert.isTrue(compiledMaking > 0);
+    Assert.isTrue(compiledAfter > 0);
     Assert.areEqual(0, compiledTokenizing);
+  }
+
+  @TestMethod
+  public async warmsTheRestInASliceOfEachIdlePeriodForNoLongerThanItHasLeft(): Promise<void> {
+    let request: PromiseWithResolvers<IdleRequestCallback> = Promise.withResolvers<IdleRequestCallback>();
+    Reflect.set(globalThis, "requestIdleCallback", (callback: IdleRequestCallback): number => {
+      request.resolve(callback);
+
+      return 0;
+    });
+    Reflect.set(globalThis, "cancelIdleCallback", (): void => undefined);
+    try {
+      using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
+      const ended: Promise<null> = tokenizer.warmed.then(() => null);
+      let periods: number = 0;
+
+      const compiledWhenIdle: number = await PatternWatch.compiledWhileAsync(async () => {
+        for (let idle: IdleRequestCallback | null = await request.promise; !Object.isNull(idle); idle = await Promise.race([request.promise, ended])) {
+          request = Promise.withResolvers<IdleRequestCallback>();
+          // The first period has more time than a slice, which ends it; each later one has time for a few steps.
+          let left: number = periods === 0 ? Infinity : 3;
+          idle({ didTimeout: false, timeRemaining: () => left-- });
+          periods++;
+        }
+      });
+
+      Assert.isTrue(compiledWhenIdle > 0);
+      Assert.isTrue(periods > 1);
+    } finally {
+      Reflect.deleteProperty(globalThis, "requestIdleCallback");
+      Reflect.deleteProperty(globalThis, "cancelIdleCallback");
+    }
+  }
+
+  @TestMethod
+  public async givesUpItsWaitForAnIdlePeriodOnceDisposed(): Promise<void> {
+    const cancelled: number[] = [];
+    Reflect.set(globalThis, "requestIdleCallback", (): number => 7);
+    Reflect.set(globalThis, "cancelIdleCallback", (request: number): void => { cancelled.push(request); });
+    try {
+      const tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
+
+      tokenizer[Symbol.dispose]();
+      await tokenizer.warmed;
+
+      Expect.same([7], cancelled);
+    } finally {
+      Reflect.deleteProperty(globalThis, "requestIdleCallback");
+      Reflect.deleteProperty(globalThis, "cancelIdleCallback");
+    }
+  }
+
+  @TestMethod
+  public async convertsNoMorePatternsOnceDisposed(): Promise<void> {
+    const engine = createJavaScriptRegexEngine();
+    const tokenizer: TextMateTokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), engine);
+
+    tokenizer[Symbol.dispose]();
+    const compiledAfter: number = await PatternWatch.compiledWhileAsync(() => tokenizer.warmed);
+
+    Assert.areEqual(0, compiledAfter);
   }
 
   private static typeOf(text: string, tokens: LineTokens, part: string): string | null {

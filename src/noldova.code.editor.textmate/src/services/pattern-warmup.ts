@@ -10,60 +10,89 @@ import type { LanguageRegistration, PatternScanner, RegexEngine } from "@shikijs
 
 import "@noldova/context.core";
 
-import { Required } from "@noldova/code.editor";
+import { type IBackgroundJob, Required, SlicedRunner } from "@noldova/code.editor";
 
 import { Resources } from "../resources.js";
 
 // Converts each pattern of a grammar to the engine's regular expression and runs it twice, each time on a new string so the scanner cannot reuse its
-// last search, a slice at a time, so the first lines tokenized find them ready rather than converting and compiling every pattern they need in one
-// long task. A pattern that ends on what its rule began with, such as `\1` in an end pattern, is left out, since the grammar fills in the reference
-// before it is matched. A pattern holding `\A` or `\G` is warmed with each of them also standing in for a character no text holds, as the grammar
-// matches it so where the line or the last match cannot start.
-export class PatternWarmup {
-  // The patterns each engine has warmed, so a later tokenizer on the same engine, such as a highlighter's next one, warms only what is new to it.
-  private static readonly WARMED_BY: WeakMap<RegexEngine, Set<string>> = new WeakMap<RegexEngine, Set<string>>();
+// last search, a step at a time, so the lines tokenized find them ready rather than converting and compiling every pattern they need in one long task.
+// The patterns come in the order a line reaches them: first those of the grammar's root rules and the rules they include, which a line at the top
+// level matches against, then those of the rules one begin deeper, and so on, then those no rule reaches. A pattern that ends on what its rule began
+// with, such as `\1` in an end pattern, is left out, since the grammar fills in the reference before it is matched. A pattern holding `\A` or `\G` is
+// warmed with each of them also standing in for a character no text holds, as the grammar matches it so where the line or the last match cannot start.
+export class PatternWarmup implements IBackgroundJob<number, void> {
+  public readonly name: string = Resources.warmupJobName;
+  public readonly rootCount: number;
   private readonly engine: RegexEngine;
-  private readonly warmed: Set<string>;
   private readonly patterns: readonly string[];
   private next: number = 0;
-  private scanner: PatternScanner | null = null;
+  private stopped: boolean = false;
+  private cancel: () => void = () => undefined;
 
-  public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[]) {
+  public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[], grammar: string) {
     this.engine = engine;
-    this.warmed = PatternWarmup.WARMED_BY.get(engine) ?? new Set<string>();
-    PatternWarmup.WARMED_BY.set(engine, this.warmed);
-    this.patterns = [...new Set(PatternWarmup.patternsOf(languages).flatMap(t => [t, PatternWarmup.anchored(t, false, true), PatternWarmup.anchored(t, true, false),
-      PatternWarmup.anchored(t, false, false)]))].filter(t => !this.warmed.has(t));
+    const levels: string[][] = PatternWarmup.levelsOf(languages, languages.find(t => t.name === grammar));
+    this.rootCount = PatternWarmup.withVariants(levels.slice(0, 1).flat()).length;
+    this.patterns = PatternWarmup.withVariants([...levels.flat(), ...PatternWarmup.patternsOf(languages)]);
   }
 
   public get count(): number {
     return this.patterns.length;
   }
 
-  public advance(hasTime: () => boolean): boolean {
-    while (this.next < this.patterns.length) {
-      this.step();
-      if (!hasTime())
-        break;
+  // Warms the patterns up to the given count, in slices, each its own task.
+  public warmAsync(until: number): Promise<void> {
+    return new SlicedRunner().runAsync(this, until);
+  }
+
+  // Warms the rest in the page's idle periods, a slice of each for no longer than the period has left, so it gives way to frames and the page's own
+  // work; where the page can't tell when it is idle, in slices from the next task.
+  public async warmRestAsync(): Promise<void> {
+    if (!(Resources.idleCallback in globalThis)) {
+      await new Promise<void>(resolve => {
+        const timer: ReturnType<typeof setTimeout> = setTimeout(resolve);
+        this.cancel = () => { clearTimeout(timer); resolve(); };
+      });
+      if (!this.stopped)
+        await this.warmAsync(this.count);
+
+      return;
     }
 
-    return this.next < this.patterns.length;
+    const steps: Generator<void, void, void> = this.steps(this.count);
+    let done: boolean = false;
+    while (!done) {
+      const deadline: IdleDeadline | null = await new Promise<IdleDeadline | null>(resolve => {
+        const request: number = requestIdleCallback(resolve);
+        this.cancel = () => { cancelIdleCallback(request); resolve(null); };
+      });
+      if (Object.isNull(deadline))
+        return;
+      const end: number = performance.now() + Resources.warmupSliceMilliseconds;
+      do
+        done = steps.next().done === true;
+      while (!done && deadline.timeRemaining() > 0 && performance.now() < end);
+    }
   }
 
-  public async runAsync(): Promise<void> {
-    while (this.advance(PatternWarmup.sliceFrom(performance.now())))
-      await PatternWarmup.nextTaskAsync();
+  // Warms the patterns up to the given count, a conversion or a pattern's runs a step, and ends early once stopped.
+  public *steps(until: number): Generator<void, void, void> {
+    while (this.next < Math.min(until, this.patterns.length) && !this.stopped) {
+      const scanner: PatternScanner | null = this.convert(Required.at(this.patterns, this.next));
+      if (!Object.isNull(scanner)) {
+        yield;
+        for (let run: number = 0; run < Resources.warmupRuns; run++)
+          scanner.findNextMatchSync(this.engine.createString(Resources.emptyText), 0, Resources.noFindOptions);
+      }
+      this.next++;
+      yield;
+    }
   }
 
-  // Converting a pattern and its first run are each a step of their own, since each alone can take a large part of a task's time.
-  private step(): void {
-    if (Object.isNull(this.scanner))
-      this.scanner = this.convert(Required.at(this.patterns, this.next));
-    else
-      this.run(this.scanner);
-
-    if (Object.isNull(this.scanner))
-      this.warmed.add(Required.at(this.patterns, this.next++));
+  // Stops the warmup after the step it is in, and gives up the wait for its next idle period or task.
+  public stop(): void {
+    this.stopped = true;
+    this.cancel();
   }
 
   private convert(pattern: string): PatternScanner | null {
@@ -75,26 +104,60 @@ export class PatternWarmup {
     }
   }
 
-  private run(scanner: PatternScanner): void {
-    this.scanner = null;
-    for (let run: number = 0; run < Resources.warmupRuns; run++)
-      scanner.findNextMatchSync(this.engine.createString(Resources.emptyText), 0, Resources.noFindOptions);
+  private static withVariants(patterns: readonly string[]): string[] {
+    return [...new Set(patterns.flatMap(t => [t, PatternWarmup.anchored(t, false, true), PatternWarmup.anchored(t, true, false), PatternWarmup.anchored(t, false, false)]))];
   }
 
-  private static sliceFrom(start: number): () => boolean {
-    return () => performance.now() - start < Resources.warmupSliceMilliseconds;
+  // The patterns of each level of rules, from the grammar's root rules, each rule once, at the first level that reaches it: a rule's match and begin
+  // patterns at its own level, with the rules it includes or groups; its end and while patterns and the rules inside it one level deeper.
+  private static levelsOf(languages: readonly LanguageRegistration[], root: LanguageRegistration | undefined): string[][] {
+    const levels: string[][] = [];
+    const seen: Set<object> = new Set<object>();
+    let current: [unknown, LanguageRegistration][] = Object.isUndefined(root) ? [] : [[{ patterns: root.patterns }, root]];
+    let carried: string[] = [];
+    while (current.length > 0 || carried.length > 0) {
+      const level: string[] = carried;
+      const deeper: [unknown, LanguageRegistration][] = [];
+      carried = [];
+      for (let index: number = 0; index < current.length; index++) {
+        const [rule, language] = Required.at(current, index);
+        if (!Object.isObject(rule) || seen.has(rule))
+          continue;
+        seen.add(rule);
+        const fields: Map<string, unknown> = new Map<string, unknown>(Object.entries(rule));
+        const include: unknown = fields.get(Resources.includeKey);
+        if (Object.isString(include))
+          current.push(...PatternWarmup.included(include, language, languages, root));
+        const inside: [unknown, LanguageRegistration][] = PatternWarmup.listOf(fields.get(Resources.patternsKey)).map(t => [t, language]);
+        level.push(...PatternWarmup.patternsOf({ match: fields.get(Resources.matchKey), begin: fields.get(Resources.beginKey) }));
+        if (Object.isString(fields.get(Resources.beginKey))) {
+          carried.push(...PatternWarmup.patternsOf({ end: fields.get(Resources.endKey), while: fields.get(Resources.whileKey) }));
+          deeper.push(...inside);
+        } else
+          current.push(...inside);
+      }
+      levels.push(level);
+      current = deeper;
+    }
+
+    return levels;
   }
 
-  private static nextTaskAsync(): Promise<void> {
-    const channel: MessageChannel = new MessageChannel();
-    const done: PromiseWithResolvers<void> = Promise.withResolvers<void>();
-    channel.port1.onmessage = (): void => {
-      channel.port1.close();
-      done.resolve();
-    };
-    channel.port2.postMessage(null);
+  // The rule an include names: one of its grammar's repository, its grammar, the root grammar, or another grammar or one of its repository.
+  private static included(include: string, language: LanguageRegistration, languages: readonly LanguageRegistration[], root: LanguageRegistration | undefined):
+    [unknown, LanguageRegistration][] {
+    const at: number = include.indexOf(Resources.repositoryMark);
+    const scope: string = at < 0 ? include : include.slice(0, at);
+    const target: LanguageRegistration | undefined = scope === Resources.emptyText || scope === Resources.selfInclude ? language
+      : scope === Resources.baseInclude ? root : languages.find(t => t.scopeName === scope);
+    if (Object.isUndefined(target))
+      return [];
 
-    return done.promise;
+    return [[at < 0 ? { patterns: target.patterns } : target.repository?.[include.slice(at + 1)], target]];
+  }
+
+  private static listOf(value: unknown): readonly unknown[] {
+    return Array.isArray(value) ? value : [];
   }
 
   private static anchored(pattern: string, keepStart: boolean, keepLast: boolean): string {
@@ -111,10 +174,11 @@ export class PatternWarmup {
     return result;
   }
 
+  // The patterns a value and the values within it hold at the pattern keys, leaving out end and while patterns that refer to the beginning.
   private static patternsOf(value: unknown, key: string = Resources.emptyText): string[] {
-    if (typeof value === "string")
+    if (Object.isString(value))
       return Resources.patternKeys.includes(key) && !(Resources.referringKeys.includes(key) && Resources.backReference.test(value)) ? [value] : [];
-    if (typeof value !== "object" || Object.isNull(value))
+    if (!Object.isObject(value))
       return [];
 
     return Object.entries(value).flatMap(([name, item]: [string, unknown]) => PatternWarmup.patternsOf(item, Array.isArray(value) ? key : name));

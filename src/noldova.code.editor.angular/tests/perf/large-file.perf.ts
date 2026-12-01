@@ -8,8 +8,6 @@
 
 import "@noldova/context.core";
 
-import { TextMateTokenizer } from "@noldova/code.editor.textmate";
-import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { afterAll, describe, it } from "vitest";
 
 import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
@@ -34,7 +32,6 @@ describe("Code editor on a 10,000,000-line document", () => {
   }, TIMEOUT);
 
   it("measures each step's time and longest task highlighted", async () => {
-    using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
-    record(await LargeFileRun.highlightedAsync(LINES, tokenizer));
+    record(await LargeFileRun.highlightedAsync(LINES));
   }, TIMEOUT);
 });

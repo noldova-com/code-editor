@@ -6,10 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Assert } from "@noldova/context.testing";
-
 import { EditorRegistries, type ILineTokenizer, Required } from "@noldova/code.editor";
-import { TextMateContribution } from "@noldova/code.editor.textmate";
+import { TextMateContribution, TextMateTokenizer } from "@noldova/code.editor.textmate";
 
 export class TextMateFixture {
   public static registries(): EditorRegistries {
@@ -19,10 +17,23 @@ export class TextMateFixture {
     return registries;
   }
 
-  public static async tokenizerAsync(registries: EditorRegistries, name: string): Promise<ILineTokenizer> {
-    const tokenizer: ILineTokenizer | null = await registries.highlighters.tokenizerAsync(Required.value(registries.languages.named(name)));
-    Assert.isNotNull(tokenizer);
+  // The language's tokenizer once its warm-up has ended, so a test leaves no background work behind.
+  public static async tokenizerAsync(registries: EditorRegistries, name: string): Promise<TextMateTokenizer> {
+    const tokenizer: TextMateTokenizer = await TextMateFixture.textMateAsync(registries, name);
+    await tokenizer.warmed;
 
     return tokenizer;
+  }
+
+  // The language's tokenizer while its warm-up may still run; a test disposes it, which ends the warm-up.
+  public static async textMateAsync(registries: EditorRegistries, name: string): Promise<TextMateTokenizer> {
+    return TextMateFixture.textMate(await registries.highlighters.tokenizerAsync(Required.value(registries.languages.named(name))));
+  }
+
+  public static textMate(tokenizer: ILineTokenizer | null): TextMateTokenizer {
+    if (tokenizer instanceof TextMateTokenizer)
+      return tokenizer;
+
+    throw new Error("The highlighter did not make a TextMate tokenizer.");
   }
 }

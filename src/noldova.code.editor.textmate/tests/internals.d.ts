@@ -15,12 +15,17 @@ declare module "@noldova/code.editor.textmate/services/pattern-cache.js" {
 }
 
 declare module "@noldova/code.editor.textmate/services/pattern-warmup.js" {
+  import type { IBackgroundJob } from "@noldova/code.editor";
   import type { LanguageRegistration, RegexEngine } from "@shikijs/primitive/types";
 
-  export class PatternWarmup {
-    public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[]);
+  export class PatternWarmup implements IBackgroundJob<number, void> {
+    public readonly name: string;
+    public readonly rootCount: number;
+    public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[], grammar: string);
     public get count(): number;
-    public advance(hasTime: () => boolean): boolean;
-    public runAsync(): Promise<void>;
+    public warmAsync(until: number): Promise<void>;
+    public warmRestAsync(): Promise<void>;
+    public steps(until: number): Generator<void, void, void>;
+    public stop(): void;
   }
 }
