@@ -92,6 +92,32 @@ export class SearchResults implements Disposable {
     return line === -1 ? null : Required.value(this.rangesOf(line).at(-1));
   }
 
+  public nextFound(position: TextPosition): TextRange | null {
+    const here: TextRange | undefined = this.rangesOf(position.line).find(t => t.start.compareTo(position) >= 0);
+    if (!Object.isUndefined(here))
+      return here;
+    const after: number = this.lines.nextWeightedIndex(position.line + 1);
+    if (this.stale.some(t => t > position.line && (after === -1 || t < after)))
+      return null;
+    const line: number = after === -1 && this.complete ? this.lines.nextWeightedIndex(0) : after;
+
+    return line === -1 ? null : Required.at(this.rangesOf(line), 0);
+  }
+
+  public previousFound(position: TextPosition): TextRange | null {
+    const here: TextRange | undefined = this.rangesOf(position.line).findLast(t => t.start.compareTo(position) < 0);
+    if (!Object.isUndefined(here))
+      return here;
+    if (!this.complete && this.frontier < position.line)
+      return null;
+    const before: number = this.lines.previousWeightedIndex(position.line);
+    if (this.stale.some(t => t < position.line && t > before))
+      return null;
+    const line: number = before === -1 && this.complete ? this.lines.previousWeightedIndex(this.lines.count()) : before;
+
+    return line === -1 ? null : Required.value(this.rangesOf(line).at(-1));
+  }
+
   public all(): IReadOnlyList<TextRange> {
     this.advance(() => true);
     const matches: List<TextRange> = new List<TextRange>();

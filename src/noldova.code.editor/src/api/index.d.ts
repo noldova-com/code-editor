@@ -3581,6 +3581,54 @@ export declare class SearchResults implements Disposable {
   previous(position: TextPosition): TextRange | null;
 
   /**
+   * Finds the next match among the lines searched so far, searching only the
+   * position's own line, so a large document is never searched at once; ask
+   * again after {@link advance} when it gives `null` and the search is not
+   * {@link complete}.
+   *
+   * @param position The position to search from.
+   * @returns The first match that starts at or after the position, or, once
+   * the search is complete, the document's first match when none does,
+   * wrapping around; `null` when none is known yet, or when an edited line
+   * not searched again lies before the first known one.
+   * @throws {ArgumentOutOfRangeException} When the position is on a line
+   * the document does not have.
+   * @example
+   * ```ts
+   * import { SearchQuery, SearchResults, TextDocument, TextPosition, TextSearch } from "@noldova/code.editor";
+   *
+   * using results = new SearchResults(TextDocument.fromText("a\nb\na"), new TextSearch(new SearchQuery("a")));
+   * results.nextFound(new TextPosition(1, 0)); // null: line 2 is not searched yet
+   * results.advance(() => true);
+   * results.nextFound(new TextPosition(1, 0)); // 2:0 to 2:1
+   * ```
+   */
+  nextFound(position: TextPosition): TextRange | null;
+
+  /**
+   * Finds the previous match among the lines searched so far, as
+   * {@link nextFound} does going back.
+   *
+   * @param position The position to search back from.
+   * @returns The last match that starts before the position, or, once the
+   * search is complete, the document's last match when none does, wrapping
+   * around; `null` when the search has not reached the position yet, when
+   * none is known yet, or when an edited line not searched again lies after
+   * the last known one.
+   * @throws {ArgumentOutOfRangeException} When the position is on a line
+   * the document does not have.
+   * @example
+   * ```ts
+   * import { SearchQuery, SearchResults, TextDocument, TextPosition, TextSearch } from "@noldova/code.editor";
+   *
+   * using results = new SearchResults(TextDocument.fromText("a\nb\na"), new TextSearch(new SearchQuery("a")));
+   * results.advance(() => true);
+   * results.previousFound(new TextPosition(0, 0)); // 2:0 to 2:1, wrapped around
+   * ```
+   */
+  previousFound(position: TextPosition): TextRange | null;
+
+  /**
    * Searches the rest of the document and lists every match.
    *
    * @returns All matches in document order; empty when there are none.
