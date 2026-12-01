@@ -25,11 +25,27 @@ export class FilteredRunTests {
       console.log(exception.message);
     }
   `;
+  private static readonly NOTE_DRIVER: string = `
+    const [scriptsUrl, testsSelectedNone, ranSpecs] = process.argv.slice(1);
+    const { default: FilteredRun } = await import(new URL("filtered-run.ts", scriptsUrl).href);
+    console.log(String(FilteredRun.note(testsSelectedNone === "true", Number(ranSpecs))));
+  `;
   private static readonly FAILURE_DRIVER: string = `
     const [scriptsUrl, testsFailure, testsSelectedNone, ranSpecs] = process.argv.slice(1);
     const { default: FilteredRun } = await import(new URL("filtered-run.ts", scriptsUrl).href);
     console.log(String(FilteredRun.failure(testsFailure === "" ? undefined : testsFailure, testsSelectedNone === "true", Number(ranSpecs))));
   `;
+
+  @TestData("true", "3", "No core, merge model or scripts test matched the filters, but 3 Angular specs ran, so the run doesn't fail for it.")
+  @TestData("true", "1", "No core, merge model or scripts test matched the filters, but 1 Angular spec ran, so the run doesn't fail for it.")
+  @TestData("true", "0", "undefined")
+  @TestData("false", "3", "undefined")
+  @TestMethod
+  public async notesASpecOnlyRunAfterTheCoreRunnersOwnLineThatNoTestMatchedAsync(testsSelectedNone: string, ranSpecs: string, expected: string): Promise<void> {
+    const output = await ScriptRunner.runAsync(FilteredRunTests.NOTE_DRIVER, ScriptRunner.SCRIPTS_FOLDER, [testsSelectedNone, ranSpecs]);
+
+    Assert.areEqual(expected, output);
+  }
 
   @TestMethod
   public async countsTheSpecsThatPassedOrFailedButNotThoseSkippedAsync(): Promise<void> {

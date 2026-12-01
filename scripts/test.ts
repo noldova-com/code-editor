@@ -95,6 +95,9 @@ export class Test extends SuiteScript {
     if (filters.length > 0) {
       await this.writeLogAsync(Test.FILTERED_COVERAGE_SKIPPED);
       const ranSpecs: number = await this.runFilteredAngularSpecsAsync(filters);
+      const note: string | undefined = FilteredRun.note(ranTests === 0, ranSpecs);
+      if (!Object.isUndefined(note))
+        await this.writeLogAsync(note);
       const failure: string | undefined = FilteredRun.failure(testsFailure, ranTests === 0, ranSpecs);
       if (!Object.isUndefined(failure)) {
         await this.writeLogAsync(failure);

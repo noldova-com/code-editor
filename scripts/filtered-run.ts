@@ -35,6 +35,13 @@ export default class FilteredRun {
     return testsSelectedNone ? FilteredRun.NOTHING_MATCHED : testsFailure;
   }
 
+  public static note(testsSelectedNone: boolean, ranSpecs: number): string | undefined {
+    if (!testsSelectedNone || ranSpecs === 0)
+      return undefined;
+
+    return `No core, merge model or scripts test matched the filters, but ${ranSpecs} Angular ${ranSpecs === 1 ? "spec" : "specs"} ran, so the run doesn't fail for it.`;
+  }
+
   private static notResults(file: string): string {
     return `${file} doesn't hold the Angular specs' results.`;
   }
