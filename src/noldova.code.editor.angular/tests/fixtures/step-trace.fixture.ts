@@ -63,6 +63,15 @@ export class StepTrace {
     this.collecting = false;
   }
 
+  public longestTask(): number {
+    return Math.max(0, ...this.events.filter(t => t.name === StepTrace.TASK).map(t => t.dur / 1000));
+  }
+
+  public release(): void {
+    this.events.length = 0;
+    this.raw.length = 0;
+  }
+
   public async keepAsync(name: string, longerThan: number): Promise<void> {
     const tasks: readonly TraceEvent[] = this.events.filter(t => t.name === StepTrace.TASK && t.dur > longerThan * 1000);
     const lines: string[] = [`TRACE ${name}: ${tasks.length} tasks over ${longerThan} ms, ${this.events.length} events`];

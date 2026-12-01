@@ -53,6 +53,7 @@ export class LargeFileRun {
         longest = Math.max(longest, entry.duration);
     });
     observer.observe({ type: "longtask" });
+    const trace: StepTrace = await StepTrace.startAsync();
     const start: number = performance.now();
     await work();
     const milliseconds: number = performance.now() - start;
@@ -60,6 +61,12 @@ export class LargeFileRun {
     for (const entry of observer.takeRecords())
       longest = Math.max(longest, entry.duration);
     observer.disconnect();
+    await trace.endAsync();
+    const traced: number = trace.longestTask();
+    console.log(`TRACE ${name}: longest task ${longest.toFixed(1)} ms, traced ${traced.toFixed(1)} ms`);
+    if (Math.max(longest, traced) > LargeFileRun.TRACE_KEPT_OVER && name !== LargeFileRun.OPEN && name !== LargeFileRun.HIGHLIGHTED_FIRST_PAINT)
+      await trace.keepAsync(name, LargeFileRun.TRACE_KEPT_OVER);
+    trace.release();
 
     return new StepMeasure(name, milliseconds, longest);
   }
@@ -95,8 +102,7 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.measureAsync("30 scroll frames", () => LargeFileRun.scrollAsync(shown)));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.KEYSTROKE_FRAME, shown));
     measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, shown));
-    const trace: StepTrace = await StepTrace.startAsync();
-    const find: StepMeasure = await LargeFileRun.measureAsync("find a word only on the last line", async () => {
+    measures.push(await LargeFileRun.measureAsync("find a word only on the last line", async () => {
       await userEvent.keyboard(`{${LargeFileRun.MOD}>}f{/${LargeFileRun.MOD}}`);
       await userEvent.keyboard("needle");
       await DomWait.untilAsync("the search ends", () => {
@@ -104,12 +110,7 @@ export class LargeFileRun {
 
         return status !== String.empty && !status.endsWith("+");
       }, LargeFileRun.SEARCH_BOUND);
-    });
-    await trace.endAsync();
-    console.log(`TRACE find longest task ${find.longestTask.toFixed(1)} ms`);
-    if (find.longestTask > LargeFileRun.TRACE_KEPT_OVER)
-      await trace.keepAsync("find", LargeFileRun.TRACE_KEPT_OVER);
-    measures.push(find);
+    }));
     await userEvent.keyboard("{Escape}");
     shown.editor.focus();
     await shown.stableAsync();
