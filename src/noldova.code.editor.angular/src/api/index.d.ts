@@ -1330,6 +1330,24 @@ export declare class CodeEditorComponent {
   readonly keySequencePending: OutputEmitterRef<string | null>;
 
   /**
+   * The line after the last line the view draws, the rows it draws past the
+   * viewport's edge included; 0 before the view knows its size. When the
+   * view ends inside a {@link CodeInsertedRows} block, it is the line the
+   * block stands before, and {@link viewEndRows} says how many of the
+   * block's rows the view draws. The view highlights in the background only
+   * to a margin past it.
+   */
+  readonly viewEnd: Signal<number>;
+
+  /**
+   * How many rows of the {@link CodeInsertedRows} block before
+   * {@link viewEnd} the view draws, when the view ends inside one; else 0.
+   * An owner that highlights lines of its own in such rows, such as a
+   * diff's removed lines, can bound its work to the rows in view.
+   */
+  readonly viewEndRows: Signal<number>;
+
+  /**
    * Creates the view, which Angular does for each `noldova-code-editor`
    * element.
    *

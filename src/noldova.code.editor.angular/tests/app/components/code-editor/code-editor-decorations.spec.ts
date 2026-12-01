@@ -237,6 +237,31 @@ describe("CodeEditorComponent's decorations", () => {
     expect(PageStyle.rem(sizer.height)).toBeCloseTo(PageStyle.rem(first.height) * 7, 5);
   });
 
+  it("ends at the line after its last line, at a fold's line after it when the fold ends it, or, inside inserted rows, at the line they stand before with the rows it draws", async () => {
+    const lines: string = Array.from({ length: 300 }, (_, i) => `line ${i}`).join("\n");
+    const inserted: DecoratedFixture = await DecoratedFixture.renderAsync(lines, [new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
+      new List<CodeGutterMarker>(), new List<CodeInsertedRows>([new CodeSpacer(5, 500)]))]);
+    const drawnSpacers: number = inserted.kinds().filter(t => t === "spacer").length;
+    const insideEnd: number = inserted.fixture.componentInstance.viewEnd();
+    const insideRows: number = inserted.fixture.componentInstance.viewEndRows();
+    inserted.fixture.destroy();
+    const folded: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n"), [], [new CodeFold(6, 6, true)]);
+    const foldEnd: number = folded.fixture.componentInstance.viewEnd();
+    const foldRows: number = folded.fixture.componentInstance.viewEndRows();
+    folded.fixture.destroy();
+    const plain: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", []);
+    const plainEnd: number = plain.fixture.componentInstance.viewEnd();
+    const plainRows: number = plain.fixture.componentInstance.viewEndRows();
+
+    expect(drawnSpacers).toBeGreaterThan(0);
+    expect(insideEnd).toBe(5);
+    expect(insideRows).toBe(drawnSpacers);
+    expect(foldEnd).toBe(7);
+    expect(foldRows).toBe(0);
+    expect(plainEnd).toBe(3);
+    expect(plainRows).toBe(0);
+  });
+
   it("takes its font size, line height, gutter width and end, signs and text inset from the public custom properties on its element", async () => {
     const variables: ReadonlyMap<string, string> = new Map<string, string>([
       ["--nol-code-editor-font-size", "1rem"], ["--nol-code-editor-line-height", "1.5rem"], ["--nol-code-editor-gutter-width", "5rem"],

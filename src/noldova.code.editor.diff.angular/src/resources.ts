@@ -42,6 +42,7 @@ export class Resources {
   public static readonly defaultMinimumHiddenLines: number = 3;
   public static readonly defaultCharacterDiffLimit: number = 20000;
   public static readonly defaultInlineBreakpoint: number = 50;
+  public static readonly highlightAheadLines: number = 1_000;
   public static readonly contextLinesMinimum: number = 0;
   public static readonly minimumHiddenLinesMinimum: number = 1;
   public static readonly characterDiffLimitMinimum: number = 0;

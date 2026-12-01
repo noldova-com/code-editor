@@ -8,8 +8,8 @@
 
 import "@noldova/context.core";
 
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, viewChild,
-  type WritableSignal } from "@angular/core";
+import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, untracked,
+  viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
 import { BackgroundTicker, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeInsertedRows, type ICodeDecorations, KeyScope,
@@ -50,6 +50,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly originalCache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
   private readonly opened: WritableSignal<IReadOnlySet<number>> = signal<IReadOnlySet<number>>(new HashSet<number>());
   private readonly width: WritableSignal<number> = signal<number>(Number.POSITIVE_INFINITY);
+  private originalTicker: BackgroundTicker | null = null;
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
   public readonly history: InputSignal<UndoHistory> = input.required<UndoHistory>();
@@ -94,6 +95,12 @@ export class DiffEditorComponent implements IDiffNavigator {
     return new List<ICodeDecorations>([new DiffLayer(diff, DiffSide.Modified, rows, new InlineNumbering(diff))]);
   });
   protected readonly announcement: WritableSignal<string> = signal<string>(Resources.empty);
+  private readonly originalHighlightEnd: Signal<number> = computed(() => {
+    this.version();
+    const view: CodeEditorComponent = this.modifiedView();
+
+    return DiffEditorComponent.originalLineAt(this.diff(), view.viewEnd()) + view.viewEndRows() + Resources.highlightAheadLines;
+  });
 
   public constructor() {
     this.conditions.set(DiffEditorFeatures.inDiffEditor, true);
@@ -111,16 +118,22 @@ export class DiffEditorComponent implements IDiffNavigator {
       const cache: TokenCache | null = Object.isNull(tokenizer) ? null : new TokenCache(original, tokenizer);
       const ticker: BackgroundTicker | null = Object.isNull(cache) ? null : new BackgroundTicker(original, hasTime => {
         const from: number = cache.validLineCount;
-        const more: boolean = cache.advance(hasTime);
+        const more: boolean = cache.advance(hasTime, untracked(this.originalHighlightEnd));
         this.onOriginalTokens(from, cache.validLineCount);
 
         return more;
       });
       this.originalCache.set(cache);
+      this.originalTicker = ticker;
       onCleanup(() => {
+        this.originalTicker = null;
         ticker?.[Symbol.dispose]();
         cache?.[Symbol.dispose]();
       });
+    });
+    afterRenderEffect(() => {
+      this.originalHighlightEnd();
+      untracked(() => this.originalTicker?.resume());
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);
@@ -213,6 +226,14 @@ export class DiffEditorComponent implements IDiffNavigator {
       next.remove(key);
 
     return next;
+  }
+
+  private static originalLineAt(diff: DocumentDiff, line: number): number {
+    const change: LineChange | undefined = diff.changes.lastOrDefault(t => t.modifiedStart < line);
+    if (Object.isUndefined(change))
+      return line;
+
+    return line < change.modifiedEnd ? change.originalEnd : line - change.modifiedEnd + change.originalEnd;
   }
 
   private static remPixels(): number {
