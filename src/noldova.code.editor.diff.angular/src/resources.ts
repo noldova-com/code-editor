@@ -28,6 +28,12 @@ export class Resources {
   public static readonly navigatorFeature: string = "diffNavigator";
   public static readonly inDiffEditorCondition: string = "inDiffEditor";
   public static readonly inDiffEditorDescription: string = "The focus is in a diff view.";
+  public static readonly workerError: "error" = "error";
+  public static readonly workerStartToken: string = "noldova.code.editor.diff.angular.workerStart";
+  public static readonly workerFailedWarning: string = "The diff worker failed, so diffs run on the page from now on and can hold it on large files. "
+    + "Give the app its own diff worker with DiffWorker.provide, as @noldova/code.editor.diff.angular's README says.";
+  public static readonly workerMissingWarning: string = "No diff worker was provided, so diffs run on the page and can hold it on large files. "
+    + "Give the app its own diff worker with DiffWorker.provide, as @noldova/code.editor.diff.angular's README says.";
   public static readonly contextLinesDescription: string = "The unchanged lines a diff view keeps next to each change.";
   public static readonly minimumHiddenLinesDescription: string = "The fewest unchanged lines a diff view folds away.";
   public static readonly characterDiffLimitDescription: string = "The most characters on both sides of a change that a diff compares character by character.";

@@ -8,8 +8,27 @@ It draws on `@noldova/code.editor.angular`'s code view through its public decora
 
 ## The worker
 
-`DiffWorker.create()` starts a worker that runs the default algorithm's line diff, as a `WorkerRunner` to give to `DocumentDiff`.
-In the browser that worker is the default path, so the page never waits for a diff; the app's build sets `webWorkerTsConfig` to bundle `diff.worker.ts`, as this package's `angular.json` does with `tsconfig.worker.json`.
-Without a worker the diff runs a slice at a time on the page, and its one call to the algorithm holds the page for its whole time, as `@noldova/code.editor.diff`'s README says.
+An app gives the diff its own worker in two lines, because an app's build bundles a worker only from the app's own source, never from a package's built files.
+Its worker file, `src/app/diff.worker.ts`, serves the default algorithm's line diff:
+
+```ts
+import { DiffWorkerHost } from "@noldova/code.editor.diff";
+
+DiffWorkerHost.serve(self);
+```
+
+Its config starts that file with `DiffWorker.provide`, and its build sets `webWorkerTsConfig` to a tsconfig that holds the worker file, as this package's `angular.json` does with `tsconfig.worker.json`:
+
+```ts
+export const appConfig: ApplicationConfig = {
+  providers: [DiffWorker.provide(() => new Worker(new URL("./diff.worker", import.meta.url), { type: "module" }))]
+};
+```
+
+A component then gives `inject(DiffWorker).runner` to `DocumentDiff`, one runner the app shares, whose worker ends with the app.
+In the browser that worker is the default path, so the page never waits for a diff.
+Without one the diff runs a slice at a time on the page, and its one call to the algorithm holds the page for its whole time, as `@noldova/code.editor.diff`'s README says; so the console warns once when no worker was provided, or when the worker fails, and says what to do.
+On the server the runner runs on the page and warns nothing.
+`DiffWorker.create()` still starts the package's own worker, which works only where the package's source is built, as in its tests, and warns once when it fails.
 
 [documents/ARCHITECTURE.md](../../documents/ARCHITECTURE.md) says how the view is built.

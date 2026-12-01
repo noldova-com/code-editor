@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "lib": ["ES2025", "ESNext.Disposable", "WebWorker"]
+  },
+  "files": [],
+  "include": ["src/**/*.worker.ts"]
+}

@@ -6,9 +6,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { BackgroundJobRegistry, WorkerJobHost } from "@noldova/code.editor";
-import { DefaultDiffAlgorithm, LineDiffJob } from "@noldova/code.editor.diff";
+import { DiffWorkerHost } from "@noldova/code.editor.diff";
 
-const jobs: BackgroundJobRegistry = new BackgroundJobRegistry();
-jobs.register(new LineDiffJob(new DefaultDiffAlgorithm()));
-new WorkerJobHost(jobs).listen(self);
+DiffWorkerHost.serve(self);
