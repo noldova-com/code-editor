@@ -131,8 +131,8 @@ export declare class WorkerRunner implements IBackgroundRunner, Disposable {
  * Runs a step of background work after each edit to a document, in 5 ms
  * slices, each a task queued through a `MessageChannel` of its own so that
  * input and painting run between slices without a zero timeout's 4 ms wait,
- * until the step says it is done; for work such as tokenizing that follows a
- * document a view doesn't show.
+ * until the step says it is done, or again when resumed; for work such as
+ * tokenizing that follows a document a view doesn't show.
  *
  * @example
  * ```ts
@@ -159,6 +159,22 @@ export declare class BackgroundTicker implements Disposable {
    * ```
    */
   constructor(document: TextDocument, step: (hasTime: () => boolean) => boolean);
+
+  /**
+   * Starts the ticks again without an edit, such as when the view moves on
+   * and a step that stopped at the view's end has work again; resuming
+   * again before the next tick queues nothing more.
+   *
+   * @example
+   * ```ts
+   * import { TextDocument } from "@noldova/code.editor";
+   * import { BackgroundTicker } from "@noldova/code.editor.angular";
+   *
+   * using ticker = new BackgroundTicker(TextDocument.fromText("a"), () => false);
+   * ticker.resume();
+   * ```
+   */
+  resume(): void;
 
   /**
    * Stops following the document and drops the next tick.

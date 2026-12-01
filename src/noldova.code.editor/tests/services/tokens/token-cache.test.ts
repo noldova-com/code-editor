@@ -152,6 +152,22 @@ export class TokenCacheTests {
   }
 
   @TestMethod
+  public stopsTheBackgroundWorkBeforeItsEndLineAndGoesOnOnlyWhenTheEndMovesDown(): void {
+    const document = TextDocument.fromText(Array.from({ length: 200 }, (_, i) => `line ${i}`).join("\n"));
+    using cache = new TokenCache(document, new DepthTokenizer());
+
+    Assert.areEqual(true, cache.advance(() => false, 50));
+    Assert.areEqual(1, cache.validLineCount);
+    Assert.areEqual(false, cache.advance(() => true, 50));
+    Assert.areEqual(50, cache.validLineCount);
+    Assert.areEqual(false, cache.advance(() => true, 50));
+    Assert.areEqual(false, cache.advance(() => true, 20));
+    Assert.areEqual(50, cache.validLineCount);
+    Assert.areEqual(false, cache.advance(() => true, 1_000));
+    Assert.areEqual(200, cache.validLineCount);
+  }
+
+  @TestMethod
   public dropsTheProvisionalTokensASettledEditPassesAndKeepsThosePastTheNextEditedLine(): void {
     const document = TextDocument.fromText(Array.from({ length: 300 }, (_, i) => `line ${i}`).join("\n"));
     const tokenizer = new DepthTokenizer();

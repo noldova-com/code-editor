@@ -77,6 +77,29 @@ describe("BackgroundTicker", () => {
     expect([channels.length, slices, closed]).toEqual([1, [true, true, true], 1]);
   });
 
+  it("starts again when resumed after its step had no more, once however often it is resumed before its next slice", async () => {
+    const slices: boolean[] = [];
+    let sliced: PromiseWithResolvers<void> = Promise.withResolvers<void>();
+    using ticker = new BackgroundTicker(TextDocument.fromText("text"), hasTime => {
+      slices.push(hasTime());
+      sliced.resolve();
+
+      return false;
+    });
+    await sliced.promise;
+    await NextTask.waitAsync();
+    expect(slices).toEqual([true]);
+
+    sliced = Promise.withResolvers<void>();
+    ticker.resume();
+    ticker.resume();
+    await sliced.promise;
+    await NextTask.waitAsync();
+    await NextTask.waitAsync();
+
+    expect(slices).toEqual([true, true]);
+  });
+
   it("stops at once when disposed before its first slice", async () => {
     const document: TextDocument = TextDocument.fromText("text");
     const slices: boolean[] = [];

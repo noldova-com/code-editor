@@ -25,6 +25,10 @@ export class BackgroundTicker implements Disposable {
     this.schedule();
   }
 
+  public resume(): void {
+    this.schedule();
+  }
+
   public [Symbol.dispose](): void {
     this.stop();
     this.channel.port1.close();
