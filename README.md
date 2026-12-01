@@ -33,13 +33,13 @@ npm install --save-exact @noldova/code.editor.angular @noldova/code.editor.merge
 
 Its peers are Angular 22, RxJS 7, `@noldova/ui.components.angular` 0.0.35 or later, and `@noldova/context.core`, `@noldova/context.collections`, `@noldova/context.exceptions` and `@noldova/context.threading` 0.0.17 or later, below 0.1.0.
 
-A merge view takes a base and two sides, and gives the result after every change:
+A merge view takes a base and two sides, gives the result's version after every change, and gives the result's text through `result()` when the app needs it:
 
 ```html
 <noldova-merge-editor
   [base]="base" [ours]="ours" [theirs]="theirs"
   oursLabel="main" theirsLabel="feature"
-  (resultChange)="result = $event" />
+  (resultChange)="version = $event" />
 ```
 
 [documents/ARCHITECTURE.md](documents/ARCHITECTURE.md) describes each view, its inputs and outputs, and the text model.
@@ -81,8 +81,8 @@ Every pull request runs "Check / Linked issue", which needs the pull request to 
 Build and test also checks that a second build packs the same archives, and that the archives pass the release's checks.
 
 The code editor's budgets on a large document are `tests/budgets/code-editor.budgets.ts` in `src/noldova.code.editor.angular`, which `npm run budgets` there runs in Chromium without coverage, and which the timing check runs, so CI judges it only on GitHub's hosted `ubuntu-24.04` runner, where the budgets are measured; it isn't a spec of the Angular package's `npm test` run, since the other runners are slower and differ from one another.
-On a 1,000,000-line document it fails when the first screen takes over 1 second or any other step blocks the page with a task over 50 ms, each times `NOLDOVA_TIMING_LIMIT_FACTOR`, which is 2 when it isn't set, as in CI.
-Its steps are opening, typing at the start and in the middle, scrolling, finding a word only on the last line, selecting all and copying, and an app reading the text whole and in ranges, plain and highlighted; it leaves out opening with the synchronous `fromText`, which blocks for the whole build by design, and the highlighted first screen, which #76 brings within budget.
+On a 1,000,000-line document it fails when the first screen takes over 1 second, when the work before the frame of the slowest of 20 keystrokes or of 30 scroll frames takes over 16 ms, or when any other step blocks the page with a task over 50 ms, each times `NOLDOVA_TIMING_LIMIT_FACTOR`, which is 2 when it isn't set, as in CI.
+Its steps are opening, typing at the start and in the middle, each keystroke's and scroll frame's work before its frame, scrolling, finding a word only on the last line, selecting all and copying, and an app reading the text whole and in ranges, plain and highlighted; it leaves out opening with the synchronous `fromText`, which blocks for the whole build by design, and the highlighted first screen, which #76 brings within budget.
 The first screen is held to its total time, not its longest task, which #76 also brings within budget.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
 
