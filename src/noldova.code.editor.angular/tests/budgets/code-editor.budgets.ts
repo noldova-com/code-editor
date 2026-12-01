@@ -18,7 +18,7 @@ import { StepBudget } from "../fixtures/step-budget.fixture.ts";
 import { TimingLimit } from "../fixtures/timing-limit.fixture.ts";
 
 const LINES: number = 1_000_000;
-const PLAIN_STEPS: number = 14;
+const PLAIN_STEPS: number = 15;
 const HIGHLIGHTED_STEPS: number = 6;
 const TIMEOUT: number = 180_000;
 

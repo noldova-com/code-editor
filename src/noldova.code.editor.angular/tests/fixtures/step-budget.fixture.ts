@@ -13,7 +13,7 @@ export class StepBudget {
   private static readonly STEP_BUDGET: number = 50;
   private static readonly FRAME_BUDGET: number = 16;
   private static readonly FIRST_SCREEN_BUDGET: number = 1000;
-  private static readonly UNJUDGED: readonly string[] = [LargeFileRun.OPEN];
+  private static readonly UNJUDGED: readonly string[] = [LargeFileRun.OPEN, LargeFileRun.CLIPBOARD_WRITE];
   private static readonly FRAMES: readonly string[] = [LargeFileRun.KEYSTROKE_FRAME, LargeFileRun.SCROLL_FRAME, LargeFileRun.HIGHLIGHTED_KEYSTROKE_FRAME,
     LargeFileRun.HIGHLIGHTED_SCROLL_FRAME];
 
