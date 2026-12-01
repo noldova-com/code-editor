@@ -38,6 +38,16 @@ describe("CodeTextComponent for assistive technology", () => {
 
   const scroller = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(SCROLLER) ?? expect.unreachable("The text view has no scroller.");
 
+  const lineOf = (host: HTMLElement, text: string): HTMLElement => Array.from(scroller(host).querySelectorAll<HTMLElement>("*"))
+    .find(t => t.childElementCount === 0 && t.textContent === text) ?? expect.unreachable(`No element shows ${text}.`);
+
+  const copyAll = (host: HTMLElement): string => {
+    const data: DataTransfer = new DataTransfer();
+    scroller(host).dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+
+    return data.getData("text/plain");
+  };
+
   const button = (name: string): HTMLButtonElement => {
     const element: HTMLButtonElement = document.createElement("button");
     element.textContent = name;
@@ -90,7 +100,7 @@ describe("CodeTextComponent for assistive technology", () => {
     const long: HTMLElement = await renderAsync(lines.join("\n"), null, true);
     long.before(short);
     document.body.append(after);
-    await DomWait.untilAsync("the short view measures its height again", () => scroller(short).clientHeight > 0 && Object.isNull(scroller(short).getAttribute("tabindex")));
+    await DomWait.untilAsync("the short view measures its height again", () => scroller(short).clientHeight > 0 && scroller(short).getAttribute("tabindex") === "-1");
 
     before.focus();
     await userEvent.tab();
@@ -105,7 +115,7 @@ describe("CodeTextComponent for assistive technology", () => {
     scroller(long).dispatchEvent(copy);
 
     expect([first, second]).toEqual([scroller(long), after]);
-    expect(scroller(short).getAttribute("tabindex")).toBeNull();
+    expect(scroller(short).getAttribute("tabindex")).toBe("-1");
     expect([document.activeElement, scroller(long).closest("[aria-hidden]")]).toEqual([scroller(long), null]);
     expect([copy.defaultPrevented, data.getData("text/plain")]).toEqual([true, lines.join("\n")]);
   });
@@ -116,12 +126,36 @@ describe("CodeTextComponent for assistive technology", () => {
     scroller(host).focus();
     await userEvent.keyboard(`{${MOD}>}a{/${MOD}}`);
     await DomWait.untilAsync("the selection shows", () => !Object.isNull(host.querySelector(".nol-code-editor-selection")));
-    const line: HTMLElement = Array.from(scroller(host).querySelectorAll<HTMLElement>("*")).find(t => t.childElementCount === 0 && t.textContent === "line 5")
-      ?? expect.unreachable("No element shows line 5.");
+    const line: HTMLElement = lineOf(host, "line 5");
     const data: DataTransfer = new DataTransfer();
     const copy: ClipboardEvent = new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true });
     line.dispatchEvent(copy);
 
     expect([copy.defaultPrevented, data.types]).toEqual([false, []]);
+  });
+
+  it("puts the focus on the region, not its hidden text box, when a click places the caret, in a view that scrolls and in one that doesn't", async () => {
+    const long: HTMLElement = await renderAsync(linesOf(20).join("\n"), null, true);
+    await DomWait.untilAsync("the view becomes a tab stop", () => scroller(long).getAttribute("tabindex") === "0");
+    await userEvent.click(lineOf(long, "line 5"));
+    const focusedLong: Element | null = document.activeElement;
+    const short: HTMLElement = await renderAsync("line 0", null, false);
+    await userEvent.click(lineOf(short, "line 0"));
+
+    expect([focusedLong, focusedLong?.closest("[aria-hidden]")]).toEqual([scroller(long), null]);
+    expect([document.activeElement, document.activeElement?.closest("[aria-hidden]"), scroller(short).getAttribute("tabindex")]).toEqual([scroller(short), null, "-1"]);
+  });
+
+  it("selects the lines a drag crosses and keeps the focus on the region", async () => {
+    const host: HTMLElement = await renderAsync(linesOf(20).join("\n"), null, true);
+    const first: DOMRect = lineOf(host, "line 0").getBoundingClientRect();
+    const last: DOMRect = lineOf(host, "line 2").getBoundingClientRect();
+
+    lineOf(host, "line 0").dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: first.left + 1, clientY: first.top + first.height / 2, bubbles: true, cancelable: true }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: last.right, clientY: last.top + last.height / 2, bubbles: true }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    await DomWait.untilAsync("the selection shows", () => !Object.isNull(host.querySelector(".nol-code-editor-selection")));
+
+    expect([copyAll(host), document.activeElement]).toEqual(["line 0\nline 1\nline 2", scroller(host)]);
   });
 });

@@ -41,6 +41,8 @@ export class Resources {
   public static readonly backward: "backward" = "backward";
   public static readonly marginLines: number = 10;
   public static readonly textOnlyDrawnLines: number = 2000;
+  public static readonly tabStopIndex: number = 0;
+  public static readonly focusableIndex: number = -1;
   public static readonly finalLineBreaks: readonly string[] = ["\r\n", "\n", "\r"];
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;

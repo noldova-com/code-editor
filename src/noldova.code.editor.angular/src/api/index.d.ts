@@ -1362,7 +1362,7 @@ export declare class CodeEditorComponent {
   constructor();
 
   /**
-   * Moves the focus into the view's text box.
+   * Moves the focus into the view's text box, or into a text-only view's region, which is a tab stop only while it scrolls.
    *
    * @example
    * ```ts

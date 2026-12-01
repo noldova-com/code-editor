@@ -127,6 +127,12 @@ export class CodeEditorComponent {
   private readonly wide: WritableSignal<boolean> = signal<boolean>(false);
   protected readonly scrolls: Signal<boolean> = computed(() => this.wide() || this.height() > this.viewportHeight());
   private readonly drawsAll: Signal<boolean> = computed(() => this.textOnly() && this.layout().rowCount <= Resources.textOnlyDrawnLines);
+  protected readonly regionTabIndex: Signal<number | null> = computed(() => {
+    if (!this.textOnly())
+      return null;
+
+    return this.scrolls() ? Resources.tabStopIndex : Resources.focusableIndex;
+  });
   protected readonly description: Signal<string | null> = computed(() => this.textOnly() && !this.drawsAll() && this.scrolls()
     ? Resources.formatTextDescription(this.layout().rowCount) : null);
   private readonly top: WritableSignal<number> = signal<number>(0);
@@ -284,7 +290,7 @@ export class CodeEditorComponent {
   }
 
   public focus(): void {
-    this.textInput().nativeElement.focus();
+    (this.textOnly() ? this.scroller() : this.textInput()).nativeElement.focus();
   }
 
   public select(selections: IReadOnlyList<TextSelection>): void {

@@ -7,7 +7,7 @@ LICENSE file in the root directory of this source tree.
 -->
 <div #scroller class="nol-code-editor-scroller" [attr.role]="textOnly() ? resources.regionRole : null" [attr.aria-label]="textOnly() ? label() : null"
   [attr.aria-description]="description()"
-  [attr.tabindex]="textOnly() && scrolls() ? 0 : null" (scroll)="onScroll()" (keydown)="onScrollerKeyDown($event)" (copy)="onScrollerCopy($event)"
+  [attr.tabindex]="regionTabIndex()" (scroll)="onScroll()" (keydown)="onScrollerKeyDown($event)" (copy)="onScrollerCopy($event)"
   (mousedown)="onMouseDown($event)" (dragover)="onDragOver($event)" (dragleave)="dropCaret.set(null)" (drop)="onDrop($event)">
   <div class="nol-code-editor-sizer" [style.height.px]="height()" [style.--nol-code-editor-digits]="digits()">
     @if (!textOnly()) {
