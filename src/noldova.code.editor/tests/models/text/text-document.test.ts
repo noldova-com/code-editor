@@ -326,4 +326,37 @@ export class TextDocumentTests {
     Assert.areEqual(20, touched.length);
     Assert.isTrue(Math.max(...touched) < 1000, `The edits copied chunks of ${touched.join(", ")} lines.`);
   }
+
+  @TestMethod
+  public readsEveryLineOfA100000LineDocumentInOrderSearchingForTheChunkOfALineOnlyAfterAJump(): void {
+    const text: string = ReferenceText.lines(100_000);
+    const document: TextDocument = TextDocument.fromText(text);
+    const lines: string[] = [];
+
+    const watch: ChunkWatch = new ChunkWatch();
+    watch.whileReading(() => {
+      for (let line: number = 0; line < document.lineCount; line++)
+        lines.push(document.lineText(line) + document.lineEnding(line));
+      lines.push(document.lineText(10));
+    });
+
+    Assert.areEqual(text + "line 10", lines.join(""));
+    Assert.areEqual(1, watch.searches);
+  }
+
+  @TestMethod
+  public givesTheTextOfARangeAcrossManyChunksAWholeChunkAtATimeAndAcrossAnEditedChunkAsItsLinesRead(): void {
+    const document: TextDocument = TextDocument.fromText(ReferenceText.lines(100_000));
+    document.apply(new List([TextDocumentFixture.edit(50_000, 2, 50_001, 1, "\r\n")]));
+    const text: string = document.text();
+    const range: TextRange = TextRange.of(3, 2, 99_990, 4);
+
+    const watch: ChunkWatch = new ChunkWatch();
+    const read: string = watch.whileReading(() => document.textIn(range));
+
+    Assert.areEqual(text.slice(document.offsetAt(range.start), document.offsetAt(range.end)), read);
+    Assert.isTrue(watch.lineReads <= 4, `textIn read ${watch.lineReads} lines one at a time.`);
+    Assert.isTrue(watch.rangeReads < 400, `textIn read ${watch.rangeReads} ranges of lines.`);
+    Assert.isTrue(watch.searches <= 4, `textIn searched for a chunk ${watch.searches} times.`);
+  }
 }

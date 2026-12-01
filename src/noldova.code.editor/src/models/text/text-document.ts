@@ -30,6 +30,7 @@ export class TextDocument {
   private totalLines: number = 0;
   private totalLength: number = 0;
   private currentVersion: number = 0;
+  private lastChunk: number = 0;
   private readonly listeners: Set<(change: TextChange) => void> = new Set<(change: TextChange) => void>();
 
   private constructor(chunks: LineChunk[]) {
@@ -95,8 +96,15 @@ export class TextDocument {
     if (start.line === end.line)
       return this.lineText(start.line).slice(start.column, end.column);
     const parts: string[] = [this.lineText(start.line).slice(start.column), this.lineEnding(start.line)];
-    for (let line = start.line + 1; line < end.line; line++)
-      parts.push(this.lineText(line), this.lineEnding(line));
+    let line: number = start.line + 1;
+    while (line < end.line) {
+      const index: number = this.chunkIndexOf(line);
+      const first: number = Required.at(this.lineStarts, index);
+      const chunk: LineChunk = Required.at(this.chunks, index);
+      const next: number = Math.min(end.line, first + chunk.lineCount);
+      parts.push(chunk.linesText(line - first, next - first));
+      line = next;
+    }
     parts.push(this.lineText(end.line).slice(0, end.column));
 
     return parts.join(String.empty);
@@ -245,7 +253,18 @@ export class TextDocument {
   }
 
   private chunkIndexOf(line: number): number {
-    return BinarySearchService.floorIndex(this.lineStarts, line);
+    if (!this.holds(this.lastChunk, line))
+      this.lastChunk = this.holds(this.lastChunk + 1, line) ? this.lastChunk + 1 : BinarySearchService.floorIndex(this.lineStarts, line);
+
+    return this.lastChunk;
+  }
+
+  private holds(index: number, line: number): boolean {
+    if (index >= this.chunks.length)
+      return false;
+    const first: number = Required.at(this.lineStarts, index);
+
+    return line >= first && line < first + Required.at(this.chunks, index).lineCount;
   }
 
   private requireLine(line: number): void {
