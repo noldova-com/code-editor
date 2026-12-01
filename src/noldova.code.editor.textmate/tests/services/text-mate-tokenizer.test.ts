@@ -10,13 +10,14 @@ import "@noldova/context.core";
 
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import type { LineTokens } from "@noldova/code.editor";
+import { type ITokenizerState, type LineTokens, Required } from "@noldova/code.editor";
 import { TextMateSettings, TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 
 import { StaleState } from "../fixtures/stale-state.fixture.js";
 import { TextMateFixture } from "../fixtures/text-mate.fixture.js";
 import { Expect } from "../support/expect.js";
+import { PatternWatch } from "../support/pattern-watch.js";
 
 @TestClass
 export class TextMateTokenizerTests {
@@ -110,6 +111,25 @@ export class TextMateTokenizerTests {
     }
     Assert.isTrue(before > 0);
     Assert.areNotEqual("tokenized", after);
+  }
+
+  @TestMethod
+  public async convertsAndRunsTheGrammarsPatternsBeforeItResolvesSoItsFirstLinesCompileNone(): Promise<void> {
+    const engine = createJavaScriptRegexEngine();
+    const made: TextMateTokenizer[] = [];
+    const compiledMaking: number = await PatternWatch.compiledWhileAsync(async () => {
+      made.push(await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), engine));
+    });
+    using tokenizer = Required.at(made, 0);
+    let state: ITokenizerState = tokenizer.initialState;
+
+    const compiledTokenizing: number = PatternWatch.compiledWhile(() => {
+      for (const line of ["const value = 1;", "export function size(text: string): number {", "  return text.length; // note", "}"])
+        state = tokenizer.tokenizeLine(line, state).endState;
+    });
+
+    Assert.isTrue(compiledMaking > 0);
+    Assert.areEqual(0, compiledTokenizing);
   }
 
   private static typeOf(text: string, tokens: LineTokens, part: string): string | null {

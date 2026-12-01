@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { Dictionary, type IReadOnlyList, List } from "@noldova/context.collections";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { CoreSettings, EditorRegistries, type ILanguageDefinition, LanguageDefinition, Required } from "@noldova/code.editor";
+import { CoreSettings, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, LanguageDefinition, Required } from "@noldova/code.editor";
 import { ScopeRule, ScopeRules, TextMateContribution, type TextMateGrammar, TextMateGrammarMissingException, TextMateHighlighter, TextMateLanguages, TextMateOptions, TextMateSettings }
   from "@noldova/code.editor.textmate";
 import { PatternCache } from "@noldova/code.editor.textmate/services/pattern-cache.js";
@@ -77,13 +77,18 @@ export class TextMateContributionTests {
     const registries = TextMateContributionTests.registries();
     const typescript = Required.value(registries.languages.find("typescript"));
     const highlighter = new TextMateHighlighter(TextMateLanguages.grammars);
-    const first = await highlighter.createAsync(typescript, registries);
-    const second = await highlighter.createAsync(typescript, registries);
+    const made: ILineTokenizer[] = [];
+    const firstMade: number = await PatternWatch.compiledWhileAsync(async () => {
+      made.push(await highlighter.createAsync(typescript, registries));
+    });
+    const secondMade: number = await PatternWatch.compiledWhileAsync(async () => {
+      made.push(await highlighter.createAsync(typescript, registries));
+    });
+    const second: ILineTokenizer = Required.at(made, 1);
 
-    const firstCompiled: number = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
     const secondCompiled: number = PatternWatch.compiledWhile(() => second.tokenizeLine("const a = 1;", second.initialState));
 
-    Expect.same([true, 0], [firstCompiled > 0, secondCompiled]);
+    Expect.same([true, 0, 0], [firstMade > 0, secondMade, secondCompiled]);
   }
 
   @TestMethod

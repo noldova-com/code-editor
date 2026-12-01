@@ -18,6 +18,17 @@ export class Resources {
   public static readonly lineLengthLimit: number = 2000;
   public static readonly patternCacheLimit: number = 10000;
   public static readonly noTimeLimit: number = 0;
+  public static readonly warmupSliceMilliseconds: number = 5;
+  public static readonly patternKeys: readonly string[] = ["match", "begin", "end", "while"];
+  public static readonly referringKeys: readonly string[] = ["end", "while"];
+  public static readonly emptyText: string = "";
+  public static readonly noFindOptions: number = 0;
+  public static readonly warmupRuns: number = 2;
+  public static readonly escape: string = "\\";
+  public static readonly startAnchor: string = "A";
+  public static readonly lastMatchAnchor: string = "G";
+  public static readonly anchorStandIn: string = "\uFFFF";
+  public static readonly backReference: RegExp = /\\[1-9]/;
   public static readonly lineLengthLimitSetting: string = "editor.maxTokenizationLineLength";
   public static readonly lineLengthLimitDescription: string = "Lines longer than this many characters are not highlighted.";
   public static readonly openBrace: string = "{";

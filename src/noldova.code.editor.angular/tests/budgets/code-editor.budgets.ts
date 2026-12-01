@@ -31,7 +31,7 @@ describe("CodeEditorComponent on a 1,000,000-line document", () => {
     expect(StepBudget.overBudget(measures, factor), `Over budget at a limit factor of ${factor}`).toEqual([]);
   }, TIMEOUT);
 
-  it("highlighted, keeps a keystroke's and a scroll frame's work within 16 ms and blocks the page for no step over 50 ms after its first screen, each times the shared timing limit factor", async () => {
+  it("highlighted, keeps a keystroke's and a scroll frame's work within 16 ms and blocks the page for no step over 50 ms, its first screen included, each times the shared timing limit factor", async () => {
     using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
     const measures: readonly StepMeasure[] = await LargeFileRun.highlightedAsync(LINES, tokenizer);
     const factor: number = TimingLimit.factor;

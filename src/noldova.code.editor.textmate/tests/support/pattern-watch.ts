@@ -11,8 +11,31 @@ export class PatternWatch {
     return PatternWatch.compiledInto(work).length;
   }
 
+  public static async compiledWhileAsync(work: () => Promise<void>): Promise<number> {
+    const maps: Map<unknown, unknown>[] = [];
+    const restore: () => void = PatternWatch.watch(maps);
+    try {
+      await work();
+    } finally {
+      restore();
+    }
+
+    return maps.length;
+  }
+
   public static compiledInto(work: () => void): readonly Map<unknown, unknown>[] {
     const maps: Map<unknown, unknown>[] = [];
+    const restore: () => void = PatternWatch.watch(maps);
+    try {
+      work();
+    } finally {
+      restore();
+    }
+
+    return maps;
+  }
+
+  private static watch(maps: Map<unknown, unknown>[]): () => void {
     const get: Map<unknown, unknown>["get"] = Map.prototype.get;
     const set: Map<unknown, unknown>["set"] = Map.prototype.set;
     const fetched: WeakSet<RegExp> = new WeakSet<RegExp>();
@@ -30,13 +53,10 @@ export class PatternWatch {
 
       return map;
     };
-    try {
-      work();
-    } finally {
+
+    return () => {
       Map.prototype.get = get;
       Map.prototype.set = set;
-    }
-
-    return maps;
+    };
   }
 }

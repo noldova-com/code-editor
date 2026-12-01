@@ -6,9 +6,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { codeToTokensBase, createShikiPrimitive, getLastGrammarState } from "@shikijs/primitive";
+import { codeToTokensBase, createShikiPrimitive, getLastGrammarState, resolveLangs } from "@shikijs/primitive";
 import type { ShikiPrimitive } from "@shikijs/primitive";
-import type { CodeToTokensBaseOptions, GrammarState, LanguageInput, RegexEngine, ThemedToken } from "@shikijs/primitive/types";
+import type { CodeToTokensBaseOptions, GrammarState, LanguageInput, LanguageRegistration, RegexEngine, ThemedToken } from "@shikijs/primitive/types";
 
 import "@noldova/context.core";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
@@ -18,6 +18,7 @@ import { type ILineTokenizer, type ITokenizerState, LineToken, LineTokens, Requi
 import type { ScopeRule } from "../models/scope-rule.js";
 import { TextMateState } from "../models/text-mate-state.js";
 import { Resources } from "../resources.js";
+import { PatternWarmup } from "./pattern-warmup.js";
 import { ScopeRules } from "./scope-rules.js";
 
 export class TextMateTokenizer implements ILineTokenizer, Disposable {
@@ -33,7 +34,9 @@ export class TextMateTokenizer implements ILineTokenizer, Disposable {
   public static async createAsync(grammar: string, load: LanguageInput, engine: RegexEngine, rules: IReadOnlyList<ScopeRule> = ScopeRules.defaults,
     lineLengthLimit: number = Resources.lineLengthLimit): Promise<TextMateTokenizer> {
     const primitive: ShikiPrimitive = createShikiPrimitive({ engine, themes: [ScopeRules.themeOf(rules)] });
-    await primitive.loadLanguage(load);
+    const languages: LanguageRegistration[] = await resolveLangs([load]);
+    await primitive.loadLanguage(languages);
+    await new PatternWarmup(engine, languages).runAsync();
 
     return new TextMateTokenizer(primitive, grammar, lineLengthLimit);
   }
