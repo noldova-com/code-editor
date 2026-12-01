@@ -359,4 +359,26 @@ export class TextDocumentTests {
     Assert.isTrue(watch.rangeReads < 400, `textIn read ${watch.rangeReads} ranges of lines.`);
     Assert.isTrue(watch.searches <= 4, `textIn searched for a chunk ${watch.searches} times.`);
   }
+
+  @TestMethod
+  public buildsTheTextOfTheDocumentAndOfARangeAcrossAnEditedChunkWithoutJoiningMoreThanAChunkIntoANewString(): void {
+    const text: string = ReferenceText.lines(100_000);
+    const document: TextDocument = TextDocument.fromText(text);
+    const edited: number = document.offsetAt(new TextPosition(50_000, 0));
+    const start: number = document.offsetAt(new TextPosition(3, 2));
+    document.apply(new List([TextDocumentFixture.edit(50_000, 0, 50_000, 0, "x")]));
+    const expected: string = text.slice(0, edited) + "x" + text.slice(edited);
+    let range: string = String.empty;
+
+    const watch: ChunkWatch = new ChunkWatch();
+    const whole: string = watch.whileReading(() => {
+      range = document.textIn(TextRange.of(3, 2, 99_990, 4));
+
+      return document.text();
+    });
+
+    Assert.areEqual(expected, whole);
+    Assert.areEqual(expected.slice(start, document.offsetAt(new TextPosition(99_990, 4))), range);
+    Assert.isTrue(watch.longestJoin < 10_000, `Reading joined ${watch.longestJoin} characters into one new string.`);
+  }
 }
