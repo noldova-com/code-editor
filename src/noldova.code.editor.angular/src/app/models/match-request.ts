@@ -11,15 +11,15 @@ import type { SearchResults, TextPosition, TextRange, TextSelection } from "@nol
 export class MatchRequest {
   public readonly from: TextSelection;
   public readonly position: TextPosition;
-  public readonly forward: boolean;
+  public readonly isForward: boolean;
 
-  public constructor(from: TextSelection, position: TextPosition, forward: boolean) {
+  public constructor(from: TextSelection, position: TextPosition, isForward: boolean) {
     this.from = from;
     this.position = position;
-    this.forward = forward;
+    this.isForward = isForward;
   }
 
   public foundIn(results: SearchResults): TextRange | null {
-    return this.forward ? results.nextFound(this.position) : results.previousFound(this.position);
+    return this.isForward ? results.nextFound(this.position) : results.previousFound(this.position);
   }
 }

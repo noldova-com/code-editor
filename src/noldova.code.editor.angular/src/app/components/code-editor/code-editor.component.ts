@@ -538,11 +538,11 @@ export class CodeEditorComponent {
     this.stopDrag = end;
   }
 
-  private seekFrom(fromEnd: boolean, forward: boolean): void {
+  private seekFrom(isFromEnd: boolean, isForward: boolean): void {
     const primary: TextSelection = this.session().primary;
     const range: TextRange = CodeSearch.rangeOf(primary);
     this.searched();
-    this.seek(new MatchRequest(primary, fromEnd ? range.end : range.start, forward));
+    this.seek(new MatchRequest(primary, isFromEnd ? range.end : range.start, isForward));
   }
 
   private seekPending(): void {
