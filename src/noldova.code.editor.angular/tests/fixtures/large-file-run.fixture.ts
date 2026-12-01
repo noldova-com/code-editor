@@ -18,6 +18,7 @@ import { EditorFixture } from "./editor.fixture.ts";
 import { RenderOptions } from "./render-options.fixture.ts";
 import { StepMeasure } from "./step-measure.fixture.ts";
 import { StepTrace } from "./step-trace.fixture.ts";
+import { TraceCpu } from "./trace-cpu.fixture.ts";
 
 export class LargeFileRun {
   public static readonly OPEN: string = "open with fromText";
@@ -63,9 +64,9 @@ export class LargeFileRun {
     for (const entry of observer.takeRecords())
       longest = Math.max(longest, entry.duration);
     observer.disconnect();
-    const longestCpu: number = await trace.endAsync();
+    const cpu: TraceCpu = await trace.endAsync();
 
-    return new StepMeasure(name, milliseconds, longest, longestCpu);
+    return new StepMeasure(name, milliseconds, longest, cpu);
   }
 
   public static async plainAsync(lines: number): Promise<readonly StepMeasure[]> {
@@ -183,12 +184,13 @@ export class LargeFileRun {
     const settled: number = performance.now() - start;
     tasks.push(...observer.takeRecords());
     observer.disconnect();
-    const traced: number = await trace.endAsync();
+    const traced: TraceCpu = await trace.endAsync();
     LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
     const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
 
     return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest),
-      Math.max(selected.longestTaskCpu, Math.min(longest, traced))), new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written, written)];
+      new TraceCpu(Math.max(selected.cpu.longestTask, Math.min(longest, traced.longestTask)), selected.cpu.total + Math.max(0, traced.total - written))),
+    new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written, new TraceCpu(written, written))];
   }
 
   private static async typeAsync(view: EditorFixture, keys: string): Promise<void> {
@@ -226,7 +228,7 @@ export class LargeFileRun {
     });
     LargeFileRun.requireLength("The keystrokes", view.document.length - before, LargeFileRun.PRESSES);
 
-    return new StepMeasure(name, slowest, measure.longestTask, measure.longestTaskCpu);
+    return new StepMeasure(name, slowest, measure.longestTask, measure.cpu);
   }
 
   public static async scrollFramesAsync(name: string, scroller: HTMLElement, fixture: ComponentFixture<unknown>): Promise<StepMeasure> {
@@ -245,7 +247,7 @@ export class LargeFileRun {
     });
     LargeFileRun.requireMoved(Math.round(scroller.scrollTop - before), LargeFileRun.SCROLL_FRAMES * LargeFileRun.SCROLL_STEP);
 
-    return new StepMeasure(name, slowest, measure.longestTask, measure.longestTaskCpu);
+    return new StepMeasure(name, slowest, measure.longestTask, measure.cpu);
   }
 
   private static required(view: EditorFixture | null): EditorFixture {

@@ -8,6 +8,8 @@
 
 import { cdp } from "vitest/browser";
 
+import { TraceCpu } from "./trace-cpu.fixture.ts";
+
 interface TraceEvent {
   readonly name: string;
   readonly cpu: number;
@@ -37,7 +39,7 @@ export class StepTrace {
     return trace;
   }
 
-  public async endAsync(): Promise<number> {
+  public async endAsync(): Promise<TraceCpu> {
     performance.mark(StepTrace.MARK);
     performance.clearMarks(StepTrace.MARK);
     const complete: Promise<void> = new Promise<void>(resolve => {
@@ -47,10 +49,10 @@ export class StepTrace {
     await complete;
     this.collecting = false;
     this.completed = () => undefined;
-    const longest: number = this.longestTaskCpu();
+    const cpu: TraceCpu = this.cpu();
     this.events.length = 0;
 
-    return longest;
+    return cpu;
   }
 
   private collect(data: TraceData): void {
@@ -60,12 +62,13 @@ export class StepTrace {
       this.events.push({ name: String(event["name"]), cpu: Number(event["tdur"] ?? event["dur"] ?? 0), pid: Number(event["pid"]), tid: Number(event["tid"]) });
   }
 
-  private longestTaskCpu(): number {
+  private cpu(): TraceCpu {
     const thread: TraceEvent | undefined = this.events.find(t => t.name === StepTrace.MARK);
     if (Object.isUndefined(thread))
       throw new Error("The trace has no mark from the page's main thread.");
+    const tasks: readonly TraceEvent[] = this.events.filter(t => t.name === StepTrace.TASK && t.pid === thread.pid && t.tid === thread.tid);
 
-    return this.events.filter(t => t.name === StepTrace.TASK && t.pid === thread.pid && t.tid === thread.tid)
-      .reduce((longest, t) => Math.max(longest, t.cpu), 0) / StepTrace.MICROSECONDS;
+    return new TraceCpu(tasks.reduce((longest, t) => Math.max(longest, t.cpu), 0) / StepTrace.MICROSECONDS,
+      tasks.reduce((total, t) => total + t.cpu, 0) / StepTrace.MICROSECONDS);
   }
 }
