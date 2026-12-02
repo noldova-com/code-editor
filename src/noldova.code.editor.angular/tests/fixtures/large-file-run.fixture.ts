@@ -48,6 +48,14 @@ export class LargeFileRun {
     return block.repeat(lines / LargeFileRun.BLOCK.length - 1) + LargeFileRun.BLOCK.slice(0, -1).join("\n") + "\nneedle();";
   }
 
+  public static measureOf(measures: readonly StepMeasure[], name: string): StepMeasure {
+    const measure: StepMeasure | undefined = measures.find(t => t.name === name);
+    if (Object.isUndefined(measure))
+      throw new Error(`The run measured no step named "${name}".`);
+
+    return measure;
+  }
+
   public static async measureAsync(name: string, work: () => Promise<void>): Promise<StepMeasure> {
     let longest: number = 0;
     const observer: PerformanceObserver = new PerformanceObserver(list => {
