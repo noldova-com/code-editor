@@ -8,7 +8,7 @@
 
 declare module "@noldova/code.editor.textmate/interfaces/i-page-scheduler.js" {
   export interface IPageScheduler {
-    readonly performance: { now(): number };
+    readonly performance: Pick<Performance, "now">;
     readonly requestAnimationFrame?: ((callback: FrameRequestCallback) => number) | undefined;
     readonly cancelAnimationFrame?: ((request: number) => void) | undefined;
     readonly requestIdleCallback?: ((callback: IdleRequestCallback) => number) | undefined;

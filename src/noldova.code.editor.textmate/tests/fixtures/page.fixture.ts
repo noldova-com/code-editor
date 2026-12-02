@@ -10,14 +10,15 @@ import "@noldova/context.core";
 
 import type { IPageScheduler } from "@noldova/code.editor.textmate/interfaces/i-page-scheduler.js";
 
+import { ClockFake } from "./clock.fixture.js";
+
 // Stands in for the page's frames, idle periods and clock, so a test draws each frame, runs each idle period and sets the time itself.
 export class PageFake implements IPageScheduler {
   public readonly cancelledFrames: number[] = [];
   public readonly cancelledIdles: number[] = [];
-  public readonly performance: { now(): number } = { now: () => this.now() };
+  public readonly performance: ClockFake = new ClockFake();
   public idleRequests: number = 0;
   public frameRequests: number = 0;
-  public now: () => number = () => 0;
   private readonly frames: Map<number, FrameRequestCallback> = new Map<number, FrameRequestCallback>();
   private idle: PromiseWithResolvers<IdleRequestCallback> = Promise.withResolvers<IdleRequestCallback>();
 

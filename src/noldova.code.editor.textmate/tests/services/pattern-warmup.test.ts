@@ -166,12 +166,11 @@ export class PatternWarmupTests {
     }));
     const second: IdleRequestCallback = await page.nextIdleAsync();
     const afterAnEndedPeriod: readonly string[] = [...engine.scanned, ...engine.searched];
-    let clock: number = 0;
-    page.now = () => clock += 3;
+    page.performance.step = 3;
     second(PageFake.deadline(() => 50));
     const third: IdleRequestCallback = await page.nextIdleAsync();
     const afterFiveMilliseconds: readonly string[] = [...engine.scanned, ...engine.searched];
-    page.now = () => 0;
+    page.performance.step = 0;
     third(PageFake.deadline(() => 50));
     await page.idleUntilAsync(rest, PageFake.deadline(() => 50));
 
