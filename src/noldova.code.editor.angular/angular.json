@@ -59,7 +59,7 @@
             "buildTarget": "code-editor:build:development",
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
-            "runnerConfig": "vitest.config.ts",
+            "runnerConfig": "vitest.serial.config.ts",
             "browsers": [
               "chromiumHeadless"
             ],
@@ -82,7 +82,7 @@
             "buildTarget": "code-editor:build:perf",
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
-            "runnerConfig": "vitest.config.ts",
+            "runnerConfig": "vitest.serial.config.ts",
             "browsers": [
               "chromiumHeadless"
             ],

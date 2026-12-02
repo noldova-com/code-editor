@@ -26,21 +26,25 @@ const ROW: string = "const value = 0; let other = 1;";
 const TIMEOUT: number = 120_000;
 const TO_END: string = "a scroll to the end";
 const BACK: string = "a scroll back to the start";
+const FIRST_SCREEN: string = "the first screen";
 
 describe("CodeTextComponent on a 64 MiB text", () => {
-  it("shows its first screen, and the screen a scroll to its end and back reaches, each within 100 ms, keeps a scroll frame's work within 16 ms and blocks the page for no scroll over 50 ms, each times the shared timing limit factor", async () => {
+  it("shows its first screen and the one a scroll to its end or back reaches within 100 ms, a scroll frame's work within 16 ms and no scroll task over 50 ms, times the limit factor", async () => {
     const rows: readonly string[] = Array.from({ length: Math.ceil(MEBIBYTES * 1024 * 1024 / (ROW.length + 1)) }, () => ROW);
     const text: string = ["line 0", ...rows, "last line"].join("\n");
     const factor: number = TimingLimit.factor;
-    const limit: number = SCREEN_BUDGET_MILLISECONDS * factor;
+    const rendered: ComponentFixture<CodeTextComponent>[] = [];
 
-    const opened: number = performance.now();
-    const fixture: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(text, null);
+    const first: StepMeasure = await LargeFileRun.measureAsync(FIRST_SCREEN, async () => {
+      const shown: ComponentFixture<CodeTextComponent> = CodeTextFixture.render(text, null);
+      const element: HTMLElement = shown.nativeElement;
+      rendered.push(shown);
+      element.style.setProperty("max-height", "10rem");
+      await shown.whenStable();
+      await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(element).some(t => t.text === "line 0"));
+    });
+    const fixture: ComponentFixture<CodeTextComponent> = rendered[0] ?? expect.unreachable("The text view did not render.");
     const host: HTMLElement = fixture.nativeElement;
-    host.style.setProperty("max-height", "10rem");
-    await fixture.whenStable();
-    await DomWait.untilAsync("the first line shows", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
-    const open: number = performance.now() - opened;
     const view: HTMLElement = host.querySelector<HTMLElement>(".nol-code-editor-scroller") ?? expect.unreachable("The text view has no scroller.");
     const frames: StepMeasure = await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, view, fixture);
     const end: StepMeasure = await LargeFileRun.measureAsync(TO_END, async () => {
@@ -51,10 +55,9 @@ describe("CodeTextComponent on a 64 MiB text", () => {
       view.scrollTop = 0;
       await DomWait.untilAsync("the first line shows again", () => TextRun.runsOf(host).some(t => t.text === "line 0"));
     });
-    const screens: readonly number[] = [open, end.milliseconds, back.milliseconds];
 
     expect(text.length).toBeGreaterThanOrEqual(MEBIBYTES * 1024 * 1024);
-    expect(screens.map(t => t < limit), `Milliseconds to the first screen, the end and back, at a limit of ${limit}: ${screens.map(t => Math.round(t)).join(", ")}`).toEqual([true, true, true]);
+    expect(StepBudget.overTotal([first, end, back], SCREEN_BUDGET_MILLISECONDS, factor), `Over the screen budget at a limit factor of ${factor}`).toEqual([]);
     expect(StepBudget.overBudget([frames, end, back], factor), `Over budget at a limit factor of ${factor}`).toEqual([]);
   }, TIMEOUT);
 });

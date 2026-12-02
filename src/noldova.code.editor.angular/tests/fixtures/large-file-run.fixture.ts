@@ -19,6 +19,8 @@ import { DomWait } from "./dom-wait.fixture.ts";
 import { EditorFixture } from "./editor.fixture.ts";
 import { RenderOptions } from "./render-options.fixture.ts";
 import { StepMeasure } from "./step-measure.fixture.ts";
+import { StepTrace } from "./step-trace.fixture.ts";
+import { TraceCpu } from "./trace-cpu.fixture.ts";
 
 export class LargeFileRun {
   public static readonly OPEN: string = "open with fromText";
@@ -49,6 +51,14 @@ export class LargeFileRun {
     return block.repeat(lines / LargeFileRun.BLOCK.length - 1) + LargeFileRun.BLOCK.slice(0, -1).join("\n") + "\nneedle();";
   }
 
+  public static measureOf(measures: readonly StepMeasure[], name: string): StepMeasure {
+    const measure: StepMeasure | undefined = measures.find(t => t.name === name);
+    if (Object.isUndefined(measure))
+      throw new Error(`The run measured no step named "${name}".`);
+
+    return measure;
+  }
+
   public static async measureAsync(name: string, work: () => Promise<void>): Promise<StepMeasure> {
     let longest: number = 0;
     const observer: PerformanceObserver = new PerformanceObserver(list => {
@@ -56,15 +66,27 @@ export class LargeFileRun {
         longest = Math.max(longest, entry.duration);
     });
     observer.observe({ type: "longtask" });
-    const start: number = performance.now();
-    await work();
-    const milliseconds: number = performance.now() - start;
-    await LargeFileRun.nextFrameAsync();
-    for (const entry of observer.takeRecords())
-      longest = Math.max(longest, entry.duration);
+    const trace: StepTrace = await StepTrace.startAsync();
+    let milliseconds: number = 0;
+    try {
+      const start: number = performance.now();
+      trace.markStart();
+      await work();
+      milliseconds = performance.now() - start;
+      trace.markStop();
+      await LargeFileRun.nextFrameAsync();
+      for (const entry of observer.takeRecords())
+        longest = Math.max(longest, entry.duration);
+    }
+    catch (error: unknown) {
+      observer.disconnect();
+      await trace.stopAsync();
+      throw error;
+    }
     observer.disconnect();
+    const cpu: TraceCpu = await trace.endAsync();
 
-    return new StepMeasure(name, milliseconds, longest);
+    return new StepMeasure(name, milliseconds, longest, cpu);
   }
 
   public static async plainAsync(lines: number): Promise<readonly StepMeasure[]> {
@@ -178,19 +200,33 @@ export class LargeFileRun {
     const tasks: PerformanceEntry[] = [];
     const observer: PerformanceObserver = new PerformanceObserver(list => tasks.push(...list.getEntries()));
     observer.observe({ type: "longtask" });
+    const trace: StepTrace = await StepTrace.startAsync();
     const start: number = performance.now();
-    view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
-    const copied: number = performance.now() - start;
-    await view.stableAsync();
-    await LargeFileRun.nextFrameAsync();
-    const settled: number = performance.now() - start;
-    tasks.push(...observer.takeRecords());
+    let copied: number = 0;
+    let settled: number = 0;
+    try {
+      trace.markStart();
+      view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      copied = performance.now() - start;
+      await view.stableAsync();
+      await LargeFileRun.nextFrameAsync();
+      settled = performance.now() - start;
+      trace.markStop();
+      tasks.push(...observer.takeRecords());
+    }
+    catch (error: unknown) {
+      observer.disconnect();
+      await trace.stopAsync();
+      throw error;
+    }
     observer.disconnect();
+    const traced: TraceCpu = await trace.endAsync();
     LargeFileRun.requireLength("The copy", data.getData(LargeFileRun.PLAIN_TEXT).length, length);
     const longest: number = Math.max(copied - written, ...tasks.map(t => t.startTime <= start && start < t.startTime + t.duration ? t.duration - written : t.duration));
 
-    return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest)),
-      new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written)];
+    return [new StepMeasure(LargeFileRun.COPY, selected.milliseconds + settled - written, Math.max(selected.longestTask, longest),
+      new TraceCpu(Math.max(selected.cpu.longestTask, Math.min(longest, traced.longestTask)), selected.cpu.total + traced.total)),
+    new StepMeasure(LargeFileRun.CLIPBOARD_WRITE, written, written, traced)];
   }
 
   private static async typeAsync(view: EditorFixture, keys: string): Promise<void> {
@@ -228,7 +264,7 @@ export class LargeFileRun {
     });
     LargeFileRun.requireLength("The keystrokes", view.document.length - before, LargeFileRun.PRESSES);
 
-    return new StepMeasure(name, slowest, measure.longestTask);
+    return new StepMeasure(name, slowest, measure.longestTask, measure.cpu, true);
   }
 
   public static async scrollFramesAsync(name: string, scroller: HTMLElement, fixture: ComponentFixture<unknown>): Promise<StepMeasure> {
@@ -247,7 +283,7 @@ export class LargeFileRun {
     });
     LargeFileRun.requireMoved(Math.round(scroller.scrollTop - before), LargeFileRun.SCROLL_FRAMES * LargeFileRun.SCROLL_STEP);
 
-    return new StepMeasure(name, slowest, measure.longestTask);
+    return new StepMeasure(name, slowest, measure.longestTask, measure.cpu, true);
   }
 
   private static required<T>(value: T | null): T {
