@@ -82,8 +82,13 @@ export class TextMateContributionTests {
     const firstMade: number = await PatternWatch.compiledWhileAsync(async () => {
       made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
     });
-    using first = Required.at(made, 0);
-    const firstCompiled: number = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
+    let firstCompiled: number = 0;
+    {
+      // The first tokenizer's line starts its warm-up of the rest, so it goes before the second is made, or that warm-up's
+      // compiles would count as the second's.
+      using first = Required.at(made, 0);
+      firstCompiled = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
+    }
     const secondMade: number = await PatternWatch.compiledWhileAsync(async () => {
       made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
     });
