@@ -23,15 +23,14 @@ import { ScopeRules } from "./scope-rules.js";
 
 export class TextMateTokenizer implements ILineTokenizer, Disposable {
   public readonly initialState: ITokenizerState = new TextMateState(null, Resources.themeName);
-  public readonly warmed: Promise<void>;
   private readonly primitive: ShikiPrimitive;
   private readonly options: CodeToTokensBaseOptions;
   private readonly warmup: PatternWarmup;
+  private warming: boolean = false;
 
   private constructor(primitive: ShikiPrimitive, grammar: string, lineLengthLimit: number, warmup: PatternWarmup) {
     this.primitive = primitive;
     this.warmup = warmup;
-    this.warmed = warmup.warmRestAsync();
     this.options = { lang: grammar, theme: Resources.themeName, tokenizeMaxLineLength: lineLengthLimit + 1, tokenizeTimeLimit: Resources.noTimeLimit };
   }
 
@@ -46,7 +45,12 @@ export class TextMateTokenizer implements ILineTokenizer, Disposable {
     return new TextMateTokenizer(primitive, grammar, lineLengthLimit, warmup);
   }
 
+  // Starts warming the rest with the first line, so it waits for the frame that draws the screen this line is in.
   public tokenizeLine(text: string, state: ITokenizerState): LineTokens {
+    if (!this.warming) {
+      this.warming = true;
+      void this.warmup.warmRestAsync();
+    }
     const grammarState: GrammarState | null = state instanceof TextMateState ? state.grammarState : null;
     const lines: ThemedToken[][] = codeToTokensBase(this.primitive, text, Object.isNull(grammarState) ? this.options : { ...this.options, grammarState });
     const end: GrammarState = Required.value(getLastGrammarState(this.primitive, lines));

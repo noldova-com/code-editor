@@ -14,6 +14,7 @@ import { type ITokenizerState, type LineTokens, Required } from "@noldova/code.e
 import { TextMateSettings, TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 
+import { PageFake } from "../fixtures/page.fixture.js";
 import { StaleState } from "../fixtures/stale-state.fixture.js";
 import { TextMateFixture } from "../fixtures/text-mate.fixture.js";
 import { Expect } from "../support/expect.js";
@@ -23,7 +24,7 @@ import { PatternWatch } from "../support/pattern-watch.js";
 export class TextMateTokenizerTests {
   @TestMethod
   public async givesEachPartOfALineItsTypeLeavingOperatorsAndPunctuationPlain(): Promise<void> {
-    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "ts");
+    using typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "ts");
     const text = "const answer = 42; if (/a+/.test(s)) return; // note";
 
     const tokens = typescript.tokenizeLine(text, typescript.initialState);
@@ -35,7 +36,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async carriesACommentThatCrossesLinesInTheStateBetweenThem(): Promise<void> {
-    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
+    using typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
 
     const first = typescript.tokenizeLine("let a = 1; /* open", typescript.initialState);
     const second = typescript.tokenizeLine("still */ let b = 3;", first.endState);
@@ -53,7 +54,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async carriesTheStateOfALineThatTakesLongerThanHalfASecondToTokenize(): Promise<void> {
-    const typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
+    using typescript = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "typescript");
     const now = Date.now.bind(Date);
     let reads = 0;
     Date.now = () => now() + 1000 * ++reads;
@@ -73,7 +74,7 @@ export class TextMateTokenizerTests {
 
   @TestMethod
   public async startsFromTheBeginningForAStateOfAnotherKindAndLeavesALinePastTheLengthLimitPlain(): Promise<void> {
-    const python = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "py");
+    using python = await TextMateFixture.tokenizerAsync(TextMateFixture.registries(), "py");
     const long = `x = "${"a".repeat(2001)}"`;
 
     const tokens = python.tokenizeLine("def f(): pass", new StaleState());
@@ -89,8 +90,8 @@ export class TextMateTokenizerTests {
     const registries = TextMateFixture.registries();
     registries.settings.setUserValues({ [TextMateSettings.lineLengthLimit.id]: 12, "[python]": { [TextMateSettings.lineLengthLimit.id]: 4 } });
 
-    const python = await TextMateFixture.tokenizerAsync(registries, "python");
-    const typescript = await TextMateFixture.tokenizerAsync(registries, "typescript");
+    using python = await TextMateFixture.tokenizerAsync(registries, "python");
+    using typescript = await TextMateFixture.tokenizerAsync(registries, "typescript");
 
     Expect.same([], python.tokenizeLine("def f(): pass", python.initialState).tokens.toArray());
     Expect.same([], typescript.tokenizeLine("const answer = 42;", typescript.initialState).tokens.toArray());
@@ -114,85 +115,40 @@ export class TextMateTokenizerTests {
   }
 
   @TestMethod
-  public async convertsAndRunsTheRootRulesPatternsBeforeItResolvesAndTheRestAfterSoItsLinesCompileNone(): Promise<void> {
+  public async convertsAndRunsTheRootRulesPatternsBeforeItResolvesSoATopLevelLineCompilesNoneAndALineEnteringDeeperRulesCompilesTheirs(): Promise<void> {
     const engine = createJavaScriptRegexEngine();
     const made: TextMateTokenizer[] = [];
     const compiledMaking: number = await PatternWatch.compiledWhileAsync(async () => {
       made.push(await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), engine));
     });
     using tokenizer = Required.at(made, 0);
-    const compiledAfter: number = await PatternWatch.compiledWhileAsync(() => tokenizer.warmed);
     let state: ITokenizerState = tokenizer.initialState;
 
-    const compiledTokenizing: number = PatternWatch.compiledWhile(() => {
-      for (const line of ["const value = 1;", "export function size(text: string): number {", "  return text.length; // note", "}"])
+    const compiledByLine: readonly number[] = ["value;", "export function size(text: string): number {", "  return text.length; // note", "}"].map(line =>
+      PatternWatch.compiledWhile(() => {
         state = tokenizer.tokenizeLine(line, state).endState;
-    });
+      }));
 
     Assert.isTrue(compiledMaking > 0);
-    Assert.isTrue(compiledAfter > 0);
-    Assert.areEqual(0, compiledTokenizing);
+    Assert.areEqual(0, Required.at(compiledByLine, 0));
+    Assert.isTrue(Required.at(compiledByLine, 1) > 0);
   }
 
   @TestMethod
-  public async warmsTheRestInASliceOfEachIdlePeriodForNoLongerThanItHasLeft(): Promise<void> {
-    let request: PromiseWithResolvers<IdleRequestCallback> = Promise.withResolvers<IdleRequestCallback>();
-    Reflect.set(globalThis, "requestIdleCallback", (callback: IdleRequestCallback): number => {
-      request.resolve(callback);
-
-      return 0;
-    });
-    Reflect.set(globalThis, "cancelIdleCallback", (): void => undefined);
+  public async startsWarmingTheRestOnlyOnceItTokenizesItsFirstLine(): Promise<void> {
+    const page = new PageFake();
     try {
       using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
-      const ended: Promise<null> = tokenizer.warmed.then(() => null);
-      let periods: number = 0;
+      const framesMade: number = page.frameRequests;
 
-      const compiledWhenIdle: number = await PatternWatch.compiledWhileAsync(async () => {
-        for (let idle: IdleRequestCallback | null = await request.promise; !Object.isNull(idle); idle = await Promise.race([request.promise, ended])) {
-          request = Promise.withResolvers<IdleRequestCallback>();
-          // The first period has more time than a slice, which ends it; each later one has time for a few steps.
-          let left: number = periods === 0 ? Infinity : 3;
-          idle({ didTimeout: false, timeRemaining: () => left-- });
-          periods++;
-        }
-      });
+      tokenizer.tokenizeLine("value;", tokenizer.initialState);
+      tokenizer.tokenizeLine("value;", tokenizer.initialState);
 
-      Assert.isTrue(compiledWhenIdle > 0);
-      Assert.isTrue(periods > 1);
+      Assert.areEqual(0, framesMade);
+      Assert.areEqual(1, page.frameRequests);
     } finally {
-      Reflect.deleteProperty(globalThis, "requestIdleCallback");
-      Reflect.deleteProperty(globalThis, "cancelIdleCallback");
+      page.restore();
     }
-  }
-
-  @TestMethod
-  public async givesUpItsWaitForAnIdlePeriodOnceDisposed(): Promise<void> {
-    const cancelled: number[] = [];
-    Reflect.set(globalThis, "requestIdleCallback", (): number => 7);
-    Reflect.set(globalThis, "cancelIdleCallback", (request: number): void => { cancelled.push(request); });
-    try {
-      const tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
-
-      tokenizer[Symbol.dispose]();
-      await tokenizer.warmed;
-
-      Expect.same([7], cancelled);
-    } finally {
-      Reflect.deleteProperty(globalThis, "requestIdleCallback");
-      Reflect.deleteProperty(globalThis, "cancelIdleCallback");
-    }
-  }
-
-  @TestMethod
-  public async convertsNoMorePatternsOnceDisposed(): Promise<void> {
-    const engine = createJavaScriptRegexEngine();
-    const tokenizer: TextMateTokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), engine);
-
-    tokenizer[Symbol.dispose]();
-    const compiledAfter: number = await PatternWatch.compiledWhileAsync(() => tokenizer.warmed);
-
-    Assert.areEqual(0, compiledAfter);
   }
 
   private static typeOf(text: string, tokens: LineTokens, part: string): string | null {

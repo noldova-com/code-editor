@@ -19,7 +19,6 @@ export class Resources {
   public static readonly patternCacheLimit: number = 10000;
   public static readonly noTimeLimit: number = 0;
   public static readonly warmupJobName: string = "TextMate pattern warmup";
-  public static readonly idleCallback: string = "requestIdleCallback";
   public static readonly includeKey: string = "include";
   public static readonly patternsKey: string = "patterns";
   public static readonly matchKey: string = "match";

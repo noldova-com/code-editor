@@ -12,6 +12,7 @@ import "@noldova/context.core";
 
 import { type IBackgroundJob, Required, SlicedRunner } from "@noldova/code.editor";
 
+import { GrammarRule } from "../models/grammar-rule.js";
 import { Resources } from "../resources.js";
 
 // Converts each pattern of a grammar to the engine's regular expression and runs it twice, each time on a new string so the scanner cannot reuse its
@@ -45,15 +46,22 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
     return new SlicedRunner().runAsync(this, until);
   }
 
-  // Warms the rest in the page's idle periods, a slice of each for no longer than the period has left, so it gives way to frames and the page's own
-  // work; where the page can't tell when it is idle, in slices from the next task.
+  // Warms the rest once the page has drawn its next frame, so the screen being drawn goes first: in the page's idle
+  // periods, a slice of each for no longer than the period has left, so it gives way to frames and the page's own work; where the page can't tell
+  // when it is idle, in slices from the next task. Once stopped, it gives up the wait it is in.
   public async warmRestAsync(): Promise<void> {
-    if (!(Resources.idleCallback in globalThis)) {
-      await new Promise<void>(resolve => {
-        const timer: ReturnType<typeof setTimeout> = setTimeout(resolve);
-        this.cancel = () => { clearTimeout(timer); resolve(); };
-      });
-      if (!this.stopped)
+    if (Object.isFunction(globalThis.requestAnimationFrame) && Object.isNull(await this.waitAsync<number>(resolve => {
+      const request: number = requestAnimationFrame(resolve);
+
+      return () => cancelAnimationFrame(request);
+    })))
+      return;
+    if (!Object.isFunction(globalThis.requestIdleCallback)) {
+      if (!Object.isNull(await this.waitAsync<boolean>(resolve => {
+        const timer: ReturnType<typeof setTimeout> = setTimeout(() => resolve(true));
+
+        return () => clearTimeout(timer);
+      })))
         await this.warmAsync(this.count);
 
       return;
@@ -62,9 +70,10 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
     const steps: Generator<void, void, void> = this.steps(this.count);
     let done: boolean = false;
     while (!done) {
-      const deadline: IdleDeadline | null = await new Promise<IdleDeadline | null>(resolve => {
+      const deadline: IdleDeadline | null = await this.waitAsync<IdleDeadline>(resolve => {
         const request: number = requestIdleCallback(resolve);
-        this.cancel = () => { cancelIdleCallback(request); resolve(null); };
+
+        return () => cancelIdleCallback(request);
       });
       if (Object.isNull(deadline))
         return;
@@ -95,6 +104,17 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
     this.cancel();
   }
 
+  // Waits for what the request asks the page for, or, once stopped, gives the request up and ends with null.
+  private waitAsync<T>(request: (resolve: (value: T) => void) => () => void): Promise<T | null> {
+    return new Promise<T | null>(resolve => {
+      const cancel: () => void = request(resolve);
+      this.cancel = () => {
+        cancel();
+        resolve(null);
+      };
+    });
+  }
+
   private convert(pattern: string): PatternScanner | null {
     try {
       return this.engine.createScanner([pattern]);
@@ -113,14 +133,14 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
   private static levelsOf(languages: readonly LanguageRegistration[], root: LanguageRegistration | undefined): string[][] {
     const levels: string[][] = [];
     const seen: Set<object> = new Set<object>();
-    let current: [unknown, LanguageRegistration][] = Object.isUndefined(root) ? [] : [[{ patterns: root.patterns }, root]];
+    let current: GrammarRule[] = Object.isUndefined(root) ? [] : [new GrammarRule({ patterns: root.patterns }, root)];
     let carried: string[] = [];
     while (current.length > 0 || carried.length > 0) {
       const level: string[] = carried;
-      const deeper: [unknown, LanguageRegistration][] = [];
+      const deeper: GrammarRule[] = [];
       carried = [];
       for (let index: number = 0; index < current.length; index++) {
-        const [rule, language] = Required.at(current, index);
+        const { rule, language } = Required.at(current, index);
         if (!Object.isObject(rule) || seen.has(rule))
           continue;
         seen.add(rule);
@@ -128,7 +148,7 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
         const include: unknown = fields.get(Resources.includeKey);
         if (Object.isString(include))
           current.push(...PatternWarmup.included(include, language, languages, root));
-        const inside: [unknown, LanguageRegistration][] = PatternWarmup.listOf(fields.get(Resources.patternsKey)).map(t => [t, language]);
+        const inside: GrammarRule[] = PatternWarmup.listOf(fields.get(Resources.patternsKey)).map(t => new GrammarRule(t, language));
         level.push(...PatternWarmup.patternsOf({ match: fields.get(Resources.matchKey), begin: fields.get(Resources.beginKey) }));
         if (Object.isString(fields.get(Resources.beginKey))) {
           carried.push(...PatternWarmup.patternsOf({ end: fields.get(Resources.endKey), while: fields.get(Resources.whileKey) }));
@@ -145,7 +165,7 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
 
   // The rule an include names: one of its grammar's repository, its grammar, the root grammar, or another grammar or one of its repository.
   private static included(include: string, language: LanguageRegistration, languages: readonly LanguageRegistration[], root: LanguageRegistration | undefined):
-    [unknown, LanguageRegistration][] {
+    GrammarRule[] {
     const at: number = include.indexOf(Resources.repositoryMark);
     const scope: string = at < 0 ? include : include.slice(0, at);
     const target: LanguageRegistration | undefined = scope === Resources.emptyText || scope === Resources.selfInclude ? language
@@ -153,7 +173,7 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
     if (Object.isUndefined(target))
       return [];
 
-    return [[at < 0 ? { patterns: target.patterns } : target.repository?.[include.slice(at + 1)], target]];
+    return [new GrammarRule(at < 0 ? { patterns: target.patterns } : target.repository?.[include.slice(at + 1)], target)];
   }
 
   private static listOf(value: unknown): readonly unknown[] {

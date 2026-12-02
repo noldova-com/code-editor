@@ -83,7 +83,7 @@ export class TextMateContributionTests {
       made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
     });
     using first = Required.at(made, 0);
-    await first.warmed;
+    const firstCompiled: number = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
     const secondMade: number = await PatternWatch.compiledWhileAsync(async () => {
       made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
     });
@@ -92,6 +92,7 @@ export class TextMateContributionTests {
     const secondCompiled: number = PatternWatch.compiledWhile(() => second.tokenizeLine("const a = 1;", second.initialState));
 
     Assert.isTrue(firstMade > 0);
+    Assert.isTrue(firstCompiled > 0);
     Assert.areEqual(0, secondMade);
     Assert.areEqual(0, secondCompiled);
   }
