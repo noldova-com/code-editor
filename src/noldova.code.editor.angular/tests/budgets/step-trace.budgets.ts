@@ -24,7 +24,7 @@ const DISPATCHED: readonly string[] = ["copy", "keydown", "scroll"];
 
 describe("StepTrace", () => {
   it("measures the CPU time of the page's busiest main-thread task and the total of its tasks in the timed wait", async () => {
-    const spinTask: BusyTask = BusyTask.calibrate(SPIN);
+    const spinTask: BusyTask = await BusyTask.calibrateAsync(SPIN);
     const idle: StepTrace = await StepTrace.startAsync();
     idle.markStart();
     idle.markStop();
@@ -43,8 +43,8 @@ describe("StepTrace", () => {
   });
 
   it("totals a step's CPU time over its timed wait through LargeFileRun, and leaves out a busy frame after it", async () => {
-    const spinTask: BusyTask = BusyTask.calibrate(SPIN);
-    const busyTask: BusyTask = BusyTask.calibrate(BUSY);
+    const spinTask: BusyTask = await BusyTask.calibrateAsync(SPIN);
+    const busyTask: BusyTask = await BusyTask.calibrateAsync(BUSY);
     const tasks: StepMeasure = await LargeFileRun.measureAsync("three busy tasks", async () => {
       for (let task: number = 0; task < SPINS; task += 1)
         await spinTask.runInTaskAsync();
@@ -62,7 +62,7 @@ describe("StepTrace", () => {
   });
 
   it("carries a busy task's CPU time into the step it ran in, through the copy's and the keystroke and scroll frames' own measuring", async () => {
-    const busyTask: BusyTask = BusyTask.calibrate(BUSY);
+    const busyTask: BusyTask = await BusyTask.calibrateAsync(BUSY);
     const listener: (event: Event) => void = event => busyTask.runOnUntrusted(event);
     for (const type of DISPATCHED)
       document.addEventListener(type, listener, true);
