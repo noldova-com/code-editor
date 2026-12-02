@@ -6,10 +6,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { StepTrace } from "./step-trace.fixture.ts";
+
 export class BusyTask {
   private static readonly CALIBRATION_MILLISECONDS: number = 10;
-  private static readonly CALIBRATION_RUNS: number = 5;
-  private static readonly FIRST_ROUNDS: number = 1000;
+  private static readonly CALIBRATION_RUNS: number = 3;
+  private static readonly FIRST_ROUNDS: number = 100_000;
+  private static readonly MOST_ROUNDS: number = 2 ** 27;
   private static readonly MODULUS: number = 1_000_003;
 
   public readonly spun: Set<string> = new Set<string>();
@@ -20,17 +23,15 @@ export class BusyTask {
     this.rounds = rounds;
   }
 
-  public get total(): number {
-    return this.sum;
-  }
-
-  public static calibrate(milliseconds: number): BusyTask {
+  public static async calibrateAsync(milliseconds: number): Promise<BusyTask> {
     let rounds: number = BusyTask.FIRST_ROUNDS;
-    while (BusyTask.timeOf(rounds) < BusyTask.CALIBRATION_MILLISECONDS)
+    let fastest: number = await BusyTask.fastestCpuAsync(rounds);
+    while (fastest < BusyTask.CALIBRATION_MILLISECONDS) {
       rounds *= 2;
-    let fastest: number = Number.POSITIVE_INFINITY;
-    for (let run: number = 0; run < BusyTask.CALIBRATION_RUNS; run += 1)
-      fastest = Math.min(fastest, BusyTask.timeOf(rounds));
+      if (rounds > BusyTask.MOST_ROUNDS)
+        throw new Error(`The trace read ${fastest} ms of CPU time for ${rounds / 2} rounds of work, so the work can't be sized by it.`);
+      fastest = await BusyTask.fastestCpuAsync(rounds);
+    }
 
     return new BusyTask(Math.ceil(rounds * milliseconds / fastest));
   }
@@ -47,20 +48,28 @@ export class BusyTask {
   }
 
   public runInTaskAsync(): Promise<void> {
+    return BusyTask.inTaskAsync(() => this.run());
+  }
+
+  private static async fastestCpuAsync(rounds: number): Promise<number> {
+    let fastest: number = Number.POSITIVE_INFINITY;
+    for (let run: number = 0; run < BusyTask.CALIBRATION_RUNS; run += 1) {
+      const trace: StepTrace = await StepTrace.startAsync();
+      await BusyTask.inTaskAsync(() => BusyTask.work(rounds));
+      fastest = Math.min(fastest, await trace.endAsync());
+    }
+
+    return fastest;
+  }
+
+  private static inTaskAsync(work: () => void): Promise<void> {
     const done: PromiseWithResolvers<void> = Promise.withResolvers<void>();
     setTimeout(() => {
-      this.run();
+      work();
       done.resolve();
     });
 
     return done.promise;
-  }
-
-  private static timeOf(rounds: number): number {
-    const start: number = performance.now();
-    BusyTask.work(rounds);
-
-    return performance.now() - start;
   }
 
   private static work(rounds: number): number {

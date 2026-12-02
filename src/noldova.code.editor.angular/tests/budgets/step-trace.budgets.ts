@@ -21,7 +21,7 @@ const DISPATCHED: readonly string[] = ["copy", "keydown", "scroll"];
 
 describe("StepTrace", () => {
   it("measures the CPU time of the page's busiest main-thread task", async () => {
-    const busyTask: BusyTask = BusyTask.calibrate(BUSY);
+    const busyTask: BusyTask = await BusyTask.calibrateAsync(BUSY);
     const idle: StepTrace = await StepTrace.startAsync();
     const quiet: number = await idle.endAsync();
     const trace: StepTrace = await StepTrace.startAsync();
@@ -33,7 +33,7 @@ describe("StepTrace", () => {
   });
 
   it("carries a busy task's CPU time into the step it ran in, through the copy's and the keystroke and scroll frames' own measuring", async () => {
-    const busyTask: BusyTask = BusyTask.calibrate(BUSY);
+    const busyTask: BusyTask = await BusyTask.calibrateAsync(BUSY);
     const listener: (event: Event) => void = event => busyTask.runOnUntrusted(event);
     for (const type of DISPATCHED)
       document.addEventListener(type, listener, true);
