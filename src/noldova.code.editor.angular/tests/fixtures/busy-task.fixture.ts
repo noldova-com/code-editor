@@ -55,8 +55,10 @@ export class BusyTask {
     let fastest: number = Number.POSITIVE_INFINITY;
     for (let run: number = 0; run < BusyTask.CALIBRATION_RUNS; run += 1) {
       const trace: StepTrace = await StepTrace.startAsync();
+      trace.markStart();
       await BusyTask.inTaskAsync(() => BusyTask.work(rounds));
-      fastest = Math.min(fastest, await trace.endAsync());
+      trace.markStop();
+      fastest = Math.min(fastest, (await trace.endAsync()).longestTask);
     }
 
     return fastest;
