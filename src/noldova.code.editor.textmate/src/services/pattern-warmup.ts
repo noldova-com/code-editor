@@ -12,6 +12,7 @@ import "@noldova/context.core";
 
 import { type IBackgroundJob, Required, SlicedRunner } from "@noldova/code.editor";
 
+import type { IPageScheduler } from "../interfaces/i-page-scheduler.js";
 import { GrammarRule } from "../models/grammar-rule.js";
 import { Resources } from "../resources.js";
 
@@ -26,12 +27,14 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
   public readonly rootCount: number;
   private readonly engine: RegexEngine;
   private readonly patterns: readonly string[];
+  private readonly page: IPageScheduler;
   private next: number = 0;
   private stopped: boolean = false;
   private cancel: () => void = () => undefined;
 
-  public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[], grammar: string) {
+  public constructor(engine: RegexEngine, languages: readonly LanguageRegistration[], grammar: string, page: IPageScheduler = globalThis) {
     this.engine = engine;
+    this.page = page;
     const levels: string[][] = PatternWarmup.levelsOf(languages, languages.find(t => t.name === grammar));
     this.rootCount = PatternWarmup.withVariants(levels.slice(0, 1).flat()).length;
     this.patterns = PatternWarmup.withVariants([...levels.flat(), ...PatternWarmup.patternsOf(languages)]);
@@ -50,13 +53,15 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
   // periods, a slice of each for no longer than the period has left, so it gives way to frames and the page's own work; where the page can't tell
   // when it is idle, in slices from the next task. Once stopped, it gives up the wait it is in.
   public async warmRestAsync(): Promise<void> {
-    if (Object.isFunction(globalThis.requestAnimationFrame) && Object.isNull(await this.waitAsync<number>(resolve => {
-      const request: number = requestAnimationFrame(resolve);
+    const page: IPageScheduler = this.page;
+    const { requestAnimationFrame: requestFrame, cancelAnimationFrame: cancelFrame, requestIdleCallback: requestIdle, cancelIdleCallback: cancelIdle } = page;
+    if (!Object.isUndefined(requestFrame) && !Object.isUndefined(cancelFrame) && Object.isNull(await this.waitAsync<number>(resolve => {
+      const request: number = requestFrame.call(page, resolve);
 
-      return () => cancelAnimationFrame(request);
+      return () => cancelFrame.call(page, request);
     })))
       return;
-    if (!Object.isFunction(globalThis.requestIdleCallback)) {
+    if (Object.isUndefined(requestIdle) || Object.isUndefined(cancelIdle)) {
       if (!Object.isNull(await this.waitAsync<boolean>(resolve => {
         const timer: ReturnType<typeof setTimeout> = setTimeout(() => resolve(true));
 
@@ -71,16 +76,16 @@ export class PatternWarmup implements IBackgroundJob<number, void> {
     let done: boolean = false;
     while (!done) {
       const deadline: IdleDeadline | null = await this.waitAsync<IdleDeadline>(resolve => {
-        const request: number = requestIdleCallback(resolve);
+        const request: number = requestIdle.call(page, resolve);
 
-        return () => cancelIdleCallback(request);
+        return () => cancelIdle.call(page, request);
       });
       if (Object.isNull(deadline))
         return;
-      const end: number = performance.now() + Resources.warmupSliceMilliseconds;
+      const end: number = this.page.performance.now() + Resources.warmupSliceMilliseconds;
       do
         done = steps.next().done === true;
-      while (!done && deadline.timeRemaining() > 0 && performance.now() < end);
+      while (!done && deadline.timeRemaining() > 0 && this.page.performance.now() < end);
     }
   }
 

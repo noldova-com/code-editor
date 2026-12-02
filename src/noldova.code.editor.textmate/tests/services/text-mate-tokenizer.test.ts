@@ -11,7 +11,8 @@ import "@noldova/context.core";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { type ITokenizerState, type LineTokens, Required } from "@noldova/code.editor";
-import { TextMateSettings, TextMateTokenizer } from "@noldova/code.editor.textmate";
+import { TextMateSettings } from "@noldova/code.editor.textmate";
+import { TextMateTokenizer } from "@noldova/code.editor.textmate/services/text-mate-tokenizer.js";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 
 import { PageFake } from "../fixtures/page.fixture.js";
@@ -137,18 +138,27 @@ export class TextMateTokenizerTests {
   @TestMethod
   public async startsWarmingTheRestOnlyOnceItTokenizesItsFirstLine(): Promise<void> {
     const page = new PageFake();
-    try {
-      using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine());
-      const framesMade: number = page.frameRequests;
+    using tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine(), undefined,
+      undefined, page);
+    const framesMade: number = page.frameRequests;
 
-      tokenizer.tokenizeLine("value;", tokenizer.initialState);
-      tokenizer.tokenizeLine("value;", tokenizer.initialState);
+    tokenizer.tokenizeLine("value;", tokenizer.initialState);
+    tokenizer.tokenizeLine("value;", tokenizer.initialState);
 
-      Assert.areEqual(0, framesMade);
-      Assert.areEqual(1, page.frameRequests);
-    } finally {
-      page.restore();
-    }
+    Assert.areEqual(0, framesMade);
+    Assert.areEqual(1, page.frameRequests);
+  }
+
+  @TestMethod
+  public async stopsWarmingTheRestOnceDisposed(): Promise<void> {
+    const page = new PageFake();
+    const tokenizer = await TextMateTokenizer.createAsync("typescript", () => import("@shikijs/langs/typescript"), createJavaScriptRegexEngine(), undefined,
+      undefined, page);
+    tokenizer.tokenizeLine("value;", tokenizer.initialState);
+
+    tokenizer[Symbol.dispose]();
+
+    Expect.same([1], page.cancelledFrames);
   }
 
   private static typeOf(text: string, tokens: LineTokens, part: string): string | null {

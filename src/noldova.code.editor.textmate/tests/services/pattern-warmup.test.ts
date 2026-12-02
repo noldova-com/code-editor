@@ -138,81 +138,67 @@ export class PatternWarmupTests {
   @TestMethod
   public async waitsForThePagesNextFrameBeforeItAsksForAnIdlePeriod(): Promise<void> {
     const page = new PageFake();
-    try {
-      const engine = new RecordingEngine();
-      const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
+    const engine = new RecordingEngine();
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm", page);
 
-      const rest: Promise<void> = warmup.warmRestAsync();
-      const idleBeforeTheFrame: number = page.idleRequests;
-      page.drawFrame();
-      await page.idleUntilAsync(rest, PageFake.deadline(() => 50));
+    const rest: Promise<void> = warmup.warmRestAsync();
+    const idleBeforeTheFrame: number = page.idleRequests;
+    page.drawFrame();
+    await page.idleUntilAsync(rest, PageFake.deadline(() => 50));
 
-      Assert.areEqual(0, idleBeforeTheFrame);
-      Assert.areEqual(14, engine.scanned.length);
-    } finally {
-      page.restore();
-    }
+    Assert.areEqual(0, idleBeforeTheFrame);
+    Assert.areEqual(14, engine.scanned.length);
   }
 
   @TestMethod
   public async warmsInASliceOfEachIdlePeriodThatEndsOnceItsTimeOrFiveMillisecondsHavePassed(): Promise<void> {
     const page = new PageFake();
-    const now: () => number = performance.now.bind(performance);
-    try {
-      const engine = new RecordingEngine();
-      const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
-      const rest: Promise<void> = warmup.warmRestAsync();
-      page.drawFrame();
+    const engine = new RecordingEngine();
+    const warmup = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm", page);
+    const rest: Promise<void> = warmup.warmRestAsync();
+    page.drawFrame();
 
-      let reads: number = 0;
-      (await page.nextIdleAsync())(PageFake.deadline(() => {
-        reads++;
+    let reads: number = 0;
+    (await page.nextIdleAsync())(PageFake.deadline(() => {
+      reads++;
 
-        return 0;
-      }));
-      const second: IdleRequestCallback = await page.nextIdleAsync();
-      const afterAnEndedPeriod: readonly string[] = [...engine.scanned, ...engine.searched];
-      let clock: number = 0;
-      performance.now = () => clock += 3;
-      second(PageFake.deadline(() => 50));
-      const third: IdleRequestCallback = await page.nextIdleAsync();
-      performance.now = now;
-      const afterFiveMilliseconds: readonly string[] = [...engine.scanned, ...engine.searched];
-      third(PageFake.deadline(() => 50));
-      await page.idleUntilAsync(rest, PageFake.deadline(() => 50));
+      return 0;
+    }));
+    const second: IdleRequestCallback = await page.nextIdleAsync();
+    const afterAnEndedPeriod: readonly string[] = [...engine.scanned, ...engine.searched];
+    let clock: number = 0;
+    page.now = () => clock += 3;
+    second(PageFake.deadline(() => 50));
+    const third: IdleRequestCallback = await page.nextIdleAsync();
+    const afterFiveMilliseconds: readonly string[] = [...engine.scanned, ...engine.searched];
+    page.now = () => 0;
+    third(PageFake.deadline(() => 50));
+    await page.idleUntilAsync(rest, PageFake.deadline(() => 50));
 
-      Assert.areEqual(1, reads);
-      Expect.same(["a+"], afterAnEndedPeriod);
-      Expect.same(["a+", "(['\"])", "a+", "a+"], afterFiveMilliseconds);
-      Assert.areEqual(14, engine.scanned.length);
-    } finally {
-      performance.now = now;
-      page.restore();
-    }
+    Assert.areEqual(1, reads);
+    Expect.same(["a+"], afterAnEndedPeriod);
+    Expect.same(["a+", "(['\"])", "a+", "a+"], afterFiveMilliseconds);
+    Assert.areEqual(14, engine.scanned.length);
   }
 
   @TestMethod
   public async givesUpItsWaitForAFrameOrAnIdlePeriodOnceStopped(): Promise<void> {
     const page = new PageFake();
-    try {
-      const engine = new RecordingEngine();
-      const beforeTheFrame = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
-      const firstRest: Promise<void> = beforeTheFrame.warmRestAsync();
-      beforeTheFrame.stop();
-      await firstRest;
-      const beforeAnIdlePeriod = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm");
-      const secondRest: Promise<void> = beforeAnIdlePeriod.warmRestAsync();
-      page.drawFrame();
-      await page.nextIdleAsync();
-      beforeAnIdlePeriod.stop();
-      await secondRest;
+    const engine = new RecordingEngine();
+    const beforeTheFrame = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm", page);
+    const firstRest: Promise<void> = beforeTheFrame.warmRestAsync();
+    beforeTheFrame.stop();
+    await firstRest;
+    const beforeAnIdlePeriod = new PatternWarmup(engine, [PatternWarmupTests.LANGUAGE, PatternWarmupTests.OTHER], "warm", page);
+    const secondRest: Promise<void> = beforeAnIdlePeriod.warmRestAsync();
+    page.drawFrame();
+    await page.nextIdleAsync();
+    beforeAnIdlePeriod.stop();
+    await secondRest;
 
-      Expect.same([1], page.cancelledFrames);
-      Expect.same([1], page.cancelledIdles);
-      Expect.same([], engine.scanned);
-    } finally {
-      page.restore();
-    }
+    Expect.same([1], page.cancelledFrames);
+    Expect.same([1], page.cancelledIdles);
+    Expect.same([], engine.scanned);
   }
 
   @TestMethod

@@ -15,6 +15,7 @@ import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { type ILineTokenizer, type ITokenizerState, LineToken, LineTokens, Required } from "@noldova/code.editor";
 
+import type { IPageScheduler } from "../interfaces/i-page-scheduler.js";
 import type { ScopeRule } from "../models/scope-rule.js";
 import { TextMateState } from "../models/text-mate-state.js";
 import { Resources } from "../resources.js";
@@ -35,11 +36,11 @@ export class TextMateTokenizer implements ILineTokenizer, Disposable {
   }
 
   public static async createAsync(grammar: string, load: LanguageInput, engine: RegexEngine, rules: IReadOnlyList<ScopeRule> = ScopeRules.defaults,
-    lineLengthLimit: number = Resources.lineLengthLimit): Promise<TextMateTokenizer> {
+    lineLengthLimit: number = Resources.lineLengthLimit, page: IPageScheduler = globalThis): Promise<TextMateTokenizer> {
     const primitive: ShikiPrimitive = createShikiPrimitive({ engine, themes: [ScopeRules.themeOf(rules)] });
     const languages: LanguageRegistration[] = await resolveLangs([load]);
     await primitive.loadLanguage(languages);
-    const warmup: PatternWarmup = new PatternWarmup(engine, languages, grammar);
+    const warmup: PatternWarmup = new PatternWarmup(engine, languages, grammar, page);
     await warmup.warmAsync(warmup.rootCount);
 
     return new TextMateTokenizer(primitive, grammar, lineLengthLimit, warmup);
