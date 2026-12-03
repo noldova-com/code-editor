@@ -357,6 +357,20 @@ export declare class TextMateTokenizer implements ILineTokenizer, Disposable {
   readonly initialState: ITokenizerState;
   /**
    * Loads a grammar, and the grammars it embeds, and makes its tokenizer.
+   * It has the engine convert each of the grammars' patterns and run it
+   * twice, with `\A` and `\G` also standing in for a character no text
+   * holds, as the grammar matches them, a conversion or a pattern's runs at
+   * a time, so a line finds the patterns it reaches ready rather than
+   * holding the page while they convert and compile. It resolves once the
+   * patterns the grammar's root rules reach are warm, warmed in slices of
+   * 5 ms or more, each its own task; a line that enters deeper rules before
+   * the rest is warm compiles their patterns itself. Once the tokenizer has
+   * tokenized its first line and the page has drawn its next frame, the one
+   * that shows that line, it warms the rest, the rules a line enters first
+   * before those it enters deeper, in a slice of each of the page's idle
+   * periods that ends once 5 ms or the period has passed, or in slices from
+   * the next task where the page can't tell when it is idle; disposing the
+   * tokenizer stops it. A pattern the engine refuses is passed over.
    *
    * @param grammar The name the loaded grammar registers under.
    * @param load The grammar, or what loads it.

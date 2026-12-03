@@ -12,11 +12,12 @@ import { Dictionary, type IReadOnlyList, List } from "@noldova/context.collectio
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { CoreSettings, EditorRegistries, type ILanguageDefinition, LanguageDefinition, Required } from "@noldova/code.editor";
-import { ScopeRule, ScopeRules, TextMateContribution, type TextMateGrammar, TextMateGrammarMissingException, TextMateHighlighter, TextMateLanguages, TextMateOptions, TextMateSettings }
-  from "@noldova/code.editor.textmate";
+import { ScopeRule, ScopeRules, TextMateContribution, type TextMateGrammar, TextMateGrammarMissingException, TextMateHighlighter, TextMateLanguages, TextMateOptions, TextMateSettings,
+  TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { PatternCache } from "@noldova/code.editor.textmate/services/pattern-cache.js";
 
 import { PlainHighlighter } from "../fixtures/plain-highlighter.fixture.js";
+import { TextMateFixture } from "../fixtures/text-mate.fixture.js";
 import { Expect } from "../support/expect.js";
 import { PatternWatch } from "../support/pattern-watch.js";
 
@@ -61,7 +62,7 @@ export class TextMateContributionTests {
     const rules: IReadOnlyList<ScopeRule> = new List([...ScopeRules.defaults, new ScopeRule(new List(["storage.type"]), "keyword.declaration", new List(["readonly"]))]);
     registries.add(new TextMateContribution(new TextMateOptions(TextMateLanguages.definitions.where(t => t.id !== "makefile").toList(), undefined, rules)));
     const typescript = Required.value(registries.languages.find("typescript"));
-    const tokenizer = Required.value(await registries.highlighters.tokenizerAsync(typescript));
+    using tokenizer = TextMateFixture.textMate(await registries.highlighters.tokenizerAsync(typescript));
     const tokens = tokenizer.tokenizeLine("const a = 1;", tokenizer.initialState);
 
     Assert.areEqual(null, registries.languages.named("make"));
@@ -77,20 +78,35 @@ export class TextMateContributionTests {
     const registries = TextMateContributionTests.registries();
     const typescript = Required.value(registries.languages.find("typescript"));
     const highlighter = new TextMateHighlighter(TextMateLanguages.grammars);
-    const first = await highlighter.createAsync(typescript, registries);
-    const second = await highlighter.createAsync(typescript, registries);
+    const made: TextMateTokenizer[] = [];
+    const firstMade: number = await PatternWatch.compiledWhileAsync(async () => {
+      made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
+    });
+    let firstCompiled: number = 0;
+    {
+      // The first tokenizer's line starts its warm-up of the rest, so it goes before the second is made, or that warm-up's
+      // compiles would count as the second's.
+      using first = Required.at(made, 0);
+      firstCompiled = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
+    }
+    const secondMade: number = await PatternWatch.compiledWhileAsync(async () => {
+      made.push(TextMateFixture.textMate(await highlighter.createAsync(typescript, registries)));
+    });
+    using second = Required.at(made, 1);
 
-    const firstCompiled: number = PatternWatch.compiledWhile(() => first.tokenizeLine("const a = 1;", first.initialState));
     const secondCompiled: number = PatternWatch.compiledWhile(() => second.tokenizeLine("const a = 1;", second.initialState));
 
-    Expect.same([true, 0], [firstCompiled > 0, secondCompiled]);
+    Assert.isTrue(firstMade > 0);
+    Assert.isTrue(firstCompiled > 0);
+    Assert.areEqual(0, secondMade);
+    Assert.areEqual(0, secondCompiled);
   }
 
   @TestMethod
   public async compilesOnePatternForEachHeredocDelimiterAndTheGrammarsOwnPatternsOnce(): Promise<void> {
     const registries = TextMateContributionTests.registries();
     const shell = Required.value(registries.languages.find("shellscript"));
-    const tokenizer = await new TextMateHighlighter(TextMateLanguages.grammars).createAsync(shell, registries);
+    using tokenizer = TextMateFixture.textMate(await new TextMateHighlighter(TextMateLanguages.grammars).createAsync(shell, registries));
     let state = tokenizer.initialState;
     const tokenize = (from: number, to: number): void => {
       for (let heredoc: number = from; heredoc < to; heredoc++)
