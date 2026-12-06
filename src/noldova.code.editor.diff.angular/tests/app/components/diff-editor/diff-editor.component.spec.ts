@@ -15,7 +15,7 @@ import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEdit
 import { DiffSide } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 
 import { DiffEditorComponent } from "../../../../src/app/components/diff-editor/diff-editor.component.ts";
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
@@ -106,6 +106,20 @@ describe(DiffEditorComponent.name, () => {
     expect([edge(left, 1), edge(right, 1), edge(right, 2), edge(left, 0), edge(left, 2)]).toEqual([[0, 0.188, 0, removed], [0, 0.188, 0, added], [0, 0.188, 0, added], [], []]);
     expect([numberColor(left, 1), numberColor(right, 1), numberColor(right, 2), numberColor(left, 0) === removed, numberColor(right, 0) === added]).toEqual([removed, added, added, false, false]);
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
+  });
+
+  it("shows a changed line's sign when the system forces its colors", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nc", DiffLayout.SideBySide);
+    const signs = (): string[] => [view.pane(0), view.pane(1)].map(t => view.all(t, DiffSelectors.sign)[1] ?? t).map(t => `${getComputedStyle(t).display} ${t.textContent ?? ""}`);
+    const plain: readonly string[] = signs();
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    try {
+      await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
+
+      expect([plain, signs()]).toEqual([["none -", "none +"], ["inline-block -", "inline-block +"]]);
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
   });
 
   it("scrolls the two sides together, either way", async () => {
