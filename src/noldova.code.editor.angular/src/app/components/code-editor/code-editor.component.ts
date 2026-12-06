@@ -786,7 +786,8 @@ export class CodeEditorComponent {
   }
 
   private measureViewport(scroller: HTMLDivElement): void {
-    this.blockInset = parseFloat(getComputedStyle(this.sizer().nativeElement).paddingTop);
+    const padding: number = Number.parseFloat(getComputedStyle(this.sizer().nativeElement).paddingTop);
+    this.blockInset = Number.isFinite(padding) ? padding : 0;
     this.viewportHeight.set(this.visibleHeight(scroller));
     this.viewportWidth.set(scroller.clientWidth);
   }
