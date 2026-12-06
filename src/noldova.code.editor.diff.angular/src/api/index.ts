@@ -8,8 +8,11 @@
 
 export { DiffEditorComponent } from "../app/components/diff-editor/diff-editor.component.ts";
 export { DiffLayout } from "../app/enums/diff-layout.ts";
+export type { IDiffActions } from "../app/interfaces/i-diff-actions.ts";
 export type { IDiffBars } from "../app/interfaces/i-diff-bars.ts";
 export type { IDiffNavigator } from "../app/interfaces/i-diff-navigator.ts";
+export { DiffAction } from "../app/models/diff-action.ts";
+export { DiffActionEvent } from "../app/models/diff-action-event.ts";
 export { DiffBar } from "../app/models/diff-bar.ts";
 export { DiffBarActionEvent } from "../app/models/diff-bar-action-event.ts";
 export { DiffEditorClasses } from "../app/services/diff-editor-classes.ts";

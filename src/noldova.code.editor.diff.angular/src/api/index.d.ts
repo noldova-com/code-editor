@@ -8,7 +8,7 @@
 
 import type { EnvironmentProviders, InputSignal, OutputEmitterRef, Signal } from "@angular/core";
 import type { ConditionKey, EditorFeature, EditorRegistries, IBackgroundRunner, ICommand, IEditorContribution, ILanguageDefinition, Setting, UndoHistory } from "@noldova/code.editor";
-import type { CodeBarAction, WorkerRunner } from "@noldova/code.editor.angular";
+import type { CodeBarAction, CodeGutterAction, WorkerRunner } from "@noldova/code.editor.angular";
 import type { DiffSide, DocumentDiff, LineChange } from "@noldova/code.editor.diff";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
@@ -161,6 +161,70 @@ export declare class DiffBar {
    * view's bar color.
    */
   constructor(side: DiffSide, note: string, icon: string | null, actions: IReadOnlyList<CodeBarAction>, background?: string | null, color?: string | null);
+}
+
+/**
+ * An action on a change, shown as an icon button in the diff view's action
+ * strip on the change's first row, such as Stage or Revert; its label is its
+ * accessible name and its tooltip.
+ *
+ * @example
+ * ```ts
+ * import { DiffAction } from "@noldova/code.editor.diff.angular";
+ *
+ * const stage = new DiffAction("stage", "add", "Stage change");
+ * ```
+ */
+export declare class DiffAction extends CodeGutterAction {
+}
+
+/**
+ * Gives the diff view the actions of each change; the view asks again each
+ * time it draws the change's first row.
+ *
+ * @example
+ * ```ts
+ * import type { LineChange } from "@noldova/code.editor.diff";
+ * import { List, type IReadOnlyList } from "@noldova/context.collections";
+ * import { DiffAction, type IDiffActions } from "@noldova/code.editor.diff.angular";
+ *
+ * const actions: IDiffActions = {
+ *   actionsOf: (change: LineChange): IReadOnlyList<DiffAction> => new List([new DiffAction("stage", "add", "Stage change")])
+ * };
+ * ```
+ */
+export interface IDiffActions {
+  /**
+   * The actions of a change, in the order the strip shows them.
+   *
+   * @param change The change.
+   * @returns The change's actions, none for a change without a button.
+   */
+  actionsOf(change: LineChange): IReadOnlyList<DiffAction>;
+}
+
+/**
+ * A click on an action in the diff view's action strip, which the view
+ * emits as {@link DiffEditorComponent.action}.
+ */
+export declare class DiffActionEvent {
+  /**
+   * The change whose action was clicked.
+   */
+  readonly change: LineChange;
+
+  /**
+   * The action, the same object {@link IDiffActions.actionsOf} gave.
+   */
+  readonly action: DiffAction;
+
+  /**
+   * Creates the event.
+   *
+   * @param change The change whose action was clicked.
+   * @param action The action.
+   */
+  constructor(change: LineChange, action: DiffAction);
 }
 
 /**
@@ -576,6 +640,41 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * Emits a click on an action of a bar from {@link bars}, with its change.
    */
   readonly barAction: OutputEmitterRef<DiffBarActionEvent>;
+
+  /**
+   * The actions of each change, or null, when not bound, for none. With
+   * them, an action strip 3.25rem wide starts the modified side's gutter, and
+   * the inline view's, showing each change's actions as icon buttons on its
+   * first row: always for the current change, and for the others while the
+   * pointer is on the row or a button has the focus. A change with no lines
+   * on that side shows them on its first blank row.
+   */
+  readonly actions: InputSignal<IDiffActions | null>;
+
+  /**
+   * Emits a click on an action from {@link actions}, with its change.
+   */
+  readonly action: OutputEmitterRef<DiffActionEvent>;
+
+  /**
+   * Whether a header over each side names it by its label, with its removed
+   * or added line count and "editable" where it takes edits; inline, one
+   * header names the modified side with both counts. False when not bound.
+   */
+  readonly headers: InputSignal<boolean>;
+
+  /**
+   * The number of changes, for a "Change n of m" an app shows.
+   */
+  readonly changeCount: Signal<number>;
+
+  /**
+   * The index, from 0, of the change holding the caret, the current change,
+   * or null when the caret is in no change. The current change's lines take
+   * the stronger `--nol-added-current` and `--nol-removed-current` tints, and
+   * its actions show without the pointer.
+   */
+  readonly currentIndex: Signal<number | null>;
 
   /**
    * Whether the view shows the two texts inline now.

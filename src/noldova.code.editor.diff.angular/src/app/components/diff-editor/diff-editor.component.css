@@ -9,8 +9,10 @@
 :host {
   --nol-code-editor-signs: none;
 
-  display: flex;
+  display: grid;
   position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
@@ -19,11 +21,51 @@
 }
 
 .nol-diff-editor-pane {
-  flex: 1 1 0;
+  grid-row: 2;
 }
 
-.nol-diff-editor-pane + .nol-diff-editor-pane {
+:host(.nol-diff-editor-inline) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nol-diff-editor-pane + .nol-diff-editor-pane,
+.nol-diff-editor-header + .nol-diff-editor-header {
   border-inline-start: var(--nol-border-width) solid var(--nol-card-border);
+}
+
+.nol-diff-editor-header {
+  display: flex;
+  grid-row: 1;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--nol-space-2);
+  min-width: 0;
+  height: 2rem;
+  padding-inline: var(--nol-space-3);
+  border-block-end: var(--nol-border-width) solid var(--nol-card-border);
+  background-color: var(--nol-code-header);
+  font-size: var(--nol-text-small);
+  white-space: nowrap;
+}
+
+.nol-diff-editor-header-label {
+  overflow: hidden;
+  color: var(--nol-text-strong);
+  font-weight: var(--nol-weight-emphasis);
+  text-overflow: ellipsis;
+}
+
+.nol-diff-editor-header-removed {
+  color: var(--nol-removed);
+}
+
+.nol-diff-editor-header-added {
+  color: var(--nol-added);
+}
+
+.nol-diff-editor-header-note {
+  margin-inline-start: auto;
+  color: var(--nol-text-muted);
 }
 
 @media (forced-colors: active) {
