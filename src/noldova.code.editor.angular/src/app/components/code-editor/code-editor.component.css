@@ -338,7 +338,14 @@
   padding-inline: var(--nol-code-editor-inset, 0);
 }
 
-:host(.nol-code-editor-text-only) .nol-code-editor-probe {
+:host(.nol-code-editor-text-only) .nol-code-editor-selection,
+:host(.nol-code-editor-text-only) .nol-code-editor-caret,
+:host(.nol-code-editor-text-only) .nol-code-editor-drop-caret,
+:host(.nol-code-editor-text-only) .nol-code-editor-composition,
+:host(.nol-code-editor-text-only) .nol-code-editor-input,
+:host(.nol-code-editor-text-only) .nol-code-editor-probe,
+:host(.nol-code-editor-text-only) .nol-code-editor-match,
+:host(.nol-code-editor-text-only) .nol-code-editor-change {
   margin-inline-start: var(--nol-code-editor-inset, 0);
 }
 
