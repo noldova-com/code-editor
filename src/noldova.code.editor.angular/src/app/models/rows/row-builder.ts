@@ -75,8 +75,9 @@ export class RowBuilder {
     return new CodeRow(null, null, Resources.empty, RowBuilder.NO_SEGMENTS, CodeRowKind.Bar, [], null, [], bar, null);
   }
 
-  public spacerRow(spacer: CodeSpacer, line: number): CodeRow {
-    const marker: CodeGutterMarker | null = Object.isNull(spacer.sign) ? null : new CodeGutterMarker(line, spacer.sign, spacer.signColor ?? Resources.inherit);
+  public spacerRow(spacer: CodeSpacer, line: number, index: number): CodeRow {
+    const marker: CodeGutterMarker | null = index === 0 && !Object.isNull(spacer.marker) ? spacer.marker
+      : Object.isNull(spacer.sign) ? null : new CodeGutterMarker(line, spacer.sign, spacer.signColor ?? Resources.inherit);
 
     return Object.isNull(spacer.background)
       ? new CodeRow(null, null, Resources.empty, RowBuilder.NO_SEGMENTS, CodeRowKind.Spacer, [], marker, [], null, null)

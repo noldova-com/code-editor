@@ -14,6 +14,7 @@ import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSett
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
+import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.angular";
 
 import { Resources } from "../../../resources.ts";
 import { CodeRowKind } from "../../enums/code-row-kind.ts";
@@ -24,6 +25,9 @@ import { ChangeShape } from "../../models/shapes/change-shape.ts";
 import type { CodeBar } from "../../models/decorations/code-bar.ts";
 import type { CodeBarAction } from "../../models/decorations/code-bar-action.ts";
 import { CodeBarActionEvent } from "../../models/decorations/code-bar-action-event.ts";
+import type { CodeGutterAction } from "../../models/decorations/code-gutter-action.ts";
+import { CodeGutterActionEvent } from "../../models/decorations/code-gutter-action-event.ts";
+import type { CodeGutterMarker } from "../../models/decorations/code-gutter-marker.ts";
 import type { CodeBlock } from "../../models/folding/code-block.ts";
 import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
@@ -50,7 +54,7 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
 
 @Component({
   selector: "noldova-code-editor",
-  imports: [FindBarComponent],
+  imports: [FindBarComponent, IconButtonComponent, TooltipDirective],
   providers: [KeyScope],
   templateUrl: "./code-editor.component.html",
   styleUrl: "./code-editor.component.css",
@@ -98,10 +102,12 @@ export class CodeEditorComponent {
   public readonly decorations: InputSignal<IReadOnlyList<ICodeDecorations>> = input<IReadOnlyList<ICodeDecorations>>(CodeEditorComponent.NO_DECORATIONS);
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
   public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
+  public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
   public readonly barAction: OutputEmitterRef<CodeBarActionEvent> = output<CodeBarActionEvent>();
+  public readonly gutterAction: OutputEmitterRef<CodeGutterActionEvent> = output<CodeGutterActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
   private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
@@ -347,6 +353,10 @@ export class CodeEditorComponent {
 
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
+  }
+
+  protected onGutterAction(marker: CodeGutterMarker, action: CodeGutterAction): void {
+    this.gutterAction.emit(new CodeGutterActionEvent(marker, action));
   }
 
   protected onFoldToggle(event: MouseEvent, fold: CodeFold): void {

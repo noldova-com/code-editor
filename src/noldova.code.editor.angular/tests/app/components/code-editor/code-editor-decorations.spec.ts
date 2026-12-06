@@ -9,6 +9,7 @@
 import { TextDocument, TextPosition, TextRange } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { FoldShortcut } from "../../../../src/app/enums/fold-shortcut.ts";
 import { CodeBar } from "../../../../src/app/models/decorations/code-bar.ts";
@@ -16,6 +17,8 @@ import { CodeBarAction } from "../../../../src/app/models/decorations/code-bar-a
 import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
 import { CodeEmbeddedLines } from "../../../../src/app/models/rows/code-embedded-lines.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
+import { CodeGutterAction } from "../../../../src/app/models/decorations/code-gutter-action.ts";
+import { CodeGutterActions } from "../../../../src/app/models/decorations/code-gutter-actions.ts";
 import { CodeGutterMarker } from "../../../../src/app/models/decorations/code-gutter-marker.ts";
 import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
 import { CodeLineDecoration } from "../../../../src/app/models/decorations/code-line-decoration.ts";
@@ -90,6 +93,41 @@ describe("CodeEditorComponent's decorations", () => {
     expect([PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.top - row.top), PageStyle.rem(box.height - row.height),
       getComputedStyle(edge).backgroundColor]).toEqual([0, 0.188, 0, 0, BLUE]);
     expect([numberColor(0), numberColor(1) === RED, numberColor(2) === numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
+  });
+
+  it("starts the gutter with a 3.25rem action strip on every row when asked, shows a marker's actions there as icon buttons hidden until the pointer or the focus is on them or the marker shows them, takes a spacer's marker on its first row, and tells the owner which marker's action was clicked", async () => {
+    const stage: CodeGutterAction = new CodeGutterAction("stage", "add", "Stage change");
+    const revert: CodeGutterAction = new CodeGutterAction("revert", "undo", "Revert change");
+    const shown: CodeGutterMarker = new CodeGutterMarker(0, "+", RED, null, false, new CodeGutterActions(new List<CodeGutterAction>([stage, revert]), true));
+    const hidden: CodeGutterMarker = new CodeGutterMarker(2, "+", RED, null, false, new CodeGutterActions(new List<CodeGutterAction>([stage])));
+    const spaced: CodeGutterMarker = new CodeGutterMarker(1, "-", BLUE, null, false, new CodeGutterActions(new List<CodeGutterAction>([revert]), true));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([shown, hidden]),
+        new List<CodeInsertedRows>([new CodeSpacer(1, 2, null, "-", BLUE, spaced)]))
+    ]);
+    const plain: readonly unknown[] = [view.all(".nol-code-editor-strip").length, view.one(view.host, ".nol-code-editor-gutter").getAttribute("aria-hidden")];
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
+    const strips: readonly HTMLElement[] = view.all(".nol-code-editor-strip");
+    const buttons = (row: number): HTMLButtonElement[] => [...(strips[row] ?? view.host).querySelectorAll<HTMLButtonElement>("button")];
+    const opacities = (): string[][] => strips.map((_, row) => buttons(row).map(t => getComputedStyle(t).opacity));
+
+    expect(plain).toEqual([0, "true"]);
+    expect(strips.map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)])).toEqual(strips.map(() => [0.5, 3.25]));
+    expect(strips.map((_, row) => buttons(row).map(t => t.getAttribute("aria-label")))).toEqual([["Stage change", "Revert change"], ["Revert change"], [], [], ["Stage change"]]);
+    expect([view.signs(), view.one(view.host, ".nol-code-editor-gutter").getAttribute("aria-hidden")]).toEqual([["+", "-", "-", "", "+"], null]);
+    const before: string[][] = opacities();
+    await userEvent.hover(view.at(".nol-code-editor-line-number", 4));
+    const hovered: string[][] = opacities();
+    await userEvent.unhover(view.at(".nol-code-editor-line-number", 4));
+    buttons(4)[0]?.focus();
+    const focused: string[][] = opacities();
+    buttons(4)[0]?.click();
+    buttons(1)[0]?.click();
+
+    expect([before, hovered, focused]).toEqual([[["1", "1"], ["1"], [], [], ["0"]], [["1", "1"], ["1"], [], [], ["1"]], [["1", "1"], ["1"], [], [], ["1"]]]);
+    expect(view.gutterActions.map(t => [t.marker, t.action])).toEqual([[hidden, stage], [spaced, revert]]);
   });
 
   it("paints a range's characters on each line it covers, from its start column to its end, and nothing on a line it only reaches", async () => {

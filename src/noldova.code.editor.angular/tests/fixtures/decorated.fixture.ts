@@ -16,6 +16,7 @@ import { CodeEditorComponent } from "../../src/app/components/code-editor/code-e
 import { FoldShortcut } from "../../src/app/enums/fold-shortcut.ts";
 import type { CodeBarActionEvent } from "../../src/app/models/decorations/code-bar-action-event.ts";
 import type { CodeDecorations } from "../../src/app/models/decorations/code-decorations.ts";
+import type { CodeGutterActionEvent } from "../../src/app/models/decorations/code-gutter-action-event.ts";
 import type { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
@@ -26,11 +27,13 @@ export class DecoratedFixture {
   public readonly fixture: ComponentFixture<CodeEditorComponent>;
   public readonly actions: CodeBarActionEvent[] = [];
   public readonly toggles: CodeFold[] = [];
+  public readonly gutterActions: CodeGutterActionEvent[] = [];
 
   public constructor(fixture: ComponentFixture<CodeEditorComponent>) {
     this.fixture = fixture;
     fixture.componentInstance.barAction.subscribe(t => this.actions.push(t));
     fixture.componentInstance.foldToggle.subscribe(t => this.toggles.push(t));
+    fixture.componentInstance.gutterAction.subscribe(t => this.gutterActions.push(t));
   }
 
   public get host(): HTMLElement {

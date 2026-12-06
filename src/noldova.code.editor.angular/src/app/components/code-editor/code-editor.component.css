@@ -85,6 +85,27 @@
   width: 0.1875rem;
 }
 
+.nol-code-editor-strip {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 1lh;
+  margin-inline-end: var(--nol-space-2);
+  vertical-align: top;
+}
+
+.nol-code-editor-strip-action {
+  opacity: 0;
+}
+
+.nol-code-editor-strip-shown .nol-code-editor-strip-action,
+.nol-code-editor-line-number:hover .nol-code-editor-strip-action,
+.nol-code-editor-strip:focus-within .nol-code-editor-strip-action {
+  opacity: 1;
+}
+
 .nol-code-editor-fold-toggle {
   display: inline-block;
   width: 1.5rem;

@@ -15,6 +15,9 @@ export { CodeEditorComponent } from "../app/components/code-editor/code-editor.c
 export { CodeEditorRegistries } from "../app/services/code-editor-registries.ts";
 export { CodeEmbeddedLines } from "../app/models/rows/code-embedded-lines.ts";
 export { CodeFold } from "../app/models/folding/code-fold.ts";
+export { CodeGutterAction } from "../app/models/decorations/code-gutter-action.ts";
+export { CodeGutterActionEvent } from "../app/models/decorations/code-gutter-action-event.ts";
+export { CodeGutterActions } from "../app/models/decorations/code-gutter-actions.ts";
 export { CodeGutterMarker } from "../app/models/decorations/code-gutter-marker.ts";
 export type { CodeInsertedRows } from "../app/models/rows/code-inserted-rows.ts";
 export { CodeLineDecoration } from "../app/models/decorations/code-line-decoration.ts";
