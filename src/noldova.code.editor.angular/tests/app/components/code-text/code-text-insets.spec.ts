@@ -16,6 +16,7 @@ import type { CodeTextComponent } from "../../../../src/app/components/code-text
 import { CodeTextFixture } from "../../../fixtures/code-text.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { ScrollEnd } from "../../../fixtures/scroll-end.fixture.ts";
 
 const MAC: boolean = navigator.platform.startsWith("Mac");
 const MOD: string = MAC ? "Meta" : "Control";
@@ -73,26 +74,13 @@ describe("CodeTextComponent's insets", () => {
           PageStyle.rem(match.left - lineBox(host, "beta").left)]).toEqual([inset === null ? 0 : 0.75, 0, 0]);
       });
 
-  const scrolledAsync = async (view: HTMLElement, act: () => Promise<void>): Promise<void> => {
-    const scrolled: Promise<Event> = new Promise(resolve => view.addEventListener("scroll", resolve, { once: true }));
-    await act();
-    await scrolled;
-  };
-  const scrolledUntilAsync = async (view: HTMLElement, condition: () => boolean): Promise<void> => {
-    const done: PromiseWithResolvers<void> = Promise.withResolvers<void>();
-    const check: () => void = () => {
-      if (condition())
-        done.resolve();
-    };
-    view.addEventListener("scroll", check);
-    check();
-    await done.promise;
-    view.removeEventListener("scroll", check);
-  };
   const scrollToEndAsync = async (view: HTMLElement): Promise<void> => {
-    await scrolledAsync(view, async () => {
-      view.scrollTop = view.scrollHeight;
-    });
+    let isScrolled: boolean = false;
+    view.addEventListener("scroll", () => {
+      isScrolled = true;
+    }, { once: true });
+    view.scrollTop = view.scrollHeight;
+    await DomWait.untilScrolledAsync("the scroll to the end arrives", view, () => isScrolled);
   };
 
   for (const mode of modes)
@@ -107,18 +95,18 @@ describe("CodeTextComponent's insets", () => {
 
       const start: number = view.scrollTop;
       await scrollToEndAsync(view);
-      const end: readonly number[] = [view.scrollTop, view.scrollHeight - view.clientHeight, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom)];
+      const end: ScrollEnd = new ScrollEnd(view.scrollTop, view.scrollHeight - view.clientHeight, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom));
       const firstInset: () => number = () => PageStyle.rem(lineBox(host, "line 0").top - edges.top);
       const lastInset: () => number = () => PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom);
       input(host).focus();
       await userEvent.keyboard(TO_END);
       await userEvent.keyboard(TO_START);
-      await scrolledUntilAsync(view, () => firstInset() === 0.25);
+      await DomWait.untilScrolledAsync("the first line shows 0.25 rem below the top", view, () => firstInset() === 0.25);
       const top: number = firstInset();
       await userEvent.keyboard(TO_END);
-      await scrolledUntilAsync(view, () => lastInset() === 0.25);
+      await DomWait.untilScrolledAsync("the last line shows 0.25 rem above the bottom", view, () => lastInset() === 0.25);
 
-      expect([start, end[0], end[2], top, lastInset(), view.getAttribute("tabindex")]).toEqual([0, end[1], 0.25, 0.25, 0.25, "0"]);
+      expect([start, end.scrollTop, end.lastLineInset, top, lastInset(), view.getAttribute("tabindex")]).toEqual([0, end.largestScroll, 0.25, 0.25, 0.25, "0"]);
     });
 
   it("scrolls a text that fits alone but not with its block insets, as a tab stop, to its last line above the bottom inset", async () => {
