@@ -51,11 +51,16 @@ export class Resources {
   public static readonly removedSign: string = "-";
   public static readonly addedColor: string = "var(--nol-added)";
   public static readonly removedColor: string = "var(--nol-removed)";
+  public static readonly addedNumber: string = "var(--nol-added-number, var(--nol-added))";
+  public static readonly addedEdge: string = "var(--nol-status-ok)";
+  public static readonly removedEdge: string = "var(--nol-status-failed)";
   public static readonly addedBackground: string = "var(--nol-added-background)";
   public static readonly removedBackground: string = "var(--nol-removed-background)";
   public static readonly addedChange: string = "var(--nol-added-change)";
   public static readonly removedChange: string = "var(--nol-removed-change)";
   public static readonly noChanges: string = "No changes";
+  public static readonly showWord: string = "Show";
+  public static readonly unchangedWord: string = "unchanged";
   public static readonly oneLine: string = "line";
   public static readonly manyLines: string = "lines";
   public static readonly partSeparator: string = ", ";
@@ -78,6 +83,10 @@ export class Resources {
       parts.add(removed > 0 ? Resources.words(String(added), Resources.addedWord) : Resources.words(String(added), Resources.linesWord(added), Resources.addedWord));
 
     return [Resources.words(Resources.changeWord, String(position), Resources.ofWord, String(count)), ...parts.toArray()].join(Resources.partSeparator);
+  }
+
+  public static formatShowUnchanged(count: number): string {
+    return Resources.words(Resources.showWord, String(count), Resources.unchangedWord, Resources.linesWord(count));
   }
 
   private static words(...parts: string[]): string {

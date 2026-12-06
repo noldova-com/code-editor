@@ -10,6 +10,8 @@ import { CodeFold } from "@noldova/code.editor.angular";
 import { DiffSide, type UnchangedRegion } from "@noldova/code.editor.diff";
 import { Dictionary, type IReadOnlyList, type IReadOnlySet } from "@noldova/context.collections";
 
+import { Resources } from "../../resources.ts";
+
 export class DiffFolds {
   public readonly original: IReadOnlyList<CodeFold>;
   public readonly modified: IReadOnlyList<CodeFold>;
@@ -18,7 +20,8 @@ export class DiffFolds {
   public constructor(regions: IReadOnlyList<UnchangedRegion>, opened: IReadOnlySet<number>) {
     const keys: Dictionary<CodeFold, number> = new Dictionary<CodeFold, number>();
     const foldsOf = (side: DiffSide): IReadOnlyList<CodeFold> => regions.select(t => {
-      const fold: CodeFold = new CodeFold(side === DiffSide.Original ? t.originalStart : t.modifiedStart, t.length, !opened.contains(t.originalStart));
+      const fold: CodeFold = new CodeFold(side === DiffSide.Original ? t.originalStart : t.modifiedStart, t.length, !opened.contains(t.originalStart),
+        Resources.formatShowUnchanged(t.length));
       keys.set(fold, t.originalStart);
 
       return fold;

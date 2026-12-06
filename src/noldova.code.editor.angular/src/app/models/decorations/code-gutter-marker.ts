@@ -14,12 +14,16 @@ export class CodeGutterMarker {
   public readonly line: number;
   public readonly text: string;
   public readonly color: string;
+  public readonly edge: string | null;
+  public readonly colorsNumber: boolean;
 
-  public constructor(line: number, text: string, color: string) {
+  public constructor(line: number, text: string, color: string, edge: string | null = null, colorsNumber: boolean = false) {
     TextPosition.requireCount(line, Resources.lineParameter);
 
     this.line = line;
     this.text = text;
     this.color = color;
+    this.edge = edge;
+    this.colorsNumber = colorsNumber;
   }
 }

@@ -23,7 +23,8 @@ export class DiffLayer implements ICodeDecorations {
   private readonly background: string;
   private readonly change: string;
   private readonly sign: string;
-  private readonly color: string;
+  private readonly number: string;
+  private readonly edge: string;
 
   public constructor(diff: DocumentDiff, side: DiffSide, rows: IReadOnlyList<CodeInsertedRows> = DiffLayer.spacersOf(diff, side),
     numbering: ICodeNumbering | null = null) {
@@ -36,7 +37,8 @@ export class DiffLayer implements ICodeDecorations {
     this.background = original ? Resources.removedBackground : Resources.addedBackground;
     this.change = original ? Resources.removedChange : Resources.addedChange;
     this.sign = original ? Resources.removedSign : Resources.addedSign;
-    this.color = original ? Resources.removedColor : Resources.addedColor;
+    this.number = original ? Resources.removedColor : Resources.addedNumber;
+    this.edge = original ? Resources.removedEdge : Resources.addedEdge;
   }
 
   public linesIn(start: number, end: number): IReadOnlyList<CodeLineDecoration> {
@@ -60,7 +62,7 @@ export class DiffLayer implements ICodeDecorations {
 
         return Enumerable.range(first, Math.min(end, t.endOf(this.side)) - first);
       })
-      .select(t => new CodeGutterMarker(t, this.sign, this.color))
+      .select(t => new CodeGutterMarker(t, this.sign, this.number, this.edge, true))
       .toList();
   }
 
