@@ -91,6 +91,10 @@ export class DecoratedFixture {
     return this.all(".nol-code-editor-line-number").map(t => [...t.querySelectorAll(".nol-code-editor-number")].map(n => n.textContent).join("|"));
   }
 
+  public numberColor(row: number): string {
+    return getComputedStyle(this.one(this.at(".nol-code-editor-line-number", row), ".nol-code-editor-number")).color;
+  }
+
   public signs(): readonly string[] {
     return this.all(".nol-code-editor-line-number").map(t => t.querySelector(".nol-code-editor-sign")?.textContent ?? "");
   }

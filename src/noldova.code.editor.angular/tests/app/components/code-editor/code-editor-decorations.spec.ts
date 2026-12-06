@@ -88,11 +88,10 @@ describe("CodeEditorComponent's decorations", () => {
     const row: DOMRect = view.at(".nol-code-editor-line-number", 0).getBoundingClientRect();
     const edge: HTMLElement = view.one(view.at(".nol-code-editor-line-number", 0), ".nol-code-editor-edge");
     const box: DOMRect = edge.getBoundingClientRect();
-    const numberColor = (line: number): string => getComputedStyle(view.one(view.at(".nol-code-editor-line-number", line), ".nol-code-editor-number")).color;
 
     expect([PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.top - row.top), PageStyle.rem(box.height - row.height),
       getComputedStyle(edge).backgroundColor]).toEqual([0, 0.188, 0, 0, BLUE]);
-    expect([numberColor(0), numberColor(1) === RED, numberColor(2) === numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
+    expect([view.numberColor(0), view.numberColor(1) === RED, view.numberColor(2) === view.numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
   });
 
   it("starts the gutter with a 3.25rem action strip on every row when asked, shows a marker's actions there as icon buttons hidden until the pointer or the focus is on them or the marker shows them, takes a spacer's marker on its first row, and tells the owner which marker's action was clicked", async () => {

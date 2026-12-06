@@ -26,7 +26,8 @@ export class DiffLayer implements ICodeDecorations {
   private readonly current: string;
   private readonly change: string;
   private readonly sign: string;
-  private readonly color: string;
+  private readonly number: string;
+  private readonly edge: string;
 
   public constructor(diff: DocumentDiff, side: DiffSide, rows: IReadOnlyList<CodeInsertedRows> | null = null, numbering: ICodeNumbering | null = null,
     marks: DiffMarks = DiffMarks.none) {
@@ -40,7 +41,8 @@ export class DiffLayer implements ICodeDecorations {
     this.current = original ? Resources.removedCurrent : Resources.addedCurrent;
     this.change = original ? Resources.removedChange : Resources.addedChange;
     this.sign = original ? Resources.removedSign : Resources.addedSign;
-    this.color = original ? Resources.removedColor : Resources.addedColor;
+    this.number = original ? Resources.removedColor : Resources.addedNumber;
+    this.edge = original ? Resources.removedEdge : Resources.addedEdge;
     this.rows = rows ?? this.spacers();
   }
 
@@ -70,7 +72,7 @@ export class DiffLayer implements ICodeDecorations {
 
   private markerOf(change: LineChange, line: number): CodeGutterMarker {
     const actions: CodeGutterActions | null = line === change.startOf(this.side) ? this.marks.actionsAt(change, this.side) : null;
-    const marker: CodeGutterMarker = new CodeGutterMarker(line, this.sign, this.color, this.color, true, actions);
+    const marker: CodeGutterMarker = new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions);
 
     return Object.isNull(actions) ? marker : this.marks.own(marker, change);
   }
@@ -89,6 +91,6 @@ export class DiffLayer implements ICodeDecorations {
   private spacerMarkerOf(change: LineChange): CodeGutterMarker | null {
     const actions: CodeGutterActions | null = this.marks.actionsAt(change, this.side);
 
-    return Object.isNull(actions) ? null : this.marks.own(new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.color, null, false, actions), change);
+    return Object.isNull(actions) ? null : this.marks.own(new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.number, null, false, actions), change);
   }
 }
