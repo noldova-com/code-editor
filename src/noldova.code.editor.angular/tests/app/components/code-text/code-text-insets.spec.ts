@@ -73,8 +73,15 @@ describe("CodeTextComponent's insets", () => {
           PageStyle.rem(match.left - lineBox(host, "beta").left)]).toEqual([inset === null ? 0 : 0.75, 0, 0]);
       });
 
+  const drawn = (host: HTMLElement, text: string): boolean => [...host.querySelectorAll(".nol-code-editor-line")].some(t => t.textContent === text);
+  const scrollToEndAsync = async (view: HTMLElement): Promise<void> => {
+    const scrolled: Promise<Event> = new Promise(resolve => view.addEventListener("scroll", resolve, { once: true }));
+    view.scrollTop = view.scrollHeight;
+    await scrolled;
+  };
+
   for (const mode of modes)
-    it(`scrolls a height-limited text to its last line above the block inset, holds that scroll, and reveals a moved selection inside the insets (${mode})`, async () => {
+    it(`scrolls a height-limited text from its top to its last line above the block inset and holds there, and reveals a moved selection inside the insets (${mode})`, async () => {
       document.documentElement.setAttribute(modeAttribute, mode);
       document.body.style.setProperty("--nol-code-editor-inset", "0.5rem");
       document.body.style.setProperty("--nol-code-editor-block-inset", "0.25rem");
@@ -83,30 +90,35 @@ describe("CodeTextComponent's insets", () => {
       const view: HTMLElement = scroller(host);
       const edges: DOMRect = view.getBoundingClientRect();
 
+      const start: number = view.scrollTop;
+      await scrollToEndAsync(view);
+      await DomWait.untilAsync("the last line shows", () => drawn(host, "line 49"));
+      const end: readonly number[] = [view.scrollTop, view.scrollHeight - view.clientHeight, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom)];
       input(host).focus();
-      await userEvent.keyboard(TO_END);
-      await DomWait.untilAsync("the last line shows", () => [...host.querySelectorAll(".nol-code-editor-line")].some(t => t.textContent === "line 49"));
-      const revealed: number = PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom);
-      view.scrollTop = view.scrollHeight;
-      view.dispatchEvent(new Event("scroll"));
-      const end: number = view.scrollTop;
-      const largest: number = view.scrollHeight - view.clientHeight;
-      const last: DOMRect = lineBox(host, "line 49");
       await userEvent.keyboard(TO_START);
-      await DomWait.untilAsync("the first line shows", () => [...host.querySelectorAll(".nol-code-editor-line")].some(t => t.textContent === "line 0"));
+      await DomWait.untilAsync("the view leaves its last line", () => !drawn(host, "line 49"));
+      const top: number = PageStyle.rem(lineBox(host, "line 0").top - edges.top);
+      await userEvent.keyboard(TO_END);
+      await DomWait.untilAsync("the last line shows again", () => drawn(host, "line 49"));
 
-      expect([revealed, end, PageStyle.rem(edges.bottom - last.bottom), PageStyle.rem(lineBox(host, "line 0").top - edges.top), view.getAttribute("tabindex")])
-        .toEqual([0.25, largest, 0.25, 0.25, "0"]);
+      expect([start, end[0], end[2], top, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom), view.getAttribute("tabindex")])
+        .toEqual([0, end[1], 0.25, 0.25, 0.25, "0"]);
     });
 
-  it("doesn't scroll a text that fits with its insets, and isn't a tab stop", async () => {
+  it("scrolls a text that fits alone but not with its block insets, as a tab stop, to its last line above the bottom inset", async () => {
     document.body.style.setProperty("--nol-code-editor-inset", "0.5rem");
     document.body.style.setProperty("--nol-code-editor-block-inset", "0.25rem");
-    const host: HTMLElement = await renderAsync("one\ntwo\nthree", "10rem");
+    const host: HTMLElement = await renderAsync("one\ntwo\nthree", null);
     const view: HTMLElement = scroller(host);
     const lineHeight: number = Number.parseFloat(getComputedStyle(host).lineHeight);
     await DomWait.untilAsync("the view measures that its text fits", () => view.getAttribute("tabindex") === "-1");
 
-    expect([view.scrollHeight - view.clientHeight, PageStyle.rem(view.clientHeight - 3 * lineHeight), view.getAttribute("tabindex")]).toEqual([0, 0.5, "-1"]);
+    host.style.setProperty("max-height", `calc(${3 * lineHeight}px + 0.25rem)`);
+    await DomWait.untilAsync("the view measures that its insets don't fit", () => view.getAttribute("tabindex") === "0");
+    const edges: DOMRect = view.getBoundingClientRect();
+    await scrollToEndAsync(view);
+
+    expect([PageStyle.rem(edges.height - 3 * lineHeight), view.scrollTop > 0, view.scrollTop === view.scrollHeight - view.clientHeight,
+      PageStyle.rem(edges.bottom - lineBox(host, "three").bottom), view.getAttribute("tabindex")]).toEqual([0.25, true, true, 0.25, "0"]);
   });
 });
