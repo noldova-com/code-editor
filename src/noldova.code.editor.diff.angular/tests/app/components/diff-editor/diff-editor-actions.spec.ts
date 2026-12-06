@@ -49,7 +49,7 @@ describe("DiffEditorComponent's actions", () => {
     const plain: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
 
     expect(measured).toEqual([[[1, 2, 1, 2], [3, 3, 3, 4], [5, 6, 6, 6]], 0,
-      [[], ["Stage change", "Revert change"], [], ["Stage change", "Revert change"], [], [], ["Revert change"]], strips.map(() => [0.5, 3.25])]);
+      [[], ["Stage change", "Revert change"], [], ["Stage change", "Revert change"], [], [], ["Revert change"]], strips.map(() => [0, 3.25])]);
     expect([clicked, plain.all(plain.host, DiffSelectors.strip).length]).toEqual([[[1, STAGE], [2, REVERT]], 0]);
   });
 
