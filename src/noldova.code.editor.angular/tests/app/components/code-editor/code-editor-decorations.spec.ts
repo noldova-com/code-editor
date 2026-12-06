@@ -85,11 +85,10 @@ describe("CodeEditorComponent's decorations", () => {
     const row: DOMRect = view.at(".nol-code-editor-line-number", 0).getBoundingClientRect();
     const edge: HTMLElement = view.one(view.at(".nol-code-editor-line-number", 0), ".nol-code-editor-edge");
     const box: DOMRect = edge.getBoundingClientRect();
-    const numberColor = (line: number): string => getComputedStyle(view.one(view.at(".nol-code-editor-line-number", line), ".nol-code-editor-number")).color;
 
     expect([PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.top - row.top), PageStyle.rem(box.height - row.height),
       getComputedStyle(edge).backgroundColor]).toEqual([0, 0.188, 0, 0, BLUE]);
-    expect([numberColor(0), numberColor(1) === RED, numberColor(2) === numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
+    expect([view.numberColor(0), view.numberColor(1) === RED, view.numberColor(2) === view.numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
   });
 
   it("paints a range's characters on each line it covers, from its start column to its end, and nothing on a line it only reaches", async () => {

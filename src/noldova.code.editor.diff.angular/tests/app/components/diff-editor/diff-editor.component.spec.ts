@@ -87,36 +87,36 @@ describe(DiffEditorComponent.name, () => {
     expect(getComputedStyle(addedChanges[1] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
   });
 
-  it("numbers a changed line in its color with a 0.1875rem stripe of it along the gutter's start edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nB2\nc", DiffLayout.SideBySide);
-    const left: HTMLElement = view.pane(0);
-    const right: HTMLElement = view.pane(1);
-    const gutter = (pane: HTMLElement, row: number): HTMLElement => view.all(pane, DiffSelectors.lineNumber)[row] ?? pane;
-    const edge = (pane: HTMLElement, row: number): readonly unknown[] => {
-      const stripe: HTMLElement | null = gutter(pane, row).querySelector<HTMLElement>(".nol-code-editor-edge");
-      const box: DOMRect = gutter(pane, row).getBoundingClientRect();
+  it("numbers a removed line in the removed color and an added one in the added number color, with a 0.1875rem stripe in the failed or ok status color along the gutter's start edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a
+b
+c", "a
+B
+B2
+c", DiffLayout.SideBySide);
+    const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, view.pane(0));
+    const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedNumber, view.pane(1));
+    const failed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedEdge, view.pane(0));
+    const ok: string = PageStyle.colorOf(StyleColor.Text, Resources.addedEdge, view.pane(1));
 
-      return Object.isNull(stripe) ? [] : [PageStyle.rem(stripe.getBoundingClientRect().left - view.one(pane, ".nol-code-editor-gutter").getBoundingClientRect().left),
-        PageStyle.rem(stripe.getBoundingClientRect().width), PageStyle.rem(stripe.getBoundingClientRect().height - box.height), getComputedStyle(stripe).backgroundColor];
-    };
-    const numberColor = (pane: HTMLElement, row: number): string => getComputedStyle(view.one(gutter(pane, row), ".nol-code-editor-number")).color;
-    const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, left);
-    const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedColor, right);
-
-    expect([edge(left, 1), edge(right, 1), edge(right, 2), edge(left, 0), edge(left, 2)]).toEqual([[0, 0.188, 0, removed], [0, 0.188, 0, added], [0, 0.188, 0, added], [], []]);
-    expect([numberColor(left, 1), numberColor(right, 1), numberColor(right, 2), numberColor(left, 0) === removed, numberColor(right, 0) === added]).toEqual([removed, added, added, false, false]);
+    expect([view.edge(0, 1), view.edge(1, 1), view.edge(1, 2), view.edge(0, 0), view.edge(0, 2)]).toEqual([[0, 0.188, 0, failed], [0, 0.188, 0, ok], [0, 0.188, 0, ok], [], []]);
+    expect([view.numberColor(0, 1), view.numberColor(1, 1), view.numberColor(1, 2), view.numberColor(0, 0) === removed, view.numberColor(1, 0) === added])
+      .toEqual([removed, added, added, false, false]);
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
   });
 
   it("shows a changed line's sign when the system forces its colors", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nc", DiffLayout.SideBySide);
-    const signs = (): string[] => [view.pane(0), view.pane(1)].map(t => view.all(t, DiffSelectors.sign)[1] ?? t).map(t => `${getComputedStyle(t).display} ${t.textContent ?? ""}`);
-    const plain: readonly string[] = signs();
+    const view: DiffFixture = await DiffFixture.renderAsync("a
+b
+c", "a
+B
+c", DiffLayout.SideBySide);
+    const plain: readonly string[] = [view.sign(0, 1), view.sign(1, 1)];
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
     try {
       await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
 
-      expect([plain, signs()]).toEqual([["none -", "none +"], ["inline-block -", "inline-block +"]]);
+      expect([plain, [view.sign(0, 1), view.sign(1, 1)]]).toEqual([["none -", "none +"], ["inline-block -", "inline-block +"]]);
     } finally {
       await cdp().send("Emulation.setEmulatedMedia", { features: [] });
     }
