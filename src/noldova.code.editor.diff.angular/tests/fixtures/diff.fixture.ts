@@ -159,11 +159,11 @@ export class DiffFixture {
     return this.all(this.pane(pane), DiffSelectors.row).map(t => OutlineBox.of(t, PageStyle.rem)).filter(t => !Object.isNull(t));
   }
 
-  public async hoverAsync(pane: number, row: number): Promise<string> {
-    await userEvent.hover(this.lineNumber(pane, row));
+  public async hoverAsync(pane: number, row: number, selector: string = DiffSelectors.lineNumber): Promise<string> {
+    await userEvent.hover(this.all(this.pane(pane), selector)[row] ?? DiffFixture.missing(`${selector} ${row} in pane ${pane}`));
     await this.stableAsync();
 
-    return this.actionOpacity(pane, 1);
+    return this.actionOpacity(1, 1);
   }
 
   public rowPaint(pane: number, row: number): string {

@@ -20,7 +20,7 @@ export class DiffMarks {
   public readonly current: number | null;
   private readonly actions: IDiffActions | null;
   private readonly inline: boolean;
-  private readonly owners: Dictionary<CodeGutterMarker, LineChange> = new Dictionary<CodeGutterMarker, LineChange>();
+  private readonly owners: Dictionary<CodeGutterActions, LineChange> = new Dictionary<CodeGutterActions, LineChange>();
   private readonly given: Dictionary<LineChange, IReadOnlyList<DiffAction>> = new Dictionary<LineChange, IReadOnlyList<DiffAction>>();
   private readonly made: Dictionary<LineChange, CodeGutterActions | null> = new Dictionary<LineChange, CodeGutterActions | null>();
 
@@ -48,18 +48,14 @@ export class DiffMarks {
     const group: CodeGutterActions | null = actions.any() ? new CodeGutterActions(new List<CodeGutterAction>(actions), this.isCurrent(change)) : null;
     this.given.set(change, actions);
     this.made.set(change, group);
+    if (!Object.isNull(group))
+      this.owners.set(group, change);
 
     return group;
   }
 
-  public own(marker: CodeGutterMarker, change: LineChange): CodeGutterMarker {
-    this.owners.set(marker, change);
-
-    return marker;
-  }
-
   public eventOf(marker: CodeGutterMarker, action: CodeGutterAction): DiffActionEvent | null {
-    const change: LineChange | undefined = this.owners.tryGet(marker);
+    const change: LineChange | undefined = Object.isNull(marker.actions) ? undefined : this.owners.tryGet(marker.actions);
     const found: DiffAction | null = Object.isUndefined(change) ? null : this.given.tryGet(change)?.firstOrDefault(t => t === action) ?? null;
 
     return Object.isUndefined(change) || Object.isNull(found) ? null : new DiffActionEvent(change, found);

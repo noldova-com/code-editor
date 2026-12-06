@@ -124,6 +124,25 @@ export class DecoratedFixture {
     return this.stripOpacities();
   }
 
+  public lineRow(line: number): HTMLElement {
+    return this.all(".nol-code-editor-line-number").find(t => t.querySelector(".nol-code-editor-number")?.textContent === String(line + 1))
+      ?? DecoratedFixture.missing(`the gutter row of line ${line}`);
+  }
+
+  public lineStrip(line: number): readonly string[] {
+    return [...this.lineRow(line).querySelectorAll<HTMLElement>(".nol-code-editor-strip-action")].map(t => getComputedStyle(t).opacity);
+  }
+
+  public async hoverLineAsync(line: number): Promise<void> {
+    await userEvent.hover(this.lineRow(line));
+    await this.fixture.whenStable();
+  }
+
+  public async scrollAsync(top: number): Promise<void> {
+    this.fixture.componentInstance.scrollTo(top);
+    await this.fixture.whenStable();
+  }
+
   public strips(): readonly (readonly number[])[] {
     const gutter: DOMRect = this.one(this.host, ".nol-code-editor-gutter").getBoundingClientRect();
 

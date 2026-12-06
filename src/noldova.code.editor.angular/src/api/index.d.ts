@@ -1639,4 +1639,20 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Takes the pointer's place from another element lined up with this view's rows, such as the other side of a diff.
+   * The row at that height shows its run's strip actions as if the pointer were on it; the view follows its own pointer the same way.
+   *
+   * @param clientY The pointer's vertical place in viewport pixels, or `null` once it has left.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function followPointer(view: CodeEditorComponent, event: MouseEvent): void {
+   *   view.hoverAt(event.clientY);
+   * }
+   * ```
+   */
+  hoverAt(clientY: number | null): void;
 }

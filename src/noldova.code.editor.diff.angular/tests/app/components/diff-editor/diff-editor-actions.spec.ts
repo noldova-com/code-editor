@@ -10,13 +10,11 @@ import "@noldova/context.core";
 
 import { TextPosition, TextSelection } from "@noldova/code.editor";
 import { CodeGutterAction, CodeGutterActionEvent, CodeGutterMarker } from "@noldova/code.editor.angular";
-import type { LineChange } from "@noldova/code.editor.diff";
-import { type IReadOnlyList, List } from "@noldova/context.collections";
+import { List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { DiffEditorComponent } from "../../../../src/app/components/diff-editor/diff-editor.component.ts";
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
-import type { IDiffActions } from "../../../../src/app/interfaces/i-diff-actions.ts";
 import { DiffAction } from "../../../../src/app/models/diff-action.ts";
 import type { DiffActionEvent } from "../../../../src/app/models/diff-action-event.ts";
 import { Resources } from "../../../../src/resources.ts";
@@ -24,6 +22,7 @@ import { DiffInputs } from "../../../fixtures/diff-inputs.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { ListedActions } from "../../../fixtures/listed-actions.fixture.ts";
 import { OutlineBox } from "../../../fixtures/outline-box.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
@@ -33,9 +32,7 @@ const ORIGINAL: string = "a\nb\nc\nd\ne\nf";
 const MODIFIED: string = "a\nB\nc\nnew\nd\ne";
 const STAGE: DiffAction = new DiffAction("stage", "add", "Stage change");
 const REVERT: DiffAction = new DiffAction("revert", "undo", "Revert change");
-const ACTIONS: IDiffActions = {
-  actionsOf: (change: LineChange): IReadOnlyList<DiffAction> => new List<DiffAction>(change.index === 2 ? [REVERT] : [STAGE, REVERT])
-};
+const ACTIONS: ListedActions = new ListedActions([STAGE, REVERT]).given(2, [REVERT]);
 
 describe("DiffEditorComponent's actions", () => {
   it("shows each change's actions in a strip at the start of the modified side's gutter, on its first row or its first blank row, none on the original side or without actions, and emits a click with its change", async () => {
@@ -126,10 +123,12 @@ describe("DiffEditorComponent's actions", () => {
     expect(drawn).toEqual(accents.flatMap(t => [[...OutlineBox.run(line, t, 2), ...OutlineBox.run(line, t, 2)], t]));
   });
 
-  it("shows a change's actions on its first row while the pointer is on any row of the change, and hides them on a row outside it", async () => {
+  it("shows a change's actions on its first row while the pointer is on any row of the change, on either side and its text included, and hides them on a row outside it", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc\nd", "a\nB\nC\nd", DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
 
-    expect([await view.hoverAsync(1, 2), await view.hoverAsync(1, 3), await view.hoverAsync(1, 1), await view.hoverAsync(1, 0)]).toEqual(["1", "0", "1", "0"]);
+    expect([await view.hoverAsync(1, 2), await view.hoverAsync(1, 3), await view.hoverAsync(1, 1), await view.hoverAsync(1, 0), await view.hoverAsync(1, 2, DiffSelectors.line),
+      await view.hoverAsync(0, 2, DiffSelectors.line), await view.hoverAsync(0, 3, DiffSelectors.line), await view.hoverAsync(0, 1, DiffSelectors.lineNumber)])
+      .toEqual(["1", "0", "1", "0", "1", "1", "0", "1"]);
   });
 
   it("shows the actions inline on each change's first row, a removed line's for a change that removes any, and emits a click with its change", async () => {

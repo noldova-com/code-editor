@@ -86,7 +86,7 @@ export class CodeEditorComponent {
   private pendingMatch: MatchRequest | null = null;
   private readonly textVersion: WritableSignal<number> = signal<number>(0);
   private readonly measure: WritableSignal<TextMeasure | null> = signal<TextMeasure | null>(null);
-  protected readonly hoveredActions: WritableSignal<CodeGutterActions | null> = signal<CodeGutterActions | null>(null);
+  private readonly pointerY: WritableSignal<number | null> = signal<number | null>(null);
   private readonly scrollTop: WritableSignal<number> = signal<number>(0);
   private readonly viewportHeight: WritableSignal<number> = signal<number>(0);
   private readonly scrollLeft: WritableSignal<number> = signal<number>(0);
@@ -190,6 +190,7 @@ export class CodeEditorComponent {
   protected readonly rowed: Signal<boolean> = computed(() => this.marked() || this.foldable());
   private readonly openFolds: Signal<ReadonlyMap<number, CodeFold>> = computed(() => this.openFoldsOf());
   protected readonly rows: Signal<readonly CodeRow[]> = computed(() => this.rowsOf());
+  private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
   protected readonly changeShapes: Signal<readonly ChangeShape[]> = computed(() => this.changeShapesOf());
   protected readonly barShapes: Signal<readonly BarShape[]> = computed(() => this.barShapesOf());
   protected readonly barLeft: Signal<number> = this.scrollLeft.asReadonly();
@@ -345,6 +346,10 @@ export class CodeEditorComponent {
     this.tokensVersion.update(t => t + 1);
   }
 
+  public hoverAt(clientY: number | null): void {
+    this.pointerY.set(clientY);
+  }
+
   public scrollTo(top: number): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     const shown: number = this.clampedTop(top);
@@ -355,10 +360,6 @@ export class CodeEditorComponent {
 
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
-  }
-
-  protected onRowHover(row: CodeRow): void {
-    this.hoveredActions.set(row.marker?.actions ?? row.marker?.group ?? null);
   }
 
   protected showsActions(row: CodeRow): boolean {
@@ -736,10 +737,21 @@ export class CodeEditorComponent {
   }
 
   private rowAtPoint(clientY: number): LayoutRow {
-    const layout: RowLayout = this.layout();
+    return this.layout().rowAt(this.rowIndexAt(clientY));
+  }
+
+  private rowIndexAt(clientY: number): number {
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
-    return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+    return Math.min(this.layout().rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight)));
+  }
+
+  private actionsAtPoint(clientY: number | null): CodeGutterActions | null {
+    if (Object.isNull(clientY) || Object.isNull(this.measure()))
+      return null;
+    const marker: CodeGutterMarker | null | undefined = this.rows()[this.rowIndexAt(clientY) - this.firstRow()]?.marker;
+
+    return marker?.actions ?? marker?.group ?? null;
   }
 
   private resync(): void {

@@ -79,9 +79,7 @@ export class DiffLayer implements ICodeDecorations {
 
   private markerOf(change: LineChange, line: number): CodeGutterMarker {
     const actions: CodeGutterActions | null = line === change.startOf(this.side) ? this.marks.actionsAt(change, this.side) : null;
-    const marker: CodeGutterMarker = new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions, Object.isNull(actions) ? this.marks.groupOf(change) : null);
-
-    return Object.isNull(actions) ? marker : this.marks.own(marker, change);
+    return new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions, Object.isNull(actions) ? this.marks.groupOf(change) : null);
   }
 
   private spacers(): IReadOnlyList<CodeInsertedRows> {
@@ -98,6 +96,6 @@ export class DiffLayer implements ICodeDecorations {
   private spacerMarkerOf(change: LineChange): CodeGutterMarker | null {
     const actions: CodeGutterActions | null = this.marks.actionsAt(change, this.side);
 
-    return Object.isNull(actions) ? null : this.marks.own(new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.number, null, false, actions), change);
+    return Object.isNull(actions) ? null : new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.number, null, false, actions);
   }
 }

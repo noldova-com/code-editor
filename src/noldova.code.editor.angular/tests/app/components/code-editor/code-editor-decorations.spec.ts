@@ -136,7 +136,7 @@ describe("CodeEditorComponent's decorations", () => {
     expect([line > 0, [0, 1, 2, 3, 4].map(t => view.outline(t))]).toEqual([true, [null, ...OutlineBox.run(line, BLUE, 3), ...OutlineBox.run(line, RED, 1)]]);
   });
 
-  it("shows a run's actions on its first row while the pointer is on any row of the run, and hides them when the pointer moves to another row or off the gutter", async () => {
+  it("shows a run's actions on its first row while the pointer is on any row of the run, its text included, and hides them when the pointer moves to another row", async () => {
     const actions: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
     const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc\nd", [
       new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, null, false, actions),
@@ -146,8 +146,28 @@ describe("CodeEditorComponent's decorations", () => {
     await view.fixture.whenStable();
     const number: string = ".nol-code-editor-line-number";
 
-    expect([await view.hoverAsync(number, 3), await view.hoverAsync(number, 0), await view.hoverAsync(number, 2), await view.hoverAsync(".nol-code-editor-line", 2)])
-      .toEqual([[[], ["1"], [], []], [[], ["0"], [], []], [[], ["1"], [], []], [[], ["0"], [], []]]);
+    expect([await view.hoverAsync(number, 3), await view.hoverAsync(number, 0), await view.hoverAsync(number, 2), await view.hoverAsync(".nol-code-editor-line", 2),
+      await view.hoverAsync(".nol-code-editor-line", 0)])
+      .toEqual([[[], ["1"], [], []], [[], ["0"], [], []], [[], ["1"], [], []], [[], ["1"], [], []], [[], ["0"], [], []]]);
+  });
+
+  it("shows the actions of the run under a still pointer once the view scrolls, and no longer those of the run that was there", async () => {
+    const first: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
+    const second: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("revert", "undo", "Revert change")]));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("
+"), [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(30, "+", RED, null, false, first),
+        new CodeGutterMarker(31, "+", RED, null, false, null, first), new CodeGutterMarker(32, "+", BLUE, null, false, second), new CodeGutterMarker(33, "+", BLUE, null, false, null, second)]))
+    ]);
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const height: number = view.at(".nol-code-editor-line-number", 0).getBoundingClientRect().height;
+    await view.scrollAsync(25 * height);
+    await view.hoverLineAsync(31);
+    const before: readonly (readonly string[])[] = [view.lineStrip(30), view.lineStrip(32)];
+    await view.scrollAsync(27 * height);
+
+    expect([before, [view.lineStrip(30), view.lineStrip(32)]]).toEqual([[["1"], ["0"]], [["0"], ["1"]]]);
   });
 
   it("paints a range's characters on each line it covers, from its start column to its end, and nothing on a line it only reaches", async () => {

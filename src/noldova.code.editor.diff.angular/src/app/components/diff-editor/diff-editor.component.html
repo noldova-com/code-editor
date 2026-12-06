@@ -20,7 +20,7 @@ LICENSE file in the root directory of this source tree.
 } @else {
   <noldova-code-editor #original class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()"
     [language]="language()" [label]="originalLabel()" [readOnly]="originalReadOnly()" [decorations]="originalDecorations()" [folds]="folds().original"
-    (scrollChange)="modified.scrollTo($event)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
+    (scrollChange)="modified.scrollTo($event)" (mousemove)="modified.hoverAt($event.clientY)" (mouseleave)="modified.hoverAt(null)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
   <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()"
     [language]="language()" [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="modifiedDecorations()" [folds]="folds().modified"
     [actionStrip]="hasActions()" (scrollChange)="original.scrollTo($event)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)"
