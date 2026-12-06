@@ -324,7 +324,7 @@
 }
 
 :host(.nol-code-editor-text-only) .nol-code-editor-scroller {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   height: auto;
   min-height: 0;
 }
