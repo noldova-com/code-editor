@@ -105,6 +105,7 @@ describe("CodeTextComponent's insets", () => {
     const host: HTMLElement = await renderAsync("one\ntwo\nthree", "10rem");
     const view: HTMLElement = scroller(host);
     const lineHeight: number = Number.parseFloat(getComputedStyle(host).lineHeight);
+    await DomWait.untilAsync("the view measures that its text fits", () => view.getAttribute("tabindex") === "-1");
 
     expect([view.scrollHeight - view.clientHeight, PageStyle.rem(view.clientHeight - 3 * lineHeight), view.getAttribute("tabindex")]).toEqual([0, 0.5, "-1"]);
   });
