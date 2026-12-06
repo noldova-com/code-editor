@@ -4,6 +4,28 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.4
+
+The seven packages over CONTEXT 0.0.20.
+
+**Contract changes:**
+
+- `@noldova/code.editor.merge.angular`: `MergeEditorComponent.resultChange` emits the result's version, a `number`, the `version` of the result's `TextDocument`, instead of the result's text; an app reads the text with `result()` when it needs it.
+- `@noldova/code.editor.angular`: `noldova-code-text` is a read-only, text-only `noldova-code-editor`; its `nol-code-text-line` elements and `nol-code-text-token-*` classes are gone, so an app that styled them styles the editor's tokens instead.
+- `@noldova/code.editor.diff.angular`: an app gives its diff worker with `DiffWorker.provide`, from a worker file of its own whose only work is `DiffWorkerHost.serve(self)`, and gives `inject(DiffWorker).runner` to each `DocumentDiff`; `DiffWorker.create()` works only where the package's own source is built, since an app's build doesn't bundle a package's worker.
+
+**Added and changed:**
+
+- `@noldova/code.editor.diff.angular`: a host draws its own bars at each change of the diff view, each with its own actions: the `bars` input, an `IDiffBars` that gives each change its `DiffBar`s, on either side, and the `barAction` output, a `DiffBarActionEvent` with the change and the bar a click was drawn for.
+- `@noldova/code.editor.diff`: `DiffWorkerHost.serve(scope)` answers the default algorithm's line diff jobs in a worker; with no worker provided, or when it fails, the diff runs on the page and the console says so once.
+- `@noldova/code.editor.angular`: a `textOnly` input on `noldova-code-editor` shows only the text, in its container's font, color and tab size, growing with the text up to its container's height; `noldova-code-text` uses it, so a long text draws only the lines in view and is selected, copied and found as in the editor.
+- `@noldova/code.editor.angular`: highlighting in the background stops 1,000 lines past the view, through `TokenCache.advance`'s new `endLine` and the view's `viewEnd` and `viewEndRows`, and `BackgroundTicker.resume()` starts it again when the view moves on.
+- `@noldova/code.editor`: `SearchResults.nextFound` and `previousFound` answer from the lines searched so far, so a new query, Find Next and Find Previous never search a large document at once.
+- `@noldova/code.editor`: a document opens without finding its line starts, reads lines and ranges walking its chunks in order, and builds its text without joining it into a new string, so selecting all of a 10,000,000-line document and copying it holds the page far less.
+- `@noldova/code.editor.textmate`: a tokenizer warms its grammars' patterns in slices before and after its first line, so the first highlighted screen no longer holds the page while they compile.
+- `@noldova/code.editor.angular`: a scroll the browser hasn't reported yet is kept when the scroll ratio of a text taller than the browser's largest element changes.
+- Every package takes CONTEXT's packages as peers from 0.0.20, `>=0.0.20 <0.1.0`, and the three Angular packages take Angular from 22.3.2, `>=22.3.2 <23.0.0`, and `@noldova/ui.components.angular` from 0.0.57, `>=0.0.57 <0.1.0`.
+
 ## 0.0.3
 
 The seven packages over CONTEXT 0.0.18; their own API doesn't change.
