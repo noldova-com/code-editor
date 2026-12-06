@@ -11,5 +11,6 @@ export enum RowKind {
   Added = "added",
   Removed = "removed",
   Spacer = "spacer",
-  Fold = "fold"
+  Fold = "fold",
+  Bar = "bar"
 }

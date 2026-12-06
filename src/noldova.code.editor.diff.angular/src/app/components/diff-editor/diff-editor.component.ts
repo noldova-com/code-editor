@@ -12,14 +12,17 @@ import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef,
   viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
-import { BackgroundTicker, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeInsertedRows, type ICodeDecorations, KeyScope,
+import { BackgroundTicker, type CodeBarActionEvent, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeInsertedRows, type ICodeDecorations, KeyScope,
   LanguageTokenizer } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
 import { type Enumerable, HashSet, type IReadOnlyList, type IReadOnlySet, List } from "@noldova/context.collections";
 
 import { Resources } from "../../../resources.ts";
 import { DiffLayout } from "../../enums/diff-layout.ts";
+import type { IDiffBars } from "../../interfaces/i-diff-bars.ts";
 import type { IDiffNavigator } from "../../interfaces/i-diff-navigator.ts";
+import type { DiffBarActionEvent } from "../../models/diff-bar-action-event.ts";
+import { DiffBarRows } from "../../models/diff-bar-rows.ts";
 import { DiffFolds } from "../../models/diff-folds.ts";
 import { DiffLayer } from "../../models/diff-layer.ts";
 import { InlineNumbering } from "../../models/inline-numbering.ts";
@@ -61,6 +64,8 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly modifiedLabel: InputSignal<string> = input.required<string>();
   public readonly readOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly originalReadOnly: InputSignal<boolean> = input<boolean>(true);
+  public readonly bars: InputSignal<IDiffBars | null> = input<IDiffBars | null>(null);
+  public readonly barAction: OutputEmitterRef<DiffBarActionEvent> = output<DiffBarActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
   private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
@@ -73,15 +78,20 @@ export class DiffEditorComponent implements IDiffNavigator {
 
     return new DiffFolds(this.diff().unchangedRegions(contextLines, this.setting(DiffEditorSettings.minimumHiddenLines)), this.opened());
   });
+  private readonly barRows: Signal<DiffBarRows> = computed(() => {
+    this.version();
+
+    return new DiffBarRows(this.diff(), this.bars());
+  });
   protected readonly originalDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
 
-    return new List<ICodeDecorations>([new DiffLayer(this.diff(), DiffSide.Original)]);
+    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Original), new DiffLayer(this.diff(), DiffSide.Original)]);
   });
   protected readonly modifiedDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
 
-    return new List<ICodeDecorations>([new DiffLayer(this.diff(), DiffSide.Modified)]);
+    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Modified), new DiffLayer(this.diff(), DiffSide.Modified)]);
   });
   protected readonly inlineDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
@@ -92,7 +102,7 @@ export class DiffEditorComponent implements IDiffNavigator {
       .select((t): CodeInsertedRows => new CodeEmbeddedLines(t.modifiedStart, diff.original, t.originalStart, t.originalLength, this.originalCache(), removed))
       .toList();
 
-    return new List<ICodeDecorations>([new DiffLayer(diff, DiffSide.Modified, rows, new InlineNumbering(diff))]);
+    return new List<ICodeDecorations>([this.barRows().inline(), new DiffLayer(diff, DiffSide.Modified, rows, new InlineNumbering(diff))]);
   });
   protected readonly announcement: WritableSignal<string> = signal<string>(Resources.empty);
   private readonly originalHighlightEnd: Signal<number> = computed(() => {
@@ -156,6 +166,10 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   public previousChange(): boolean {
     return this.moveToChange(false);
+  }
+
+  protected onBarAction(event: CodeBarActionEvent): void {
+    this.barAction.emit(DiffBarRows.eventOf(event));
   }
 
   protected toggle(fold: CodeFold): void {

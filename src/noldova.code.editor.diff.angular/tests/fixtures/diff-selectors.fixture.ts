@@ -32,4 +32,8 @@ export class DiffSelectors {
   public static readonly pane: string = `.${DiffEditorClasses.pane}`;
   public static readonly status: string = `.${DiffEditorClasses.status}`;
   public static readonly findField: string = `.${CodeEditorClasses.findField}`;
+  public static readonly bar: string = ".nol-code-editor-bar";
+  public static readonly barNote: string = ".nol-code-editor-bar-note";
+  public static readonly barAction: string = ".nol-code-editor-action";
+  public static readonly barRowClass: string = "nol-code-editor-row-bar";
 }
