@@ -95,7 +95,7 @@ describe("CodeEditorComponent's decorations", () => {
     expect([view.numberColor(0), view.numberColor(1) === RED, view.numberColor(2) === view.numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
   });
 
-  it("starts the gutter with a 3.25rem action strip on every row when asked, shows a marker's actions there as icon buttons hidden until the pointer or the focus is on them or the marker shows them, takes a spacer's marker on its first row, and tells the owner which marker's action was clicked", async () => {
+  it("starts the gutter with a 3.25rem action strip on every row, at its start edge, when asked, shows a marker's actions there as icon buttons hidden until the pointer or the focus is on them or the marker shows them, takes a spacer's marker on its first row, and tells the owner which marker's action was clicked", async () => {
     const stage: CodeGutterAction = new CodeGutterAction("stage", "add", "Stage change");
     const revert: CodeGutterAction = new CodeGutterAction("revert", "undo", "Revert change");
     const shown: CodeGutterMarker = new CodeGutterMarker(0, "+", RED, null, false, new CodeGutterActions(new List<CodeGutterAction>([stage, revert]), true));
@@ -111,7 +111,7 @@ describe("CodeEditorComponent's decorations", () => {
     const strips: readonly (readonly number[])[] = view.strips();
 
     expect(plain).toEqual([0, "true"]);
-    expect(strips).toEqual(strips.map(() => [0.5, 3.25]));
+    expect(strips).toEqual(strips.map(() => [0, 3.25]));
     expect(view.stripLabels()).toEqual([["Stage change", "Revert change"], ["Revert change"], [], [], ["Stage change"]]);
     expect([view.signs(), view.one(view.host, ".nol-code-editor-gutter").getAttribute("aria-hidden")]).toEqual([["+", "-", "-", "", "+"], null]);
     const before: readonly (readonly string[])[] = view.stripOpacities();
