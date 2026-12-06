@@ -8,9 +8,12 @@
 
 import "@noldova/context.core";
 
+import { CodeBarAction } from "@noldova/code.editor.angular";
+import { DiffSide, LineChange } from "@noldova/code.editor.diff";
+import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 
-import { DiffEditorClasses, DiffEditorCommands, DiffEditorComponent, DiffEditorContribution, DiffEditorFeatures, DiffEditorRegistries, DiffEditorSettings, DiffLayout, DiffWorker } from "../../src/api/index.ts";
+import { DiffBar, DiffBarActionEvent, DiffEditorClasses, DiffEditorCommands, DiffEditorComponent, DiffEditorContribution, DiffEditorFeatures, DiffEditorRegistries, DiffEditorSettings, DiffLayout, DiffWorker } from "../../src/api/index.ts";
 import { Resources } from "../../src/resources.ts";
 
 describe("the package's API", () => {
@@ -23,5 +26,17 @@ describe("the package's API", () => {
     expect(DiffEditorSettings.all.toArray()).toEqual([DiffEditorSettings.contextLines, DiffEditorSettings.minimumHiddenLines, DiffEditorSettings.characterDiffLimit,
       DiffEditorSettings.inlineBreakpoint]);
     expect(DiffEditorSettings.all.select(t => t.defaultValue).toArray()).toEqual([3, 3, 20000, 50]);
+  });
+
+  it("exports a change's bar, with its own colors or none, and the click on its action", () => {
+    const action: CodeBarAction = new CodeBarAction("keep", "Keep");
+    const plain: DiffBar = new DiffBar(DiffSide.Original, "Note", null, new List<CodeBarAction>([action]));
+    const colored: DiffBar = new DiffBar(DiffSide.Modified, "Note", "check", new List<CodeBarAction>(), "red", "blue");
+    const change: LineChange = new LineChange(0, 1, 2, 1, 3);
+    const event: DiffBarActionEvent = new DiffBarActionEvent(change, plain, action);
+
+    expect([plain.side, plain.note, plain.icon, plain.actions.toArray(), plain.background, plain.color]).toEqual([DiffSide.Original, "Note", null, [action], null, null]);
+    expect([colored.side, colored.icon, colored.background, colored.color]).toEqual([DiffSide.Modified, "check", "red", "blue"]);
+    expect([event.change, event.bar, event.action]).toEqual([change, plain, action]);
   });
 });

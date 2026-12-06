@@ -151,6 +151,9 @@ The code view's owner draws on it through a public API of marks over its lines a
 - Unchanged regions longer than a limit collapse to a fold row that expands them, and an expanded region keeps a toggle on its first line that collapses it again.
   The diff model's `unchangedRegions` lists them, keeping the `diff.contextLines` setting's lines next to each change, three by default, and collapsing only where `diff.minimumHiddenLines` or more are left, three by default; a region opens on both sides on a click on its row or when a caret moves into it.
 - Each change is reachable by keyboard, Alt with Down or Up as in the kit's diff view, through the `diffEditor.nextChange` and `diffEditor.previousChange` commands, which the registries let a host rebind, or by the view's `nextChange` and `previousChange`, and is named for screen readers, such as "Change 2 of 5, 3 lines removed, 4 added".
+- A host gives each change its own bars through the view's `bars`, an `IDiffBars` that the view asks for the bars of each change again whenever the diff or the bars change; each `DiffBar` names its side, a note, an optional icon, its own actions and optional colors, and the view names no action of its own.
+  Side by side, each bar is the code view's `CodeBar` above its change's first line on its side, and where one side has fewer bars than the other it gets blank rows, so both sides keep the same rows and one scroll position; inline, every bar of a change sits above the change, before its removed lines, in the host's order.
+  A click on an action comes out of `barAction` as a `DiffBarActionEvent` with the change as the diff had it when the bar was drawn, the host's bar and the action.
 
 ## The merge view
 

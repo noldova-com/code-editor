@@ -6,10 +6,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { EnvironmentProviders, InputSignal, Signal } from "@angular/core";
+import type { EnvironmentProviders, InputSignal, OutputEmitterRef, Signal } from "@angular/core";
 import type { ConditionKey, EditorFeature, EditorRegistries, IBackgroundRunner, ICommand, IEditorContribution, ILanguageDefinition, Setting, UndoHistory } from "@noldova/code.editor";
-import type { WorkerRunner } from "@noldova/code.editor.angular";
-import type { DocumentDiff } from "@noldova/code.editor.diff";
+import type { CodeBarAction, WorkerRunner } from "@noldova/code.editor.angular";
+import type { DiffSide, DocumentDiff, LineChange } from "@noldova/code.editor.diff";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
 /**
@@ -100,6 +100,132 @@ export interface IDiffNavigator {
    * @returns Whether there was a change to move to.
    */
   previousChange(): boolean;
+}
+
+/**
+ * A bar the diff view draws at a change, on one side, with its note and its
+ * own actions, such as a host's actions for that change.
+ *
+ * @example
+ * ```ts
+ * import { CodeBarAction } from "@noldova/code.editor.angular";
+ * import { DiffSide } from "@noldova/code.editor.diff";
+ * import { DiffBar } from "@noldova/code.editor.diff.angular";
+ * import { List } from "@noldova/context.collections";
+ *
+ * const bar = new DiffBar(DiffSide.Modified, "Change", null, new List([new CodeBarAction("keep", "Keep")]));
+ * ```
+ */
+export declare class DiffBar {
+  /**
+   * The side the bar is drawn on; the inline layout draws every bar above
+   * the change.
+   */
+  readonly side: DiffSide;
+
+  /**
+   * The text at the bar's start.
+   */
+  readonly note: string;
+
+  /**
+   * The kit icon's name before the note, or null for none.
+   */
+  readonly icon: string | null;
+
+  /**
+   * The bar's buttons, in order.
+   */
+  readonly actions: IReadOnlyList<CodeBarAction>;
+
+  /**
+   * The bar's background, or null for the code view's bar background.
+   */
+  readonly background: string | null;
+
+  /**
+   * The bar's text color, or null for the code view's bar color.
+   */
+  readonly color: string | null;
+
+  /**
+   * Creates a bar.
+   *
+   * @param side The side the bar is drawn on.
+   * @param note The text at the bar's start.
+   * @param icon The kit icon's name before the note, or null for none.
+   * @param actions The bar's buttons, in order.
+   * @param background The bar's background, or null, when not given, for
+   * the code view's bar background.
+   * @param color The bar's text color, or null, when not given, for the code
+   * view's bar color.
+   */
+  constructor(side: DiffSide, note: string, icon: string | null, actions: IReadOnlyList<CodeBarAction>, background?: string | null, color?: string | null);
+}
+
+/**
+ * Gives the diff view the bars of each change; the view asks again each time
+ * the diff changes.
+ *
+ * @example
+ * ```ts
+ * import { CodeBarAction } from "@noldova/code.editor.angular";
+ * import { DiffSide, type LineChange } from "@noldova/code.editor.diff";
+ * import { DiffBar, type IDiffBars } from "@noldova/code.editor.diff.angular";
+ * import { type IReadOnlyList, List } from "@noldova/context.collections";
+ *
+ * const bars: IDiffBars = {
+ *   barsOf: (change: LineChange): IReadOnlyList<DiffBar> => new List([new DiffBar(DiffSide.Modified, `Change ${change.index + 1}`, null,
+ *     new List([new CodeBarAction("keep", "Keep")]))])
+ * };
+ * ```
+ */
+export interface IDiffBars {
+  /**
+   * The bars of a change, in the order the view draws them.
+   *
+   * @param change The change.
+   * @returns The change's bars, none for a change without a bar.
+   */
+  barsOf(change: LineChange): IReadOnlyList<DiffBar>;
+}
+
+/**
+ * A click on a {@link DiffBar}'s action, which the diff view emits as
+ * {@link DiffEditorComponent.barAction}.
+ *
+ * @example
+ * ```ts
+ * import type { DiffBarActionEvent } from "@noldova/code.editor.diff.angular";
+ *
+ * declare const event: DiffBarActionEvent;
+ * console.log(event.action.id, event.change.index);
+ * ```
+ */
+export declare class DiffBarActionEvent {
+  /**
+   * The change the bar is at, as the diff had it when the bar was drawn.
+   */
+  readonly change: LineChange;
+
+  /**
+   * The bar the host gave.
+   */
+  readonly bar: DiffBar;
+
+  /**
+   * The action clicked.
+   */
+  readonly action: CodeBarAction;
+
+  /**
+   * Creates the event.
+   *
+   * @param change The change the bar is at.
+   * @param bar The bar.
+   * @param action The action clicked.
+   */
+  constructor(change: LineChange, bar: DiffBar, action: CodeBarAction);
 }
 
 /**
@@ -437,6 +563,19 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * Whether the original side refuses edits; true when not bound.
    */
   readonly originalReadOnly: InputSignal<boolean>;
+
+  /**
+   * The bars of each change, or null, when not bound, for none: side by
+   * side, each bar is drawn above its change's first line on its side, and
+   * the other side gets a blank row so the two stay aligned; inline, every
+   * bar is drawn above the change.
+   */
+  readonly bars: InputSignal<IDiffBars | null>;
+
+  /**
+   * Emits a click on an action of a bar from {@link bars}, with its change.
+   */
+  readonly barAction: OutputEmitterRef<DiffBarActionEvent>;
 
   /**
    * Whether the view shows the two texts inline now.

@@ -4,6 +4,7 @@ The code editor's diff view in Angular: `DiffEditorComponent`, the `noldova-diff
 It colors both texts by its `language`, an id or a definition, as the code view does, shows the changed lines and characters, folds the unchanged regions, keeps the modified side editable unless it is read-only and the original read-only unless asked, and moves between changes with the `diffEditor.nextChange` and `diffEditor.previousChange` commands, on Alt with Down and Up, or `nextChange` and `previousChange`.
 Its `DiffEditorContribution` adds those commands, their keys, the `inDiffEditor` condition and the `DiffEditorSettings` to the app's `CodeEditorRegistries`: `diff.contextLines`, the unchanged lines kept next to a change; `diff.minimumHiddenLines`, the fewest lines a fold hides; `diff.characterDiffLimit`, the most characters compared by character; and `diff.inlineBreakpoint`, the width in rem below which the automatic layout is inline.
 A host sets them, and rebinds the keys, in `CodeEditorRegistries` like any other setting or key.
+A host draws its own bars at each change, such as its actions for that change, through `bars`, an `IDiffBars` that gives each change its `DiffBar`s, and hears a click on one of their actions through `barAction`, with the change, the bar and the action.
 It draws on `@noldova/code.editor.angular`'s code view through its public decorations, and is styled only with the interface kit's tokens.
 
 ## The worker

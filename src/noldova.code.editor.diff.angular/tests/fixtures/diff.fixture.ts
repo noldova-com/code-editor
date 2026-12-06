@@ -89,6 +89,8 @@ export class DiffFixture {
         return RowKind.Spacer;
       if (t.classList.contains(CodeEditorClasses.rowFold))
         return RowKind.Fold;
+      if (t.classList.contains(DiffSelectors.barRowClass))
+        return RowKind.Bar;
       const paint: HTMLElement | null = t.querySelector<HTMLElement>(DiffSelectors.paint);
       if (Object.isNull(paint))
         return RowKind.Plain;

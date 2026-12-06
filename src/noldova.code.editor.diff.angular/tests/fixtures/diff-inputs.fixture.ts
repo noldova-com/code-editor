@@ -17,4 +17,5 @@ export class DiffInputs {
   public static readonly originalReadOnly: keyof DiffEditorComponent = "originalReadOnly";
   public static readonly layout: keyof DiffEditorComponent = "layout";
   public static readonly language: keyof DiffEditorComponent = "language";
+  public static readonly bars: keyof DiffEditorComponent = "bars";
 }
