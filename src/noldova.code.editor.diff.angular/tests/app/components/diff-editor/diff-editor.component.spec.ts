@@ -88,12 +88,7 @@ describe(DiffEditorComponent.name, () => {
   });
 
   it("numbers a removed line in the removed color and an added one in the added number color, with a 0.1875rem stripe in the failed or ok status color along the gutter's start edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a
-b
-c", "a
-B
-B2
-c", DiffLayout.SideBySide);
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nB2\nc", DiffLayout.SideBySide);
     const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, view.pane(0));
     const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedNumber, view.pane(1));
     const failed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedEdge, view.pane(0));
@@ -106,11 +101,7 @@ c", DiffLayout.SideBySide);
   });
 
   it("shows a changed line's sign when the system forces its colors", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a
-b
-c", "a
-B
-c", DiffLayout.SideBySide);
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nc", DiffLayout.SideBySide);
     const plain: readonly string[] = [view.sign(0, 1), view.sign(1, 1)];
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
     try {
