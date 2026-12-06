@@ -8,6 +8,9 @@
 
 :host {
   --nol-code-editor-signs: none;
+  --nol-code-editor-gutter-width: 3.25rem;
+  --nol-code-editor-gutter-end: 0.75rem;
+  --nol-code-editor-inset: 0;
 
   display: grid;
   position: relative;
@@ -40,18 +43,21 @@
   align-items: center;
   gap: var(--nol-space-2);
   min-width: 0;
-  height: 2rem;
-  padding-inline: var(--nol-space-3);
+  height: 1.625rem;
+  padding-inline: var(--nol-code-editor-gutter-width) var(--nol-space-3);
   border-block-end: var(--nol-border-width) solid var(--nol-card-border);
-  background-color: var(--nol-code-header);
+  color: var(--nol-text-muted);
   font-size: var(--nol-text-small);
   white-space: nowrap;
 }
 
+.nol-diff-editor-header-strip {
+  padding-inline-start: calc(var(--nol-code-editor-gutter-width) + 3.25rem);
+}
+
 .nol-diff-editor-header-label {
   overflow: hidden;
-  color: var(--nol-text-strong);
-  font-weight: var(--nol-weight-emphasis);
+  color: var(--nol-text);
   text-overflow: ellipsis;
 }
 
@@ -60,12 +66,7 @@
 }
 
 .nol-diff-editor-header-added {
-  color: var(--nol-added);
-}
-
-.nol-diff-editor-header-note {
-  margin-inline-start: auto;
-  color: var(--nol-text-muted);
+  color: var(--nol-added-number, var(--nol-added));
 }
 
 @media (forced-colors: active) {

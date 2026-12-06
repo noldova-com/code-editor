@@ -407,17 +407,11 @@ export declare class CodeLineDecoration {
   readonly background: string;
 
   /**
-   * The CSS color of a line drawn around the lines it paints, behind the text, or `null` for none.
-   */
-  readonly outline: string | null;
-
-  /**
    * Creates a line decoration.
    *
    * @param startLine The first line it paints, from 0.
    * @param lineCount How many lines it paints.
    * @param background The CSS background it paints.
-   * @param outline The CSS color of a line drawn around the lines it paints, or `null` for none.
    * @throws {ArgumentOutOfRangeException} When `startLine` or `lineCount` is negative or not a whole number.
    * @example
    * ```ts
@@ -427,7 +421,7 @@ export declare class CodeLineDecoration {
    * const added = new CodeDecorations(new List([new CodeLineDecoration(4, 2, "var(--nol-added-background)")]));
    * ```
    */
-  constructor(startLine: number, lineCount: number, background: string, outline?: string | null);
+  constructor(startLine: number, lineCount: number, background: string);
 }
 
 /**

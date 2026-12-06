@@ -27,8 +27,8 @@ import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { DecoratedFixture } from "../../../fixtures/decorated.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { OffsetNumbering } from "../../../fixtures/offset-numbering.fixture.ts";
-import { OutlineBox } from "../../../fixtures/outline-box.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { StripMark } from "../../../fixtures/strip-mark.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 
 const ROW: number = DecoratedFixture.row;
@@ -127,13 +127,43 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.gutterActions.map(t => [t.marker, t.action])).toEqual([[hidden, stage], [spaced, revert]]);
   });
 
-  it("outlines a line decoration's lines in its color with the kit's border width, along both sides of every line, above its first and below its last, filling each row, and draws none without an outline", async () => {
-    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc\nd\ne", [
-      new CodeDecorations(new List<CodeLineDecoration>([new CodeLineDecoration(0, 1, GREEN), new CodeLineDecoration(1, 3, GREEN, BLUE), new CodeLineDecoration(4, 1, GREEN, RED)]))
+  it("starts a changed row's tint and stripe at the action strip's end, runs the tint to the gutter's end, and leaves the strip unpainted", async () => {
+    const actions: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a
+b
+c", [
+      new CodeDecorations(new List<CodeLineDecoration>([new CodeLineDecoration(1, 1, RED)]), new List<CodeRangeDecoration>(),
+        new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, BLUE, false, actions)]))
     ]);
-    const line: number = PageStyle.rem(Number.parseFloat(getComputedStyle(view.host).getPropertyValue("--nol-border-width")));
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
+    const row: HTMLElement = view.at(".nol-code-editor-line-number", 1);
+    const strip: HTMLElement = view.one(row, ".nol-code-editor-strip");
+    const tint: DOMRect = view.one(row, ".nol-code-editor-paint").getBoundingClientRect();
+    const stripe: DOMRect = view.one(row, ".nol-code-editor-edge").getBoundingClientRect();
+    const end: number = strip.getBoundingClientRect().right;
 
-    expect([line > 0, [0, 1, 2, 3, 4].map(t => view.outline(t))]).toEqual([true, [null, ...OutlineBox.run(line, BLUE, 3), ...OutlineBox.run(line, RED, 1)]]);
+    expect([PageStyle.rem(strip.getBoundingClientRect().left - gutter.left), PageStyle.rem(stripe.left - end), PageStyle.rem(tint.left - end),
+      PageStyle.rem(tint.right - gutter.right), getComputedStyle(strip).backgroundColor]).toEqual([0, 0, 0, 0, PageStyle.paintOf("transparent", view.host)]);
+  });
+
+  it("marks every strip row of a run whose actions show without the pointer with the accent on both edges, twice the kit's border width, over an 8% accent fill, and leaves other rows' edges clear", async () => {
+    const shown: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]), true);
+    const hidden: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc\nd\ne", [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, null, false, shown),
+        new CodeGutterMarker(2, "+", RED, null, false, null, shown), new CodeGutterMarker(3, "+", RED, null, false, null, shown), new CodeGutterMarker(4, "+", RED, null, false, hidden)]))
+    ]);
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const edge: number = PageStyle.rem(2 * Number.parseFloat(getComputedStyle(view.host).getPropertyValue("--nol-border-width")));
+    const clear: string = PageStyle.paintOf("transparent", view.host);
+    const marked: StripMark = new StripMark(edge, edge, PageStyle.styleOf(StyleColor.Text, "--nol-accent", view.host),
+      PageStyle.paintOf("color-mix(in srgb, var(--nol-accent) 8%, transparent)", view.host));
+    const plain: StripMark = new StripMark(edge, edge, clear, clear);
+
+    expect([edge > 0, view.stripMarks()]).toEqual([true, [plain, marked, marked, marked, plain]]);
   });
 
   it("shows a run's actions on its first row while the pointer is on any row of the run, its text included, and hides them when the pointer moves to another row", async () => {

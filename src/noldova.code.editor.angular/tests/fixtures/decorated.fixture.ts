@@ -20,8 +20,8 @@ import type { CodeDecorations } from "../../src/app/models/decorations/code-deco
 import type { CodeGutterActionEvent } from "../../src/app/models/decorations/code-gutter-action-event.ts";
 import type { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
-import { OutlineBox } from "./outline-box.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
+import { StripMark } from "./strip-mark.fixture.ts";
 
 export class DecoratedFixture {
   public static readonly row: number = 1.125;
@@ -113,8 +113,8 @@ export class DecoratedFixture {
     return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => getComputedStyle(t).opacity));
   }
 
-  public outline(row: number): OutlineBox | null {
-    return OutlineBox.of(this.at(".nol-code-editor-row", row), PageStyle.rem);
+  public stripMarks(): readonly StripMark[] {
+    return this.all(".nol-code-editor-strip").map(t => StripMark.of(t, PageStyle.rem));
   }
 
   public async hoverAsync(selector: string, row: number): Promise<readonly (readonly string[])[]> {

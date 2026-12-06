@@ -23,9 +23,10 @@ import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { ListedActions } from "../../../fixtures/listed-actions.fixture.ts";
-import { OutlineBox } from "../../../fixtures/outline-box.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
+import { StripMark } from "../../../fixtures/strip-mark.fixture.ts";
+import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 
 const ORIGINAL: string = "a\nb\nc\nd\ne\nf";
@@ -101,26 +102,29 @@ describe("DiffEditorComponent's actions", () => {
     expect([ratios.map(t => t >= 1.2), plain.map(t => t < 1.1)]).toEqual([[true, true, true, true], [true, true]]);
   });
 
-  it("outlines the current change's lines on both sides in the kit's accent, in Light and Dark, and no other change's", async () => {
+  it("marks the current change's rows in the strip only, with accent edges over an 8% accent fill, in Light and Dark, and no other change's rows nor the text", async () => {
     const root: HTMLElement = document.documentElement;
     onTestFinished(() => root.removeAttribute(ThemeMode.attribute));
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc\nd", "a\nB\nC\nd\ne", DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
-    const before: readonly OutlineBox[] = [...view.outlines(0), ...view.outlines(1)];
+    const before: readonly string[] = view.stripMarks(1).map(t => t.edge);
     view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]));
     await DomWait.untilAsync("the first change takes the caret", () => view.fixture.componentInstance.currentIndex() === 0);
     await view.stableAsync();
-    const line: number = PageStyle.rem(Number.parseFloat(getComputedStyle(view.pane(1)).getPropertyValue("--nol-border-width")));
+    const edge: number = PageStyle.rem(2 * Number.parseFloat(getComputedStyle(view.pane(1)).getPropertyValue("--nol-border-width")));
+    const clear: string = PageStyle.paintOf("transparent", view.pane(1));
     const drawn: unknown[] = [];
-    const accents: string[] = [];
+    const expected: unknown[] = [];
     for (const mode of [ThemeMode.light, ThemeMode.dark]) {
       root.setAttribute(ThemeMode.attribute, mode);
-      const accent: string = PageStyle.paintOf(Resources.currentOutline, view.pane(1));
-      accents.push(accent);
-      drawn.push([...view.outlines(0), ...view.outlines(1)], accent);
+      const marked: StripMark = new StripMark(edge, edge, PageStyle.paintOf("var(--nol-accent)", view.pane(1)),
+        PageStyle.paintOf("color-mix(in srgb, var(--nol-accent) 8%, transparent)", view.pane(1)));
+      const plain: StripMark = new StripMark(edge, edge, clear, clear);
+      drawn.push(view.stripMarks(1), view.stripMarks(0).length);
+      expected.push([plain, marked, marked, plain, plain], 0);
     }
 
-    expect([before, line > 0, accents[0] === accents[1]]).toEqual([[], true, false]);
-    expect(drawn).toEqual(accents.flatMap(t => [[...OutlineBox.run(line, t, 2), ...OutlineBox.run(line, t, 2)], t]));
+    expect([before, edge > 0]).toEqual([[clear, clear, clear, clear, clear], true]);
+    expect(drawn).toEqual(expected);
   });
 
   it("shows a change's actions on its first row while the pointer is on any row of the change, on either side and its text included, and hides them on a row outside it", async () => {
@@ -143,7 +147,7 @@ describe("DiffEditorComponent's actions", () => {
     expect(clicks.map(t => [t.change.index, t.action])).toEqual([[0, REVERT], [2, REVERT]]);
   });
 
-  it("heads each side with its label, its removed or added line count and editable where it takes edits, 2rem tall above its pane, one header inline, and none when not asked", async () => {
+  it("heads each side with its label, its removed or added line count and editable where it takes edits, 1.625rem tall above its pane, one header inline, and none when not asked", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
     const sideBySide: readonly unknown[] = [view.headers(), view.headerBoxes()];
     const inline: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.Inline, null, undefined, { [DiffInputs.headers]: true, [DiffInputs.readOnly]: true });
@@ -151,8 +155,31 @@ describe("DiffEditorComponent's actions", () => {
     const plain: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
 
     expect([sideBySide, oneHeader, plain.headers(), PageStyle.rem(plain.pane(0).getBoundingClientRect().top - plain.host.getBoundingClientRect().top)]).toEqual([
-      [[["Original", "−2"], ["Modified", "+2", "editable"]], [[0, 2, 0, 0, 0], [0, 2, 0, 0, 0]]],
-      [[["Modified", "−2", "+2"]], [[0, 2, 0, 0, 0]]],
+      [[["Original", "−2"], ["Modified", "+2", "editable"]], [[0, 1.625, 0, 0, 0], [0, 1.625, 0, 0, 0]]],
+      [[["Modified", "−2", "+2"]], [[0, 1.625, 0, 0, 0]]],
       [], 0]);
+  });
+
+  it("starts each header's label at its side's code column, after the action strip where there is one, puts each next part 0.5rem after the last, unfilled, in regular weight, the label in the text color and the counts in the line numbers' colors", async () => {
+    const root: HTMLElement = document.documentElement;
+    onTestFinished(() => root.removeAttribute(ThemeMode.attribute));
+    const plain: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
+    const plainStarts: readonly (readonly number[])[] = plain.headerStarts();
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined,
+      { [DiffInputs.headers]: true, [DiffInputs.actions]: ACTIONS });
+    for (const mode of [ThemeMode.light, ThemeMode.dark]) {
+      root.setAttribute(ThemeMode.attribute, mode);
+      const strip: number = PageStyle.rem(view.all(view.pane(1), DiffSelectors.strip)[0]?.getBoundingClientRect().width ?? 0);
+      const text: string = PageStyle.colorOf(StyleColor.Text, "var(--nol-text)", view.host);
+      const muted: string = PageStyle.colorOf(StyleColor.Text, "var(--nol-text-muted)", view.host);
+      const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, view.host);
+      const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedNumber, view.host);
+      const clear: string = PageStyle.paintOf("transparent", view.host);
+      const weight: string = "400";
+
+      expect([strip, view.headerStarts(), plainStarts, view.headerPaints()]).toEqual([3.25, [[0, 0.5], [0, 0.5, 0.5]], [[0, 0.5], [0, 0.5, 0.5]], [
+        [clear, `${text} ${weight}`, `${removed} ${weight}`],
+        [clear, `${text} ${weight}`, `${added} ${weight}`, `${muted} ${weight}`]]]);
+    }
   });
 });

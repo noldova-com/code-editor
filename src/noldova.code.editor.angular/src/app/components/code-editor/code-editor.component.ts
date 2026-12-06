@@ -368,6 +368,10 @@ export class CodeEditorComponent {
     return !Object.isNull(actions) && (actions.shown || actions === this.hoveredActions());
   }
 
+  protected runShown(row: CodeRow): boolean {
+    return (row.marker?.actions ?? row.marker?.group)?.shown === true;
+  }
+
   protected onGutterAction(marker: CodeGutterMarker, action: CodeGutterAction): void {
     this.gutterAction.emit(new CodeGutterActionEvent(marker, action));
   }

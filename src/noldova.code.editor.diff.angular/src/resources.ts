@@ -61,7 +61,6 @@ export class Resources {
   public static readonly addedChange: string = "var(--nol-added-change)";
   public static readonly removedChange: string = "var(--nol-removed-change)";
   public static readonly addedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-added) 32%, var(--nol-code)), var(--nol-added-change))";
-  public static readonly currentOutline: string = "var(--nol-accent)";
   public static readonly removedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-removed) 32%, var(--nol-code)), var(--nol-removed-change))";
   public static readonly noChanges: string = "No changes";
   public static readonly removedPrefix: string = "−";

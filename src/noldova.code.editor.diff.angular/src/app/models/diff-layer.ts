@@ -50,9 +50,7 @@ export class DiffLayer implements ICodeDecorations {
 
   public linesIn(start: number, end: number): IReadOnlyList<CodeLineDecoration> {
     return this.index.overlapping(start, end)
-      .select(t => this.marks.isCurrent(t)
-        ? new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.current, Resources.currentOutline)
-        : new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.background))
+      .select(t => new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.marks.isCurrent(t) ? this.current : this.background))
       .toList();
   }
 

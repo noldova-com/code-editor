@@ -28,9 +28,9 @@ import { DiffValues } from "./diff-values.fixture.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { FixedHighlighter } from "./fixed-highlighter.fixture.ts";
 import { GutterEdge } from "./gutter-edge.fixture.ts";
-import { OutlineBox } from "./outline-box.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 import { RowKind } from "./row-kind.fixture.ts";
+import { StripMark } from "./strip-mark.fixture.ts";
 
 export class DiffFixture {
   public readonly fixture: ComponentFixture<DiffEditorComponent>;
@@ -155,8 +155,8 @@ export class DiffFixture {
     return this.all(this.pane(pane), DiffSelectors.strip).map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
   }
 
-  public outlines(pane: number): readonly OutlineBox[] {
-    return this.all(this.pane(pane), DiffSelectors.row).map(t => OutlineBox.of(t, PageStyle.rem)).filter(t => !Object.isNull(t));
+  public stripMarks(pane: number): readonly StripMark[] {
+    return this.all(this.pane(pane), DiffSelectors.strip).map(t => StripMark.of(t, PageStyle.rem));
   }
 
   public async hoverAsync(pane: number, row: number, selector: string = DiffSelectors.lineNumber): Promise<string> {
@@ -174,6 +174,20 @@ export class DiffFixture {
 
   public headers(): readonly (readonly string[])[] {
     return this.all(this.host, DiffSelectors.header).map(t => [...t.children].map(c => c.textContent));
+  }
+
+  public headerStarts(): readonly (readonly number[])[] {
+    return this.all(this.host, DiffSelectors.header).map((t, index) => {
+      const parts: readonly HTMLElement[] = [...t.querySelectorAll<HTMLElement>("span")];
+      const code: number = this.all(this.pane(index), DiffSelectors.line)[0]?.getBoundingClientRect().left ?? Number.NaN;
+
+      return parts.map((part, at) => PageStyle.rem(part.getBoundingClientRect().left - (at === 0 ? code : parts[at - 1]?.getBoundingClientRect().right ?? Number.NaN)));
+    });
+  }
+
+  public headerPaints(): readonly (readonly string[])[] {
+    return this.all(this.host, DiffSelectors.header).map(t => [getComputedStyle(t).backgroundColor,
+      ...[...t.querySelectorAll<HTMLElement>("span")].map(part => `${getComputedStyle(part).color} ${getComputedStyle(part).fontWeight}`)]);
   }
 
   public headerBoxes(): readonly (readonly number[])[] {

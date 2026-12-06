@@ -7,6 +7,7 @@
  */
 
 :host {
+  --nol-code-editor-strip-width: 3.25rem;
 
   display: block;
   position: relative;
@@ -60,6 +61,12 @@
   user-select: none;
 }
 
+.nol-code-editor-gutter-strip {
+  min-width: calc(var(--nol-code-editor-strip-width) + max(calc(var(--nol-code-editor-digits) * 1ch + var(--nol-space-2)),
+    calc(var(--nol-code-editor-gutter-width, 0px) - var(--nol-code-editor-gutter-end, var(--nol-space-2)))));
+  padding-inline-start: 0;
+}
+
 .nol-code-editor-line-number,
 .nol-code-editor-line {
   height: 1lh;
@@ -72,10 +79,23 @@
   isolation: isolate;
 }
 
+.nol-code-editor-line-number {
+  display: flex;
+}
+
 .nol-code-editor-paint {
   position: absolute;
   inset: 0;
   z-index: -1;
+}
+
+.nol-code-editor-gutter-text {
+  position: relative;
+  flex: 1;
+}
+
+.nol-code-editor-gutter-text > .nol-code-editor-paint {
+  inset-inline: calc(-1 * var(--nol-space-2)) calc(-1 * var(--nol-code-editor-gutter-end, var(--nol-space-2)));
 }
 
 .nol-code-editor-edge {
@@ -90,10 +110,16 @@
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  width: 3.25rem;
+  width: var(--nol-code-editor-strip-width);
   height: 1lh;
   margin-inline-end: var(--nol-space-2);
+  border-inline: calc(2 * var(--nol-border-width)) solid transparent;
   vertical-align: top;
+}
+
+.nol-code-editor-strip-current {
+  border-inline-color: var(--nol-accent);
+  background: color-mix(in srgb, var(--nol-accent) 8%, transparent);
 }
 
 .nol-code-editor-strip-action {
@@ -189,22 +215,6 @@
 
 .nol-code-editor-row {
   height: 1lh;
-}
-
-.nol-code-editor-outline {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-inline: var(--nol-border-width) solid;
-  pointer-events: none;
-}
-
-.nol-code-editor-outline-top {
-  border-block-start: var(--nol-border-width) solid;
-}
-
-.nol-code-editor-outline-bottom {
-  border-block-end: var(--nol-border-width) solid;
 }
 
 .nol-code-editor-change {
