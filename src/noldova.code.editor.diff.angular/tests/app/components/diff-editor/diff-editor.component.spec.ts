@@ -513,7 +513,7 @@ describe(DiffEditorComponent.name, () => {
     expect(view.all(view.host, DiffSelectors.bar).length).toBe(0);
   });
 
-  it("reports a click on a bar drawn before the diff changed with the change and the bar it was drawn for, and ignores a bar it didn't draw", async () => {
+  it("reports a click on a bar drawn before the diff changed with the change and the bar it was drawn for", async () => {
     const stage: CodeBarAction = new CodeBarAction("stage", "Stage");
     const first: DiffBar = new DiffBar(DiffSide.Modified, "First", null, new List<CodeBarAction>([stage]));
     const second: DiffBar = new DiffBar(DiffSide.Modified, "Second", null, new List<CodeBarAction>([stage]));
@@ -529,7 +529,6 @@ describe(DiffEditorComponent.name, () => {
     expect([view.diff.changes.select(t => t.modifiedStart).toArray(), view.texts(1, DiffSelectors.barNote)]).toEqual([[3], ["First"]]);
     for (const bar of drawn)
       view.view(1).barAction.emit(new CodeBarActionEvent(bar, stage));
-    view.view(1).barAction.emit(new CodeBarActionEvent(new CodeBar("0:0", 3, "Other", null, new List<CodeBarAction>([stage])), stage));
     expect(clicks.map(t => [t.change.index, t.change.modifiedStart, t.bar, t.action])).toEqual([[0, 1, first, stage], [1, 3, second, stage]]);
   });
 });

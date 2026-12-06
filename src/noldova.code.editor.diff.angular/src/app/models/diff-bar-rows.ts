@@ -9,7 +9,9 @@
 import { type CodeBarActionEvent, CodeDecorations, type CodeInsertedRows, CodeSpacer, type ICodeDecorations } from "@noldova/code.editor.angular";
 import type { DiffSide, DocumentDiff, LineChange } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
+import { ArgumentException } from "@noldova/context.exceptions";
 
+import { Resources } from "../../resources.ts";
 import type { IDiffBars } from "../interfaces/i-diff-bars.ts";
 import { ChangeBar } from "./change-bar.ts";
 import { DiffBarActionEvent } from "./diff-bar-action-event.ts";
@@ -41,7 +43,10 @@ export class DiffBarRows {
     return new CodeDecorations(undefined, undefined, undefined, this.bars.select((t): CodeInsertedRows => t.placedAt(t.change.modifiedStart)).toList());
   }
 
-  public static eventOf(event: CodeBarActionEvent): DiffBarActionEvent | null {
-    return event.bar instanceof PlacedBar ? new DiffBarActionEvent(event.bar.change, event.bar.diffBar, event.action) : null;
+  public static eventOf(event: CodeBarActionEvent): DiffBarActionEvent {
+    if (!(event.bar instanceof PlacedBar))
+      throw new ArgumentException(Resources.formatForeignBar(event.bar.id), Resources.eventParameter);
+
+    return new DiffBarActionEvent(event.bar.change, event.bar.diffBar, event.action);
   }
 }

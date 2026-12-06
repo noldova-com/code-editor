@@ -64,6 +64,11 @@ export class Resources {
   public static readonly ofWord: string = "of";
   public static readonly removedWord: string = "removed";
   public static readonly addedWord: string = "added";
+  public static readonly eventParameter: string = "event";
+
+  public static formatForeignBar(id: string): string {
+    return `The diff view didn't draw the bar "${id}", so it can't name the change it belongs to.`;
+  }
 
   public static formatChange(position: number, count: number, removed: number, added: number): string {
     const parts: List<string> = new List<string>();
