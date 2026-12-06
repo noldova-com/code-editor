@@ -9,6 +9,7 @@
 import "@noldova/context.core";
 
 import { TextPosition, TextSelection } from "@noldova/code.editor";
+import { CodeGutterAction, CodeGutterActionEvent, CodeGutterMarker } from "@noldova/code.editor.angular";
 import type { LineChange } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -70,6 +71,19 @@ describe("DiffEditorComponent's actions", () => {
       view.rowPaint(0, 1) === PageStyle.paintOf(Resources.removedBackground, view.pane(0)), view.kinds(1)[3]]).toEqual([1, ["0", "1", "0"], false, true, true, true, RowKind.Added]);
     view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]));
     await DomWait.untilAsync("no change holds the caret", () => Object.isNull(editor.currentIndex()));
+  });
+
+  it("emits no action for a click on a marker it didn't draw or an action the change wasn't given", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
+    const editor: DiffEditorComponent = view.fixture.componentInstance;
+    const clicks: DiffActionEvent[] = [];
+    editor.action.subscribe(t => clicks.push(t));
+    const drawn: CodeGutterMarker = view.view(1).decorations().selectMany(t => t.markersIn(0, 6)).where(t => !Object.isNull(t.actions)).first();
+    view.view(1).gutterAction.emit(new CodeGutterActionEvent(new CodeGutterMarker(drawn.line, drawn.text, drawn.color), STAGE));
+    view.view(1).gutterAction.emit(new CodeGutterActionEvent(drawn, new CodeGutterAction("other", "add", "Other")));
+    view.view(1).gutterAction.emit(new CodeGutterActionEvent(drawn, STAGE));
+
+    expect(clicks.map(t => [t.change.index, t.action])).toEqual([[0, STAGE]]);
   });
 
   it("draws the current change's character highlights at least 1.2:1 against its stronger line tint on both sides in Light and Dark, where the plain highlight falls near 1:1 in Light", async () => {

@@ -221,8 +221,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   protected onSelections(side: DiffSide, folds: IReadOnlyList<CodeFold>, selections: IReadOnlyList<TextSelection>): void {
-    const head: TextPosition | undefined = selections.firstOrDefault()?.head;
-    this.caretAt.set(Object.isUndefined(head) ? null : new DiffCaret(side, head.line));
+    this.caretAt.set(new DiffCaret(side, selections.first().head.line));
     this.reveal(folds, selections);
   }
 
