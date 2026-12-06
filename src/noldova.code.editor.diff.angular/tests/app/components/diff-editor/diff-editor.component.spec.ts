@@ -37,6 +37,7 @@ import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { GutterEdge } from "../../../fixtures/gutter-edge.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
@@ -94,10 +95,22 @@ describe(DiffEditorComponent.name, () => {
     const failed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedEdge, view.pane(0));
     const ok: string = PageStyle.colorOf(StyleColor.Text, Resources.addedEdge, view.pane(1));
 
-    expect([view.edge(0, 1), view.edge(1, 1), view.edge(1, 2), view.edge(0, 0), view.edge(0, 2)]).toEqual([[0, 0.188, 0, failed], [0, 0.188, 0, ok], [0, 0.188, 0, ok], [], []]);
+    expect([view.edge(0, 1), view.edge(1, 1), view.edge(1, 2), view.edge(0, 0), view.edge(0, 2)])
+      .toEqual([new GutterEdge(0, 0.188, 0, failed), new GutterEdge(0, 0.188, 0, ok), new GutterEdge(0, 0.188, 0, ok), null, null]);
     expect([view.numberColor(0, 1), view.numberColor(1, 1), view.numberColor(1, 2), view.numberColor(0, 0) === removed, view.numberColor(1, 0) === added])
       .toEqual([removed, added, added, false, false]);
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
+  });
+
+  it("numbers an added line in the kit's added number color where the kit gives one, and in the added color where it gives none", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb", "a\nB", DiffLayout.SideBySide);
+    const pane: HTMLElement = view.pane(1);
+    const fallback: string = PageStyle.colorOf(StyleColor.Text, Resources.addedColor, pane);
+    pane.style.setProperty(DiffValues.addedNumberToken, DiffValues.marker);
+    const given: string = view.numberColor(1, 1);
+    pane.style.removeProperty(DiffValues.addedNumberToken);
+
+    expect([given, view.numberColor(1, 1), fallback === DiffValues.marker]).toEqual([DiffValues.marker, fallback, false]);
   });
 
   it("shows a changed line's sign when the system forces its colors", async () => {

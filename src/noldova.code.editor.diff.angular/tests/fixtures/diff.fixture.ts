@@ -25,6 +25,7 @@ import { DiffSelectors } from "./diff-selectors.fixture.ts";
 import { DiffValues } from "./diff-values.fixture.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { FixedHighlighter } from "./fixed-highlighter.fixture.ts";
+import { GutterEdge } from "./gutter-edge.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 import { RowKind } from "./row-kind.fixture.ts";
 
@@ -104,15 +105,16 @@ export class DiffFixture {
     return this.all(this.pane(pane), DiffSelectors.lineNumber)[row] ?? DiffFixture.missing(`line number ${row} in pane ${pane}`);
   }
 
-  public edge(pane: number, row: number): readonly unknown[] {
+  public edge(pane: number, row: number): GutterEdge | null {
     const cell: HTMLElement = this.lineNumber(pane, row);
     const stripe: HTMLElement | null = cell.querySelector<HTMLElement>(DiffSelectors.edge);
     if (Object.isNull(stripe))
-      return [];
+      return null;
     const box: DOMRect = stripe.getBoundingClientRect();
     const gutter: DOMRect = this.one(this.pane(pane), DiffSelectors.gutter).getBoundingClientRect();
 
-    return [PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.height - cell.getBoundingClientRect().height), getComputedStyle(stripe).backgroundColor];
+    return new GutterEdge(PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.height - cell.getBoundingClientRect().height),
+      getComputedStyle(stripe).backgroundColor);
   }
 
   public numberColor(pane: number, row: number): string {
