@@ -407,11 +407,17 @@ export declare class CodeLineDecoration {
   readonly background: string;
 
   /**
+   * The CSS color of a line drawn around the lines it paints, behind the text, or `null` for none.
+   */
+  readonly outline: string | null;
+
+  /**
    * Creates a line decoration.
    *
    * @param startLine The first line it paints, from 0.
    * @param lineCount How many lines it paints.
    * @param background The CSS background it paints.
+   * @param outline The CSS color of a line drawn around the lines it paints, or `null` for none.
    * @throws {ArgumentOutOfRangeException} When `startLine` or `lineCount` is negative or not a whole number.
    * @example
    * ```ts
@@ -421,7 +427,7 @@ export declare class CodeLineDecoration {
    * const added = new CodeDecorations(new List([new CodeLineDecoration(4, 2, "var(--nol-added-background)")]));
    * ```
    */
-  constructor(startLine: number, lineCount: number, background: string);
+  constructor(startLine: number, lineCount: number, background: string, outline?: string | null);
 }
 
 /**
@@ -505,6 +511,11 @@ export declare class CodeGutterMarker {
   readonly actions: CodeGutterActions | null;
 
   /**
+   * The actions of the run of lines this line belongs to, which hovering this line's gutter row shows on the run's first line, or `null` for none.
+   */
+  readonly group: CodeGutterActions | null;
+
+  /**
    * Creates a marker.
    *
    * @param line The line it marks, from 0.
@@ -513,6 +524,7 @@ export declare class CodeGutterMarker {
    * @param edge The CSS color of a stripe along the gutter's start edge, or `null` for none.
    * @param colorsNumber Whether the line's number takes the sign's color too.
    * @param actions The buttons the line shows in its view's action strip, or `null` for none.
+   * @param group The actions of the run of lines this line belongs to, shown on another line, or `null` for none.
    * @throws {ArgumentOutOfRangeException} When `line` is negative or not a whole number.
    * @example
    * ```ts
@@ -522,7 +534,8 @@ export declare class CodeGutterMarker {
    * const layer = new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List([new CodeGutterMarker(7, "!", "var(--nol-warning)")]));
    * ```
    */
-  constructor(line: number, text: string, color: string, edge?: string | null, colorsNumber?: boolean, actions?: CodeGutterActions | null);
+  constructor(line: number, text: string, color: string, edge?: string | null, colorsNumber?: boolean, actions?: CodeGutterActions | null,
+    group?: CodeGutterActions | null);
 }
 
 /**

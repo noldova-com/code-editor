@@ -22,6 +22,7 @@ export class DiffMarks {
   private readonly inline: boolean;
   private readonly owners: Dictionary<CodeGutterMarker, LineChange> = new Dictionary<CodeGutterMarker, LineChange>();
   private readonly given: Dictionary<LineChange, IReadOnlyList<DiffAction>> = new Dictionary<LineChange, IReadOnlyList<DiffAction>>();
+  private readonly made: Dictionary<LineChange, CodeGutterActions | null> = new Dictionary<LineChange, CodeGutterActions | null>();
 
   public constructor(current: number | null, actions: IDiffActions | null, inline: boolean) {
     this.current = current;
@@ -34,12 +35,21 @@ export class DiffMarks {
   }
 
   public actionsAt(change: LineChange, side: DiffSide): CodeGutterActions | null {
-    if (Object.isNull(this.actions) || !this.places(change, side))
-      return null;
-    const actions: IReadOnlyList<DiffAction> = this.actions.actionsOf(change);
-    this.given.set(change, actions);
+    return this.places(change, side) ? this.groupOf(change) : null;
+  }
 
-    return actions.any() ? new CodeGutterActions(new List<CodeGutterAction>(actions), this.isCurrent(change)) : null;
+  public groupOf(change: LineChange): CodeGutterActions | null {
+    if (Object.isNull(this.actions))
+      return null;
+    const made: CodeGutterActions | null | undefined = this.made.tryGet(change);
+    if (!Object.isUndefined(made))
+      return made;
+    const actions: IReadOnlyList<DiffAction> = this.actions.actionsOf(change);
+    const group: CodeGutterActions | null = actions.any() ? new CodeGutterActions(new List<CodeGutterAction>(actions), this.isCurrent(change)) : null;
+    this.given.set(change, actions);
+    this.made.set(change, group);
+
+    return group;
   }
 
   public own(marker: CodeGutterMarker, change: LineChange): CodeGutterMarker {

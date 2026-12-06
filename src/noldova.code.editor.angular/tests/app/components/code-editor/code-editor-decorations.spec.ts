@@ -27,6 +27,7 @@ import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { DecoratedFixture } from "../../../fixtures/decorated.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { OffsetNumbering } from "../../../fixtures/offset-numbering.fixture.ts";
+import { OutlineBox } from "../../../fixtures/outline-box.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 
@@ -124,6 +125,29 @@ describe("CodeEditorComponent's decorations", () => {
 
     expect([before, hovered, focused]).toEqual([[["1", "1"], ["1"], [], [], ["0"]], [["1", "1"], ["1"], [], [], ["1"]], [["1", "1"], ["1"], [], [], ["1"]]]);
     expect(view.gutterActions.map(t => [t.marker, t.action])).toEqual([[hidden, stage], [spaced, revert]]);
+  });
+
+  it("outlines a line decoration's lines in its color with the kit's border width, along both sides of every line, above its first and below its last, filling each row, and draws none without an outline", async () => {
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc\nd\ne", [
+      new CodeDecorations(new List<CodeLineDecoration>([new CodeLineDecoration(0, 1, GREEN), new CodeLineDecoration(1, 3, GREEN, BLUE), new CodeLineDecoration(4, 1, GREEN, RED)]))
+    ]);
+    const line: number = PageStyle.rem(Number.parseFloat(getComputedStyle(view.host).getPropertyValue("--nol-border-width")));
+
+    expect([line > 0, [0, 1, 2, 3, 4].map(t => view.outline(t))]).toEqual([true, [null, ...OutlineBox.run(line, BLUE, 3), ...OutlineBox.run(line, RED, 1)]]);
+  });
+
+  it("shows a run's actions on its first row while the pointer is on any row of the run, and hides them when the pointer moves to another row or off the gutter", async () => {
+    const actions: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc\nd", [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, null, false, actions),
+        new CodeGutterMarker(2, "+", RED, null, false, null, actions), new CodeGutterMarker(3, "+", RED, null, false, null, actions)]))
+    ]);
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const number: string = ".nol-code-editor-line-number";
+
+    expect([await view.hoverAsync(number, 3), await view.hoverAsync(number, 0), await view.hoverAsync(number, 2), await view.hoverAsync(".nol-code-editor-line", 2)])
+      .toEqual([[[], ["1"], [], []], [[], ["0"], [], []], [[], ["1"], [], []], [[], ["0"], [], []]]);
   });
 
   it("paints a range's characters on each line it covers, from its start column to its end, and nothing on a line it only reaches", async () => {

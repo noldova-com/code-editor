@@ -101,7 +101,6 @@
 }
 
 .nol-code-editor-strip-shown .nol-code-editor-strip-action,
-.nol-code-editor-line-number:hover .nol-code-editor-strip-action,
 .nol-code-editor-strip:focus-within .nol-code-editor-strip-action {
   opacity: 1;
 }
@@ -190,6 +189,22 @@
 
 .nol-code-editor-row {
   height: 1lh;
+}
+
+.nol-code-editor-outline {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-inline: var(--nol-border-width) solid;
+  pointer-events: none;
+}
+
+.nol-code-editor-outline-top {
+  border-block-start: var(--nol-border-width) solid;
+}
+
+.nol-code-editor-outline-bottom {
+  border-block-end: var(--nol-border-width) solid;
 }
 
 .nol-code-editor-change {

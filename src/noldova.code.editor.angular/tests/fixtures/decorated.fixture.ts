@@ -11,6 +11,7 @@ import { TestBed } from "@angular/core/testing";
 import { TextDocument, TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { expect } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../src/app/components/code-editor/code-editor.component.ts";
 import { FoldShortcut } from "../../src/app/enums/fold-shortcut.ts";
@@ -19,6 +20,7 @@ import type { CodeDecorations } from "../../src/app/models/decorations/code-deco
 import type { CodeGutterActionEvent } from "../../src/app/models/decorations/code-gutter-action-event.ts";
 import type { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
+import { OutlineBox } from "./outline-box.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 
 export class DecoratedFixture {
@@ -109,6 +111,17 @@ export class DecoratedFixture {
 
   public stripOpacities(): readonly (readonly string[])[] {
     return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => getComputedStyle(t).opacity));
+  }
+
+  public outline(row: number): OutlineBox | null {
+    return OutlineBox.of(this.at(".nol-code-editor-row", row), PageStyle.rem);
+  }
+
+  public async hoverAsync(selector: string, row: number): Promise<readonly (readonly string[])[]> {
+    await userEvent.hover(this.at(selector, row));
+    await this.fixture.whenStable();
+
+    return this.stripOpacities();
   }
 
   public strips(): readonly (readonly number[])[] {

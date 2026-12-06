@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { CodeGutterAction, CodeGutterMarker } from "@noldova/code.editor.angular";
+import { CodeGutterAction, type CodeGutterActions, CodeGutterMarker } from "@noldova/code.editor.angular";
 import { DiffSide, LineChange } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,20 @@ describe(DiffMarks.name, () => {
     expect([sideBySide.actionsAt(CHANGED, DiffSide.Original), sideBySide.actionsAt(CHANGED, DiffSide.Modified) === null, inline.actionsAt(CHANGED, DiffSide.Original) === null,
       inline.actionsAt(CHANGED, DiffSide.Modified), inline.actionsAt(INSERTED, DiffSide.Original), inline.actionsAt(INSERTED, DiffSide.Modified) === null])
       .toEqual([null, false, false, null, null, false]);
+  });
+
+  it("makes one set of actions per change, which its first row shows and its other rows hover, asking its source once, and none for a change given none", () => {
+    const asked: LineChange[] = [];
+    const marks: DiffMarks = new DiffMarks(null, {
+      actionsOf: (change: LineChange): IReadOnlyList<DiffAction> => {
+        asked.push(change);
+        return new List<DiffAction>(change === CHANGED ? [STAGE] : []);
+      }
+    }, false);
+    const group: CodeGutterActions | null = marks.groupOf(CHANGED);
+
+    expect([marks.actionsAt(CHANGED, DiffSide.Modified) === group, marks.groupOf(CHANGED) === group, group?.actions.toArray(), marks.groupOf(INSERTED), marks.groupOf(INSERTED),
+      asked, DiffMarks.none.groupOf(CHANGED)]).toEqual([true, true, [STAGE], null, null, [CHANGED, INSERTED], null]);
   });
 
   it("shows the current change's actions, and gives no event for a marker it doesn't own or an action its change wasn't given", () => {

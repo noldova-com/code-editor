@@ -26,6 +26,7 @@ import type { CodeBar } from "../../models/decorations/code-bar.ts";
 import type { CodeBarAction } from "../../models/decorations/code-bar-action.ts";
 import { CodeBarActionEvent } from "../../models/decorations/code-bar-action-event.ts";
 import type { CodeGutterAction } from "../../models/decorations/code-gutter-action.ts";
+import type { CodeGutterActions } from "../../models/decorations/code-gutter-actions.ts";
 import { CodeGutterActionEvent } from "../../models/decorations/code-gutter-action-event.ts";
 import type { CodeGutterMarker } from "../../models/decorations/code-gutter-marker.ts";
 import type { CodeBlock } from "../../models/folding/code-block.ts";
@@ -85,6 +86,7 @@ export class CodeEditorComponent {
   private pendingMatch: MatchRequest | null = null;
   private readonly textVersion: WritableSignal<number> = signal<number>(0);
   private readonly measure: WritableSignal<TextMeasure | null> = signal<TextMeasure | null>(null);
+  protected readonly hoveredActions: WritableSignal<CodeGutterActions | null> = signal<CodeGutterActions | null>(null);
   private readonly scrollTop: WritableSignal<number> = signal<number>(0);
   private readonly viewportHeight: WritableSignal<number> = signal<number>(0);
   private readonly scrollLeft: WritableSignal<number> = signal<number>(0);
@@ -353,6 +355,16 @@ export class CodeEditorComponent {
 
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
+  }
+
+  protected onRowHover(row: CodeRow): void {
+    this.hoveredActions.set(row.marker?.actions ?? row.marker?.group ?? null);
+  }
+
+  protected showsActions(row: CodeRow): boolean {
+    const actions: CodeGutterActions | null = row.marker?.actions ?? null;
+
+    return !Object.isNull(actions) && (actions.shown || actions === this.hoveredActions());
   }
 
   protected onGutterAction(marker: CodeGutterMarker, action: CodeGutterAction): void {

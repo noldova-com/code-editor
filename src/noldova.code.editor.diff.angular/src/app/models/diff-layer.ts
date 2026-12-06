@@ -50,7 +50,9 @@ export class DiffLayer implements ICodeDecorations {
 
   public linesIn(start: number, end: number): IReadOnlyList<CodeLineDecoration> {
     return this.index.overlapping(start, end)
-      .select(t => new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.marks.isCurrent(t) ? this.current : this.background))
+      .select(t => this.marks.isCurrent(t)
+        ? new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.current, Resources.currentOutline)
+        : new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.background))
       .toList();
   }
 
@@ -77,7 +79,7 @@ export class DiffLayer implements ICodeDecorations {
 
   private markerOf(change: LineChange, line: number): CodeGutterMarker {
     const actions: CodeGutterActions | null = line === change.startOf(this.side) ? this.marks.actionsAt(change, this.side) : null;
-    const marker: CodeGutterMarker = new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions);
+    const marker: CodeGutterMarker = new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions, Object.isNull(actions) ? this.marks.groupOf(change) : null);
 
     return Object.isNull(actions) ? marker : this.marks.own(marker, change);
   }

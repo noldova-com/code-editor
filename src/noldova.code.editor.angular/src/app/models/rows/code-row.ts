@@ -13,6 +13,7 @@ import type { CodeRowKind } from "../../enums/code-row-kind.ts";
 import type { CodeBar } from "../decorations/code-bar.ts";
 import type { CodeFold } from "../folding/code-fold.ts";
 import type { CodeGutterMarker } from "../decorations/code-gutter-marker.ts";
+import type { RowOutline } from "./row-outline.ts";
 import type { RowSpan } from "./row-span.ts";
 
 export class CodeRow {
@@ -26,9 +27,11 @@ export class CodeRow {
   public readonly spans: readonly RowSpan[];
   public readonly bar: CodeBar | null;
   public readonly fold: CodeFold | null;
+  public readonly outline: RowOutline | null;
 
   public constructor(number: number | null, otherNumber: number | null, text: string, segments: IReadOnlyList<LineSegment>, kind: CodeRowKind,
-    paints: readonly string[], marker: CodeGutterMarker | null, spans: readonly RowSpan[], bar: CodeBar | null, fold: CodeFold | null) {
+    paints: readonly string[], marker: CodeGutterMarker | null, spans: readonly RowSpan[], bar: CodeBar | null, fold: CodeFold | null,
+    outline: RowOutline | null = null) {
     this.number = number;
     this.otherNumber = otherNumber;
     this.text = text;
@@ -39,5 +42,6 @@ export class CodeRow {
     this.spans = spans;
     this.bar = bar;
     this.fold = fold;
+    this.outline = outline;
   }
 }

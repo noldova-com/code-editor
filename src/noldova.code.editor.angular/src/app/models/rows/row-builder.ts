@@ -25,6 +25,7 @@ import { CodeRow } from "./code-row.ts";
 import type { CodeSpacer } from "./code-spacer.ts";
 import { LayerLines } from "./layer-lines.ts";
 import type { LayoutRow } from "./layout-row.ts";
+import { RowOutline } from "./row-outline.ts";
 import { RowSpan } from "./row-span.ts";
 
 export class RowBuilder {
@@ -98,9 +99,13 @@ export class RowBuilder {
     const paints: string[] = [];
     const spans: RowSpan[] = [];
     let marker: CodeGutterMarker | null = null;
+    let outline: RowOutline | null = null;
     for (const layer of found) {
-      for (const decoration of layer.lines.where(t => line >= t.startLine && line < t.startLine + t.lineCount))
+      for (const decoration of layer.lines.where(t => line >= t.startLine && line < t.startLine + t.lineCount)) {
         paints.push(decoration.background);
+        if (!Object.isNull(decoration.outline))
+          outline = new RowOutline(decoration.outline, line === decoration.startLine, line === decoration.startLine + decoration.lineCount - 1);
+      }
       for (const decoration of layer.ranges.where(t => t.range.start.line <= line && t.range.end.line >= line)) {
         const start: number = decoration.range.start.line === line ? decoration.range.start.column : 0;
         const end: number = decoration.range.end.line === line ? decoration.range.end.column : text.length;
@@ -110,7 +115,7 @@ export class RowBuilder {
       marker = layer.markers.lastOrDefault(t => t.line === line) ?? marker;
     }
 
-    return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold);
+    return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold, outline);
   }
 
   private static segmentsOf(text: string, cache: TokenCache | null, line: number): IReadOnlyList<LineSegment> {

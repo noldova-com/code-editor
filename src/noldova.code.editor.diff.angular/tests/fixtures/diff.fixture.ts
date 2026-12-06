@@ -16,6 +16,7 @@ import { type IBackgroundRunner, type ILineTokenizer, TextDocument, type TextPos
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { DocumentDiff } from "@noldova/code.editor.diff";
 import { Dictionary, KeyValuePair } from "@noldova/context.collections";
+import { userEvent } from "vitest/browser";
 
 import { DiffEditorComponent } from "../../src/app/components/diff-editor/diff-editor.component.ts";
 import type { DiffLayout } from "../../src/app/enums/diff-layout.ts";
@@ -27,6 +28,7 @@ import { DiffValues } from "./diff-values.fixture.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { FixedHighlighter } from "./fixed-highlighter.fixture.ts";
 import { GutterEdge } from "./gutter-edge.fixture.ts";
+import { OutlineBox } from "./outline-box.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 import { RowKind } from "./row-kind.fixture.ts";
 
@@ -151,6 +153,17 @@ export class DiffFixture {
     const gutter: DOMRect = this.one(this.pane(pane), DiffSelectors.gutter).getBoundingClientRect();
 
     return this.all(this.pane(pane), DiffSelectors.strip).map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
+  }
+
+  public outlines(pane: number): readonly OutlineBox[] {
+    return this.all(this.pane(pane), DiffSelectors.row).map(t => OutlineBox.of(t, PageStyle.rem)).filter(t => !Object.isNull(t));
+  }
+
+  public async hoverAsync(pane: number, row: number): Promise<string> {
+    await userEvent.hover(this.lineNumber(pane, row));
+    await this.stableAsync();
+
+    return this.actionOpacity(pane, 1);
   }
 
   public rowPaint(pane: number, row: number): string {
