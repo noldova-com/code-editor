@@ -42,7 +42,7 @@ A merge view takes a base and two sides, gives the result's version after every 
   (resultChange)="version = $event" />
 ```
 
-A text view shows a read-only text, colored by its language, as plain as the text around it; it grows with its text up to the height its container gives it, then scrolls and draws only the lines in view, and with no height limit it draws every line:
+A text view shows a read-only text, colored by its language, as plain as the text around it; it grows with its text up to the height its container gives it, then scrolls and draws only the lines in view, and with no height limit it draws every line. In a container sized by its content it keeps its text's height, and in one taller than its text it fills it, with its scrollbar at the bottom edge:
 
 ```html
 <noldova-code-text [text]="source" language="typescript" style="max-height: 20rem" />

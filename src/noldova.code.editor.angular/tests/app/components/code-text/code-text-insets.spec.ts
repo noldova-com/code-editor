@@ -109,6 +109,32 @@ describe("CodeTextComponent's insets", () => {
       expect([start, end.scrollTop, end.lastLineInset, top, lastInset(), view.getAttribute("tabindex")]).toEqual([0, end.largestScroll, 0.25, 0.25, 0.25, "0"]);
     });
 
+  for (const mode of modes)
+    it(`fills a host taller than its text, so its sideways scrollbar sits at the host's bottom edge, with its text at the insets (${mode})`, async () => {
+      document.documentElement.setAttribute(modeAttribute, mode);
+      document.body.style.setProperty("--nol-code-editor-inset", "0.75rem");
+      document.body.style.setProperty("--nol-code-editor-block-inset", "0.25rem");
+      const host: HTMLElement = await renderAsync("ours\na line long enough to scroll sideways in a box ten rem wide", null);
+      host.style.setProperty("width", "10rem");
+      host.style.setProperty("height", "8rem");
+      const view: HTMLElement = scroller(host);
+      const outer: DOMRect = host.getBoundingClientRect();
+      const edges: DOMRect = view.getBoundingClientRect();
+
+      expect([PageStyle.rem(outer.height), PageStyle.rem(edges.top - outer.top), PageStyle.rem(outer.bottom - edges.bottom), PageStyle.rem(outer.right - edges.right),
+        view.scrollWidth > view.clientWidth, PageStyle.rem(lineBox(host, "ours").left - outer.left), PageStyle.rem(lineBox(host, "ours").top - outer.top)])
+        .toEqual([8, 0, 0, 0, true, 0.75, 0.25]);
+    });
+
+  it("keeps a host sized by its content at its text's height and the block insets", async () => {
+    document.body.style.setProperty("--nol-code-editor-block-inset", "0.25rem");
+    const host: HTMLElement = await renderAsync("one\ntwo\nthree", null);
+    const lineHeight: number = Number.parseFloat(getComputedStyle(host).lineHeight);
+    const outer: DOMRect = host.getBoundingClientRect();
+
+    expect([PageStyle.rem(outer.height - 3 * lineHeight), PageStyle.rem(outer.bottom - scroller(host).getBoundingClientRect().bottom)]).toEqual([0.5, 0]);
+  });
+
   it("scrolls a text that fits alone but not with its block insets, as a tab stop, to its last line above the bottom inset", async () => {
     document.body.style.setProperty("--nol-code-editor-inset", "0.5rem");
     document.body.style.setProperty("--nol-code-editor-block-inset", "0.25rem");
