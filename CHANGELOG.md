@@ -4,6 +4,14 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.5
+
+The seven packages over CONTEXT 0.0.20.
+
+**Added and changed:**
+
+- `@noldova/code.editor.angular`: a text-only view, as `noldova-code-text` shows, insets its text inside its own scroller. `--nol-code-editor-inset` sets the space on both inline sides, and a new public custom property, `--nol-code-editor-block-inset`, sets the space above and below; both default to 0 in text-only mode, so a view that sets neither draws as before. The selection, caret, input, find matches and changes start at the same inset, and the scroll range covers both insets, so the end of the text scrolls into view above the bottom inset. A host that drew the text in a padded box sets the insets on the view and drops its own padding and overflow, so the scrollbar meets the box's border.
+
 ## 0.0.4
 
 The seven packages over CONTEXT 0.0.20.
