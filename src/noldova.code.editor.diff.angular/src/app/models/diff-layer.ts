@@ -25,6 +25,7 @@ export class DiffLayer implements ICodeDecorations {
   private readonly background: string;
   private readonly current: string;
   private readonly change: string;
+  private readonly currentChange: string;
   private readonly sign: string;
   private readonly number: string;
   private readonly edge: string;
@@ -40,6 +41,7 @@ export class DiffLayer implements ICodeDecorations {
     this.background = original ? Resources.removedBackground : Resources.addedBackground;
     this.current = original ? Resources.removedCurrent : Resources.addedCurrent;
     this.change = original ? Resources.removedChange : Resources.addedChange;
+    this.currentChange = original ? Resources.removedChangeCurrent : Resources.addedChangeCurrent;
     this.sign = original ? Resources.removedSign : Resources.addedSign;
     this.number = original ? Resources.removedColor : Resources.addedNumber;
     this.edge = original ? Resources.removedEdge : Resources.addedEdge;
@@ -54,9 +56,8 @@ export class DiffLayer implements ICodeDecorations {
 
   public rangesIn(start: number, end: number): IReadOnlyList<CodeRangeDecoration> {
     return this.index.overlapping(start, end)
-      .selectMany((t): IReadOnlyList<TextRange> => this.side === DiffSide.Original ? this.diff.rangesOf(t).original : this.diff.rangesOf(t).modified)
-      .where(t => t.start.line < end && t.end.line >= start)
-      .select(t => new CodeRangeDecoration(t, this.change))
+      .selectMany(t => this.rangesOf(t).where(range => range.start.line < end && range.end.line >= start)
+        .select(range => new CodeRangeDecoration(range, this.marks.isCurrent(t) ? this.currentChange : this.change)))
       .toList();
   }
 
@@ -68,6 +69,10 @@ export class DiffLayer implements ICodeDecorations {
         return Enumerable.range(first, Math.min(end, t.endOf(this.side)) - first).select(line => this.markerOf(t, line));
       })
       .toList();
+  }
+
+  private rangesOf(change: LineChange): IReadOnlyList<TextRange> {
+    return this.side === DiffSide.Original ? this.diff.rangesOf(change).original : this.diff.rangesOf(change).modified;
   }
 
   private markerOf(change: LineChange, line: number): CodeGutterMarker {

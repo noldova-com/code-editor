@@ -25,6 +25,7 @@ import { DiffSelectors } from "./diff-selectors.fixture.ts";
 import { DiffValues } from "./diff-values.fixture.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { FixedHighlighter } from "./fixed-highlighter.fixture.ts";
+import { ColorContrast } from "./color-contrast.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 import { RowKind } from "./row-kind.fixture.ts";
 
@@ -81,7 +82,9 @@ export class DiffFixture {
     const element: HTMLElement = this.pane(pane);
     const named: Dictionary<string, string> = new Dictionary<string, string>([
       new KeyValuePair(PageStyle.paintOf(Resources.addedBackground, element), RowKind.Added),
-      new KeyValuePair(PageStyle.paintOf(Resources.removedBackground, element), RowKind.Removed)
+      new KeyValuePair(PageStyle.paintOf(Resources.removedBackground, element), RowKind.Removed),
+      new KeyValuePair(PageStyle.paintOf(Resources.addedCurrent, element), RowKind.Added),
+      new KeyValuePair(PageStyle.paintOf(Resources.removedCurrent, element), RowKind.Removed)
     ]);
 
     return this.all(element, DiffSelectors.row).map(t => {
@@ -123,6 +126,66 @@ export class DiffFixture {
     const sign: HTMLElement = this.one(this.lineNumber(pane, row), DiffSelectors.sign);
 
     return `${getComputedStyle(sign).display} ${sign.textContent}`;
+  }
+
+  public actions(pane: number, row: number): readonly HTMLButtonElement[] {
+    return [...this.lineNumber(pane, row).querySelectorAll<HTMLButtonElement>("button")];
+  }
+
+  public action(pane: number, row: number, index: number): HTMLButtonElement {
+    return this.actions(pane, row)[index] ?? DiffFixture.missing(`action ${index} on row ${row} in pane ${pane}`);
+  }
+
+  public actionLabels(pane: number): readonly (readonly string[])[] {
+    return this.all(this.pane(pane), DiffSelectors.lineNumber)
+      .map((_, row) => this.actions(pane, row).map(t => t.getAttribute("aria-label") ?? DiffFixture.missing(`label of an action on row ${row}`)));
+  }
+
+  public actionOpacity(pane: number, row: number): string {
+    return getComputedStyle(this.action(pane, row, 0)).opacity;
+  }
+
+  public strips(pane: number): readonly (readonly number[])[] {
+    const gutter: DOMRect = this.one(this.pane(pane), DiffSelectors.gutter).getBoundingClientRect();
+
+    return this.all(this.pane(pane), DiffSelectors.strip).map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
+  }
+
+  public rowPaint(pane: number, row: number): string {
+    const line: HTMLElement = this.all(this.pane(pane), DiffSelectors.row)[row] ?? DiffFixture.missing(`row ${row} in pane ${pane}`);
+
+    return getComputedStyle(this.one(line, DiffSelectors.paint)).backgroundColor;
+  }
+
+  public headers(): readonly (readonly string[])[] {
+    return this.all(this.host, DiffSelectors.header).map(t => [...t.children].map(c => c.textContent));
+  }
+
+  public headerBoxes(): readonly (readonly number[])[] {
+    const host: DOMRect = this.host.getBoundingClientRect();
+
+    return this.all(this.host, DiffSelectors.header).map((t, index) => {
+      const box: DOMRect = t.getBoundingClientRect();
+      const pane: DOMRect = this.pane(index).getBoundingClientRect();
+
+      return [box.top - host.top, box.height, box.left - pane.left, box.width - pane.width, pane.top - box.bottom].map(n => PageStyle.rem(n));
+    });
+  }
+
+  public changeContrast(pane: number, index: number, line: string): number {
+    const element: HTMLElement = this.pane(pane);
+    const code: ColorContrast = ColorContrast.parse(PageStyle.paintOf("var(--nol-code)", element));
+    const change: HTMLElement = this.all(element, DiffSelectors.change)[index] ?? DiffFixture.missing(`change highlight ${index} in pane ${pane}`);
+    const highlight: ColorContrast = ColorContrast.parse(getComputedStyle(change).backgroundColor).over(code);
+
+    return highlight.ratioTo(ColorContrast.parse(PageStyle.paintOf(line, element)).over(code));
+  }
+
+  public tokenContrast(pane: number, token: string, line: string): number {
+    const element: HTMLElement = this.pane(pane);
+    const code: ColorContrast = ColorContrast.parse(PageStyle.paintOf("var(--nol-code)", element));
+
+    return ColorContrast.parse(PageStyle.paintOf(token, element)).over(code).ratioTo(ColorContrast.parse(PageStyle.paintOf(line, element)).over(code));
   }
 
   public toggles(pane: number): readonly string[] {

@@ -26,6 +26,7 @@ import type { IDiffNavigator } from "../../interfaces/i-diff-navigator.ts";
 import type { DiffActionEvent } from "../../models/diff-action-event.ts";
 import type { DiffBarActionEvent } from "../../models/diff-bar-action-event.ts";
 import { DiffBarRows } from "../../models/diff-bar-rows.ts";
+import { DiffCaret } from "../../models/diff-caret.ts";
 import { DiffFolds } from "../../models/diff-folds.ts";
 import { DiffLayer } from "../../models/diff-layer.ts";
 import { DiffMarks } from "../../models/diff-marks.ts";
@@ -57,7 +58,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly originalCache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
   private readonly opened: WritableSignal<IReadOnlySet<number>> = signal<IReadOnlySet<number>>(new HashSet<number>());
   private readonly width: WritableSignal<number> = signal<number>(Number.POSITIVE_INFINITY);
-  private readonly caretAt: WritableSignal<readonly [DiffSide, number] | null> = signal<readonly [DiffSide, number] | null>(null);
+  private readonly caretAt: WritableSignal<DiffCaret | null> = signal<DiffCaret | null>(null);
   private originalTicker: BackgroundTicker | null = null;
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
@@ -87,9 +88,9 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   public readonly currentIndex: Signal<number | null> = computed(() => {
     this.version();
-    const caret: readonly [DiffSide, number] | null = this.caretAt();
+    const caret: DiffCaret | null = this.caretAt();
 
-    return Object.isNull(caret) ? null : this.diff().changeAt(caret[1], caret[0])?.index ?? null;
+    return Object.isNull(caret) ? null : this.diff().changeAt(caret.line, caret.side)?.index ?? null;
   });
 
   protected readonly removedCount: Signal<string> = computed(() => {
@@ -221,7 +222,7 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   protected onSelections(side: DiffSide, folds: IReadOnlyList<CodeFold>, selections: IReadOnlyList<TextSelection>): void {
     const head: TextPosition | undefined = selections.firstOrDefault()?.head;
-    this.caretAt.set(Object.isUndefined(head) ? null : [side, head.line]);
+    this.caretAt.set(Object.isUndefined(head) ? null : new DiffCaret(side, head.line));
     this.reveal(folds, selections);
   }
 

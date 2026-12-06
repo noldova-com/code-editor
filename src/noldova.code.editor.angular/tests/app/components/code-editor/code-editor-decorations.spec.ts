@@ -107,23 +107,20 @@ describe("CodeEditorComponent's decorations", () => {
     const plain: readonly unknown[] = [view.all(".nol-code-editor-strip").length, view.one(view.host, ".nol-code-editor-gutter").getAttribute("aria-hidden")];
     view.fixture.componentRef.setInput("actionStrip", true);
     await view.fixture.whenStable();
-    const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
-    const strips: readonly HTMLElement[] = view.all(".nol-code-editor-strip");
-    const buttons = (row: number): HTMLButtonElement[] => [...(strips[row] ?? view.host).querySelectorAll<HTMLButtonElement>("button")];
-    const opacities = (): string[][] => strips.map((_, row) => buttons(row).map(t => getComputedStyle(t).opacity));
+    const strips: readonly (readonly number[])[] = view.strips();
 
     expect(plain).toEqual([0, "true"]);
-    expect(strips.map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)])).toEqual(strips.map(() => [0.5, 3.25]));
-    expect(strips.map((_, row) => buttons(row).map(t => t.getAttribute("aria-label")))).toEqual([["Stage change", "Revert change"], ["Revert change"], [], [], ["Stage change"]]);
+    expect(strips).toEqual(strips.map(() => [0.5, 3.25]));
+    expect(view.stripLabels()).toEqual([["Stage change", "Revert change"], ["Revert change"], [], [], ["Stage change"]]);
     expect([view.signs(), view.one(view.host, ".nol-code-editor-gutter").getAttribute("aria-hidden")]).toEqual([["+", "-", "-", "", "+"], null]);
-    const before: string[][] = opacities();
+    const before: readonly (readonly string[])[] = view.stripOpacities();
     await userEvent.hover(view.at(".nol-code-editor-line-number", 4));
-    const hovered: string[][] = opacities();
+    const hovered: readonly (readonly string[])[] = view.stripOpacities();
     await userEvent.unhover(view.at(".nol-code-editor-line-number", 4));
-    buttons(4)[0]?.focus();
-    const focused: string[][] = opacities();
-    buttons(4)[0]?.click();
-    buttons(1)[0]?.click();
+    view.stripAction(4, 0).focus();
+    const focused: readonly (readonly string[])[] = view.stripOpacities();
+    view.stripAction(4, 0).click();
+    view.stripAction(1, 0).click();
 
     expect([before, hovered, focused]).toEqual([[["1", "1"], ["1"], [], [], ["0"]], [["1", "1"], ["1"], [], [], ["1"]], [["1", "1"], ["1"], [], [], ["1"]]]);
     expect(view.gutterActions.map(t => [t.marker, t.action])).toEqual([[hidden, stage], [spaced, revert]]);

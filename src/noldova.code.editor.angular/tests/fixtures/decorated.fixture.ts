@@ -95,6 +95,28 @@ export class DecoratedFixture {
     return getComputedStyle(this.one(this.at(".nol-code-editor-line-number", row), ".nol-code-editor-number")).color;
   }
 
+  public stripActions(row: number): readonly HTMLButtonElement[] {
+    return [...this.at(".nol-code-editor-strip", row).querySelectorAll<HTMLButtonElement>("button")];
+  }
+
+  public stripAction(row: number, index: number): HTMLButtonElement {
+    return this.stripActions(row)[index] ?? DecoratedFixture.missing(`strip action ${index} on row ${row}`);
+  }
+
+  public stripLabels(): readonly (readonly (string | null)[])[] {
+    return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => t.getAttribute("aria-label")));
+  }
+
+  public stripOpacities(): readonly (readonly string[])[] {
+    return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => getComputedStyle(t).opacity));
+  }
+
+  public strips(): readonly (readonly number[])[] {
+    const gutter: DOMRect = this.one(this.host, ".nol-code-editor-gutter").getBoundingClientRect();
+
+    return this.all(".nol-code-editor-strip").map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
+  }
+
   public signs(): readonly string[] {
     return this.all(".nol-code-editor-line-number").map(t => t.querySelector(".nol-code-editor-sign")?.textContent ?? "");
   }
