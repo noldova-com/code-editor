@@ -129,9 +129,7 @@ describe("CodeEditorComponent's decorations", () => {
 
   it("starts a changed row's tint and stripe at the action strip's end, runs the tint to the gutter's end, and leaves the strip unpainted", async () => {
     const actions: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
-    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a
-b
-c", [
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", [
       new CodeDecorations(new List<CodeLineDecoration>([new CodeLineDecoration(1, 1, RED)]), new List<CodeRangeDecoration>(),
         new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, BLUE, false, actions)]))
     ]);
@@ -184,8 +182,7 @@ c", [
   it("shows the actions of the run under a still pointer once the view scrolls, and no longer those of the run that was there", async () => {
     const first: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
     const second: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("revert", "undo", "Revert change")]));
-    const view: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("
-"), [
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n"), [
       new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(30, "+", RED, null, false, first),
         new CodeGutterMarker(31, "+", RED, null, false, null, first), new CodeGutterMarker(32, "+", BLUE, null, false, second), new CodeGutterMarker(33, "+", BLUE, null, false, null, second)]))
     ]);
