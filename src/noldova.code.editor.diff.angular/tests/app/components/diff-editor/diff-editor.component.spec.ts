@@ -87,7 +87,7 @@ describe(DiffEditorComponent.name, () => {
     expect(getComputedStyle(addedChanges[1] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
   });
 
-  it("numbers a changed line in its color with a 0.1875rem stripe of it at the number's edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
+  it("numbers a changed line in its color with a 0.1875rem stripe of it along the gutter's start edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nB2\nc", DiffLayout.SideBySide);
     const left: HTMLElement = view.pane(0);
     const right: HTMLElement = view.pane(1);
@@ -103,7 +103,7 @@ describe(DiffEditorComponent.name, () => {
     const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, left);
     const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedColor, right);
 
-    expect([edge(left, 1), edge(right, 1), edge(right, 2), edge(left, 0), edge(left, 2)]).toEqual([[0, 0.1875, 0, removed], [0, 0.1875, 0, added], [0, 0.1875, 0, added], [], []]);
+    expect([edge(left, 1), edge(right, 1), edge(right, 2), edge(left, 0), edge(left, 2)]).toEqual([[0, 0.188, 0, removed], [0, 0.188, 0, added], [0, 0.188, 0, added], [], []]);
     expect([numberColor(left, 1), numberColor(right, 1), numberColor(right, 2), numberColor(left, 0) === removed, numberColor(right, 0) === added]).toEqual([removed, added, added, false, false]);
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
   });

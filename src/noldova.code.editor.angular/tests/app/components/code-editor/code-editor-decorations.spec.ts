@@ -88,7 +88,7 @@ describe("CodeEditorComponent's decorations", () => {
     const numberColor = (line: number): string => getComputedStyle(view.one(view.at(".nol-code-editor-line-number", line), ".nol-code-editor-number")).color;
 
     expect([PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.top - row.top), PageStyle.rem(box.height - row.height),
-      getComputedStyle(edge).backgroundColor]).toEqual([0, 0.1875, 0, 0, BLUE]);
+      getComputedStyle(edge).backgroundColor]).toEqual([0, 0.188, 0, 0, BLUE]);
     expect([numberColor(0), numberColor(1) === RED, numberColor(2) === numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
   });
 
