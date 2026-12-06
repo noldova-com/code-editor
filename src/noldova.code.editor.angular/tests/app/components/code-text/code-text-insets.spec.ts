@@ -73,11 +73,15 @@ describe("CodeTextComponent's insets", () => {
           PageStyle.rem(match.left - lineBox(host, "beta").left)]).toEqual([inset === null ? 0 : 0.75, 0, 0]);
       });
 
-  const drawn = (host: HTMLElement, text: string): boolean => [...host.querySelectorAll(".nol-code-editor-line")].some(t => t.textContent === text);
-  const scrollToEndAsync = async (view: HTMLElement): Promise<void> => {
+  const scrolledAsync = async (view: HTMLElement, act: () => Promise<void>): Promise<void> => {
     const scrolled: Promise<Event> = new Promise(resolve => view.addEventListener("scroll", resolve, { once: true }));
-    view.scrollTop = view.scrollHeight;
+    await act();
     await scrolled;
+  };
+  const scrollToEndAsync = async (view: HTMLElement): Promise<void> => {
+    await scrolledAsync(view, async () => {
+      view.scrollTop = view.scrollHeight;
+    });
   };
 
   for (const mode of modes)
@@ -92,14 +96,16 @@ describe("CodeTextComponent's insets", () => {
 
       const start: number = view.scrollTop;
       await scrollToEndAsync(view);
-      await DomWait.untilAsync("the last line shows", () => drawn(host, "line 49"));
       const end: readonly number[] = [view.scrollTop, view.scrollHeight - view.clientHeight, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom)];
       input(host).focus();
-      await userEvent.keyboard(TO_START);
-      await DomWait.untilAsync("the view leaves its last line", () => !drawn(host, "line 49"));
-      const top: number = PageStyle.rem(lineBox(host, "line 0").top - edges.top);
       await userEvent.keyboard(TO_END);
-      await DomWait.untilAsync("the last line shows again", () => drawn(host, "line 49"));
+      await scrolledAsync(view, async () => {
+        await userEvent.keyboard(TO_START);
+      });
+      const top: number = PageStyle.rem(lineBox(host, "line 0").top - edges.top);
+      await scrolledAsync(view, async () => {
+        await userEvent.keyboard(TO_END);
+      });
 
       expect([start, end[0], end[2], top, PageStyle.rem(edges.bottom - lineBox(host, "line 49").bottom), view.getAttribute("tabindex")])
         .toEqual([0, end[1], 0.25, 0.25, 0.25, "0"]);
