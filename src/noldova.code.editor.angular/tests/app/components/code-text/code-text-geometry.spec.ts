@@ -10,6 +10,7 @@ import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import type { CodeTextComponent } from "../../../../src/app/components/code-text/code-text.component.ts";
 import { CodeTextFixture } from "../../../fixtures/code-text.fixture.ts";
@@ -19,18 +20,23 @@ import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { TextRun } from "../../../fixtures/text-run.fixture.ts";
 import { TinyTokenizer } from "../../../fixtures/tiny-tokenizer.fixture.ts";
 
+const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+
 describe("CodeTextComponent's geometry", () => {
   const modeAttribute: string = "data-nol-theme-mode";
   const modes: readonly string[] = ["Light", "Dark"];
   const lineHeight: number = 21;
   const long: string = "x".repeat(300);
   const styles: ReadonlyMap<string, string> = new Map([["width", "20rem"], ["color", "rgb(1, 2, 3)"], ["font-size", "15px"], ["line-height", `${lineHeight}px`]]);
+  const insets: ReadonlyMap<string, string> = new Map([["--nol-code-editor-inset", "0.5rem"], ["--nol-code-editor-block-inset", "0.25rem"]]);
 
   afterEach(() => {
     document.documentElement.removeAttribute(modeAttribute);
-    for (const name of styles.keys())
+    for (const name of [...styles.keys(), ...insets.keys()])
       document.body.style.removeProperty(name);
   });
+
+  const rem = (pixels: number): number => Math.round(pixels / parseFloat(getComputedStyle(document.documentElement).fontSize) * 100) / 100;
 
   const renderAsync = async (text: string, tokenizer: TinyTokenizer | null, last: string): Promise<HTMLElement> => {
     for (const [name, value] of styles)
@@ -82,5 +88,33 @@ describe("CodeTextComponent's geometry", () => {
 
       expect([colors.get("let"), colors.get("a = 1;"), colors.get("/* open")])
         .toEqual([PageStyle.styleOf(StyleColor.Text, "--nol-code-keyword", host), "rgb(1, 2, 3)", PageStyle.styleOf(StyleColor.Text, "--nol-code-comment", host)]);
+    });
+
+  for (const mode of modes)
+    it(`insets its text inside its own scroller by the inline and block insets set on it, so the scroller meets its edges and scrolls over the insets too (${mode})`, async () => {
+      document.documentElement.setAttribute(modeAttribute, mode);
+      for (const [name, value] of insets)
+        document.body.style.setProperty(name, value);
+      const host: HTMLElement = await renderAsync(`short
+${long}`, null, long);
+      const scroller: HTMLElement = host.querySelector<HTMLElement>(".nol-code-editor-scroller") ?? expect.unreachable("The text view has no scroller.");
+      const box: DOMRect = host.getBoundingClientRect();
+      const edges: DOMRect = scroller.getBoundingClientRect();
+      const line = (index: number): Element => host.querySelectorAll(".nol-code-editor-line")[index] ?? expect.unreachable(`The text view doesn't draw line ${index}.`);
+      const first: DOMRect = line(0).getBoundingClientRect();
+      const range: Range = document.createRange();
+      range.selectNodeContents(line(1));
+      const end: number = range.getBoundingClientRect().right;
+
+      expect([rem(edges.left - box.left), rem(edges.top - box.top), rem(box.right - edges.right), rem(box.bottom - edges.bottom)]).toEqual([0, 0, 0, 0]);
+      expect([rem(first.left - edges.left), rem(first.top - edges.top), rem(first.height - lineHeight)]).toEqual([0.5, 0.25, 0]);
+      expect([rem(scroller.scrollHeight - 2 * lineHeight), Math.abs(rem(edges.left + scroller.scrollWidth - end) - 0.5) <= 0.07]).toEqual([0.5, true]);
+
+      host.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+      await userEvent.keyboard(`{${MOD}>}a{/${MOD}}`);
+      await DomWait.untilAsync("the selection shows", () => host.querySelectorAll(".nol-code-editor-selection").length > 0);
+      const selected: DOMRect = host.querySelector(".nol-code-editor-selection")?.getBoundingClientRect() ?? expect.unreachable("The text view draws no selection.");
+
+      expect([rem(selected.left - line(0).getBoundingClientRect().left), rem(selected.top - edges.top)]).toEqual([0, 0.25]);
     });
 });

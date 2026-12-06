@@ -21,6 +21,14 @@ export class DomWait {
     });
   }
 
+  public static async untilScrolledAsync(description: string, element: HTMLElement, condition: () => boolean, bound: number = DomWait.BOUND): Promise<void> {
+    await DomWait.waitAsync(description, condition, bound, check => {
+      element.addEventListener("scroll", check);
+
+      return () => element.removeEventListener("scroll", check);
+    });
+  }
+
   private static async waitAsync(description: string, condition: () => boolean, bound: number, watch: (check: () => void) => () => void): Promise<void> {
     if (condition())
       return;

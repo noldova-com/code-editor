@@ -1240,7 +1240,10 @@ export declare class CodeEditorRegistries {
  * `--nol-code-editor-gutter-width` for the gutter's least width,
  * `--nol-code-editor-gutter-end` for the space after the gutter's numbers,
  * `--nol-code-editor-signs`, which `none` hides the gutter's signs with, and
- * `--nol-code-editor-inset` for the space before the text.
+ * `--nol-code-editor-inset` for the space before the text. A text-only view
+ * takes `--nol-code-editor-inset` on both sides of its text and
+ * `--nol-code-editor-block-inset` above and below it, inside its scroller,
+ * each 0 when unset.
  */
 export declare class CodeEditorComponent {
   /**
@@ -1296,10 +1299,13 @@ export declare class CodeEditorComponent {
 
   /**
    * Whether the view shows only its text: no line numbers, caret, focus
-   * outline or background, no inset before the text, and the font size, line
-   * height, color and tab size of its container; false when not bound. Its
-   * height then follows its text up to the height its container gives it,
-   * rather than filling it, and it still selects, copies and finds.
+   * outline or background, its text inset inside its scroller only by
+   * `--nol-code-editor-inset` on both sides and
+   * `--nol-code-editor-block-inset` above and below, each 0 when unset, and
+   * the font size, line height, color and tab size of its container; false
+   * when not bound. Its height then follows its text up to the height its
+   * container gives it, rather than filling it, and it still selects, copies
+   * and finds.
    * Screen readers find it as a region named by `label`, whose lines they read
    * as text, and it is a tab stop only while it scrolls, down or sideways.
    *

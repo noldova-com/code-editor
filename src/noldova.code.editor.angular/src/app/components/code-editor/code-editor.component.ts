@@ -68,6 +68,7 @@ export class CodeEditorComponent {
   private readonly content: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("content");
   private readonly textInput: Signal<ElementRef<HTMLTextAreaElement>> = viewChild.required<ElementRef<HTMLTextAreaElement>>("input");
   private readonly probe: Signal<ElementRef<HTMLSpanElement>> = viewChild.required<ElementRef<HTMLSpanElement>>("probe");
+  private readonly sizer: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("sizer");
   private readonly findBar: Signal<FindBarComponent | undefined> = viewChild(FindBarComponent);
   private readonly registries: EditorRegistries = new EditorRegistries(inject(CodeEditorRegistries).registries);
   private readonly conditions: ConditionValues = new ConditionValues(this.registries.conditions);
@@ -85,6 +86,7 @@ export class CodeEditorComponent {
   private readonly scrollLeft: WritableSignal<number> = signal<number>(0);
   private readonly viewportWidth: WritableSignal<number> = signal<number>(0);
   private stopDrag: (() => void) | null = null;
+  private blockInset: number = 0;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -667,8 +669,8 @@ export class CodeEditorComponent {
     const top: number = caret.top + this.shift();
     if (top < this.top())
       this.scrollTo(top);
-    else if (top + caret.height > this.top() + scroller.clientHeight)
-      this.scrollTo(top + caret.height - scroller.clientHeight);
+    else if (top + caret.height > this.top() + this.visibleHeight(scroller))
+      this.scrollTo(top + caret.height - this.visibleHeight(scroller));
     const start: number = this.content().nativeElement.offsetLeft + measure.inset;
     if (caret.left < scroller.scrollLeft)
       scroller.scrollLeft = caret.left;
@@ -727,13 +729,13 @@ export class CodeEditorComponent {
   }
 
   private isClamped(scroller: HTMLDivElement): boolean {
-    const largest: number = this.scale().height - scroller.clientHeight;
+    const largest: number = this.scale().height - this.visibleHeight(scroller);
 
     return this.scrollTop() > largest && scroller.scrollTop >= largest;
   }
 
   private clampedTop(top: number): number {
-    return Math.min(Math.max(0, top), Math.max(0, this.layout().rowCount * this.lineHeight() - this.scroller().nativeElement.clientHeight));
+    return Math.min(Math.max(0, top), Math.max(0, this.layout().rowCount * this.lineHeight() - this.visibleHeight(this.scroller().nativeElement)));
   }
 
   private rowTop(row: number): number {
@@ -784,8 +786,14 @@ export class CodeEditorComponent {
   }
 
   private measureViewport(scroller: HTMLDivElement): void {
-    this.viewportHeight.set(scroller.clientHeight);
+    const padding: number = Number.parseFloat(getComputedStyle(this.sizer().nativeElement).paddingTop);
+    this.blockInset = Number.isFinite(padding) ? padding : 0;
+    this.viewportHeight.set(this.visibleHeight(scroller));
     this.viewportWidth.set(scroller.clientWidth);
+  }
+
+  private visibleHeight(scroller: HTMLDivElement): number {
+    return Math.max(0, scroller.clientHeight - 2 * this.blockInset);
   }
 
   private barShapesOf(): readonly BarShape[] {
