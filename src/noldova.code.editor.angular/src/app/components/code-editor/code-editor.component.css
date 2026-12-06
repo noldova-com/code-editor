@@ -78,6 +78,13 @@
   z-index: -1;
 }
 
+.nol-code-editor-edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0.1875rem;
+}
+
 .nol-code-editor-fold-toggle {
   display: inline-block;
   width: 1.5rem;

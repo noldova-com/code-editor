@@ -60,7 +60,7 @@ export class DiffLayer implements ICodeDecorations {
 
         return Enumerable.range(first, Math.min(end, t.endOf(this.side)) - first);
       })
-      .select(t => new CodeGutterMarker(t, this.sign, this.color))
+      .select(t => new CodeGutterMarker(t, this.sign, this.color, this.color, true))
       .toList();
   }
 

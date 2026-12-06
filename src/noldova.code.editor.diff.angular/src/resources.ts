@@ -56,6 +56,8 @@ export class Resources {
   public static readonly addedChange: string = "var(--nol-added-change)";
   public static readonly removedChange: string = "var(--nol-removed-change)";
   public static readonly noChanges: string = "No changes";
+  public static readonly showWord: string = "Show";
+  public static readonly unchangedWord: string = "unchanged";
   public static readonly oneLine: string = "line";
   public static readonly manyLines: string = "lines";
   public static readonly partSeparator: string = ", ";
@@ -78,6 +80,10 @@ export class Resources {
       parts.add(removed > 0 ? Resources.words(String(added), Resources.addedWord) : Resources.words(String(added), Resources.linesWord(added), Resources.addedWord));
 
     return [Resources.words(Resources.changeWord, String(position), Resources.ofWord, String(count)), ...parts.toArray()].join(Resources.partSeparator);
+  }
+
+  public static formatShowUnchanged(count: number): string {
+    return Resources.words(Resources.showWord, String(count), Resources.unchangedWord, Resources.linesWord(count));
   }
 
   private static words(...parts: string[]): string {

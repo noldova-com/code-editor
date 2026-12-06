@@ -75,6 +75,23 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.all(".nol-code-editor-rows").length).toBe(0);
   });
 
+  it("draws a marker's edge as a 0.1875rem stripe at the gutter's start across its row and colors the line's number with the sign's color when asked, and neither by default", async () => {
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb\nc", [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
+        new List<CodeGutterMarker>([new CodeGutterMarker(0, "+", RED, BLUE, true), new CodeGutterMarker(1, "-", RED)]))
+    ]);
+
+    const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
+    const row: DOMRect = view.at(".nol-code-editor-line-number", 0).getBoundingClientRect();
+    const edge: HTMLElement = view.one(view.at(".nol-code-editor-line-number", 0), ".nol-code-editor-edge");
+    const box: DOMRect = edge.getBoundingClientRect();
+    const numberColor = (line: number): string => getComputedStyle(view.one(view.at(".nol-code-editor-line-number", line), ".nol-code-editor-number")).color;
+
+    expect([PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.top - row.top), PageStyle.rem(box.height - row.height),
+      getComputedStyle(edge).backgroundColor]).toEqual([0, 0.1875, 0, 0, BLUE]);
+    expect([numberColor(0), numberColor(1) === RED, numberColor(2) === numberColor(1), view.all(".nol-code-editor-edge").length]).toEqual([RED, false, true, 1]);
+  });
+
   it("paints a range's characters on each line it covers, from its start column to its end, and nothing on a line it only reaches", async () => {
     const view: DecoratedFixture = await DecoratedFixture.renderAsync("abcdef\nghijkl\nmnopqr\nstu", [
       new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>([new CodeRangeDecoration(new TextRange(new TextPosition(0, 2), new TextPosition(0, 4)), RED)])),

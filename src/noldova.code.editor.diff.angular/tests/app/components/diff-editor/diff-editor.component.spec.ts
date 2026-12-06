@@ -87,6 +87,27 @@ describe(DiffEditorComponent.name, () => {
     expect(getComputedStyle(addedChanges[1] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
   });
 
+  it("numbers a changed line in its color with a 0.1875rem stripe of it at the number's edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nB2\nc", DiffLayout.SideBySide);
+    const left: HTMLElement = view.pane(0);
+    const right: HTMLElement = view.pane(1);
+    const gutter = (pane: HTMLElement, row: number): HTMLElement => view.all(pane, DiffSelectors.lineNumber)[row] ?? pane;
+    const edge = (pane: HTMLElement, row: number): readonly unknown[] => {
+      const stripe: HTMLElement | null = gutter(pane, row).querySelector<HTMLElement>(".nol-code-editor-edge");
+      const box: DOMRect = gutter(pane, row).getBoundingClientRect();
+
+      return Object.isNull(stripe) ? [] : [PageStyle.rem(stripe.getBoundingClientRect().left - view.one(pane, ".nol-code-editor-gutter").getBoundingClientRect().left),
+        PageStyle.rem(stripe.getBoundingClientRect().width), PageStyle.rem(stripe.getBoundingClientRect().height - box.height), getComputedStyle(stripe).backgroundColor];
+    };
+    const numberColor = (pane: HTMLElement, row: number): string => getComputedStyle(view.one(gutter(pane, row), ".nol-code-editor-number")).color;
+    const removed: string = PageStyle.colorOf(StyleColor.Text, Resources.removedColor, left);
+    const added: string = PageStyle.colorOf(StyleColor.Text, Resources.addedColor, right);
+
+    expect([edge(left, 1), edge(right, 1), edge(right, 2), edge(left, 0), edge(left, 2)]).toEqual([[0, 0.1875, 0, removed], [0, 0.1875, 0, added], [0, 0.1875, 0, added], [], []]);
+    expect([numberColor(left, 1), numberColor(right, 1), numberColor(right, 2), numberColor(left, 0) === removed, numberColor(right, 0) === added]).toEqual([removed, added, added, false, false]);
+    expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
+  });
+
   it("scrolls the two sides together, either way", async () => {
     const before: readonly string[] = DiffFixture.lines(200);
     const changed: readonly string[] = before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t);
@@ -136,8 +157,8 @@ describe(DiffEditorComponent.name, () => {
     const context: readonly string[] = ["line 17", "line 18", "line 19"];
     const after: readonly string[] = ["line 21", "line 22", "line 23"];
 
-    expect(view.texts(0, DiffSelectors.line)).toEqual(["17 unchanged lines", ...context, "line 20", ...after, "16 unchanged lines"]);
-    expect(view.texts(1, DiffSelectors.line)).toEqual(["17 unchanged lines", ...context, "changed", ...after, "16 unchanged lines"]);
+    expect(view.texts(0, DiffSelectors.line)).toEqual(["Show 17 unchanged lines", ...context, "line 20", ...after, "Show 16 unchanged lines"]);
+    expect(view.texts(1, DiffSelectors.line)).toEqual(["Show 17 unchanged lines", ...context, "changed", ...after, "Show 16 unchanged lines"]);
     expect(view.numbers(0)).toEqual(["|", "18|", "19|", "20|", "21|-", "22|", "23|", "24|", "|"]);
     expect(view.toggles(0)).toEqual(["chevron_right", "", "", "", "", "", "", "", "chevron_right"]);
     expect(view.kinds(1)).toEqual([RowKind.Fold, RowKind.Plain, RowKind.Plain, RowKind.Plain, RowKind.Added, RowKind.Plain, RowKind.Plain, RowKind.Plain, RowKind.Fold]);
@@ -154,7 +175,7 @@ describe(DiffEditorComponent.name, () => {
     expect(view.toggles(1).slice(0, 2)).toEqual(["expand_more", ""]);
     view.one(view.pane(1), DiffSelectors.foldIcon).dispatchEvent(new MouseEvent(DiffValues.mouseDown, { bubbles: true, cancelable: true, button: 0 }));
     await view.stableAsync();
-    expect(view.texts(0, DiffSelectors.line)[0]).toBe("17 unchanged lines");
+    expect(view.texts(0, DiffSelectors.line)[0]).toBe("Show 17 unchanged lines");
     expect(view.all(view.host, DiffSelectors.lineFold).length).toBe(4);
     view.click(0, 0);
     await view.stableAsync();
@@ -357,7 +378,7 @@ describe(DiffEditorComponent.name, () => {
     DiffFixture.useSettings({ [DiffEditorSettings.contextLines.id]: 1, [DiffEditorSettings.minimumHiddenLines.id]: 8, [DiffEditorSettings.characterDiffLimit.id]: 4 });
     const tight: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), changed, DiffLayout.SideBySide);
 
-    expect(tight.texts(0, DiffSelectors.line)).toEqual(["9 unchanged lines", "line 9", "line 10", "line 11", "8 unchanged lines"]);
+    expect(tight.texts(0, DiffSelectors.line)).toEqual(["Show 9 unchanged lines", "line 9", "line 10", "line 11", "Show 8 unchanged lines"]);
     expect([tight.diff.characterDiffLimit, tight.all(tight.host, DiffSelectors.change).length]).toEqual([4, 0]);
     DiffFixture.useSettings({ [DiffEditorSettings.contextLines.id]: 1, [DiffEditorSettings.minimumHiddenLines.id]: 9 });
     await tight.stableAsync();
@@ -366,7 +387,7 @@ describe(DiffEditorComponent.name, () => {
 
     expect(tight.diff.characterDiffLimit).toBe(20000);
 
-    expect(tight.texts(0, DiffSelectors.line)).toEqual(["9 unchanged lines", "line 9", "line 10", "line 11", ...before.slice(12)]);
+    expect(tight.texts(0, DiffSelectors.line)).toEqual(["Show 9 unchanged lines", "line 9", "line 10", "line 11", ...before.slice(12)]);
     expect(tight.all(tight.host, DiffSelectors.change).length).toBe(1);
   });
 

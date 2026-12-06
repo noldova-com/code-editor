@@ -488,11 +488,23 @@ export declare class CodeGutterMarker {
   readonly color: string;
 
   /**
+   * The CSS color of a 0.1875rem stripe along the gutter's start edge on the marked line, or `null` for none.
+   */
+  readonly edge: string | null;
+
+  /**
+   * Whether the line's number takes the sign's color too.
+   */
+  readonly colorsNumber: boolean;
+
+  /**
    * Creates a marker.
    *
    * @param line The line it marks, from 0.
    * @param text The sign it shows.
    * @param color The sign's CSS color.
+   * @param edge The CSS color of a stripe along the gutter's start edge, or `null` for none.
+   * @param colorsNumber Whether the line's number takes the sign's color too.
    * @throws {ArgumentOutOfRangeException} When `line` is negative or not a whole number.
    * @example
    * ```ts
@@ -502,7 +514,7 @@ export declare class CodeGutterMarker {
    * const layer = new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List([new CodeGutterMarker(7, "!", "var(--nol-warning)")]));
    * ```
    */
-  constructor(line: number, text: string, color: string);
+  constructor(line: number, text: string, color: string, edge?: string | null, colorsNumber?: boolean);
 }
 
 /**
