@@ -329,12 +329,17 @@
   min-height: 0;
 }
 
+:host(.nol-code-editor-text-only) .nol-code-editor-sizer {
+  box-sizing: content-box;
+  padding-block: var(--nol-code-editor-block-inset, 0);
+}
+
 :host(.nol-code-editor-text-only) .nol-code-editor-content {
-  padding-inline: 0;
+  padding-inline: var(--nol-code-editor-inset, 0);
 }
 
 :host(.nol-code-editor-text-only) .nol-code-editor-probe {
-  margin-inline-start: 0;
+  margin-inline-start: var(--nol-code-editor-inset, 0);
 }
 
 :host(.nol-code-editor-text-only) .nol-code-editor-caret {
