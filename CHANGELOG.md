@@ -4,6 +4,14 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.6
+
+The seven packages over CONTEXT 0.0.20.
+
+**Added and changed:**
+
+- `@noldova/code.editor.angular`: a text-only view, as `noldova-code-text` shows, fills a host taller than its text, so its sideways scrollbar sits at the host's bottom edge rather than right under its last line. A host sized by its content keeps its text's height plus the block insets, and a height-limited host still scrolls as before.
+
 ## 0.0.5
 
 The seven packages over CONTEXT 0.0.20.
