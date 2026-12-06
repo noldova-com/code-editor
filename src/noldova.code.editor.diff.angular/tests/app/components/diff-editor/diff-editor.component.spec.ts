@@ -84,7 +84,7 @@ describe(DiffEditorComponent.name, () => {
     expect(PageStyle.rem(removedChange.getBoundingClientRect().width - removedText.width)).toBeCloseTo(0, 2);
     expect(PageStyle.rem(removedChange.getBoundingClientRect().top - view.box(0, DiffSelectors.line, 1).top)).toBe(0);
     const addedChanges: readonly HTMLElement[] = view.all(right, DiffSelectors.change);
-    expect(addedChanges.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(1, DiffSelectors.line, 1).top))).toEqual([0, 1.125]);
+    expect(addedChanges.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(1, DiffSelectors.line, 1).top))).toEqual([0, 1.25]);
     expect(getComputedStyle(addedChanges[1] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
   });
 
@@ -254,7 +254,7 @@ describe(DiffEditorComponent.name, () => {
 
     const matches: readonly HTMLElement[] = view.all(view.host, DiffSelectors.match);
     expect(matches.length).toBe(2);
-    expect(matches.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(0, DiffSelectors.line, 1).top))).toEqual([0, 1.125]);
+    expect(matches.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(0, DiffSelectors.line, 1).top))).toEqual([0, 1.25]);
   });
 
   it("puts a click on the filler rows after the last line at that line's end", async () => {
