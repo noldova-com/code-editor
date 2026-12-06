@@ -160,6 +160,22 @@ describe("DiffEditorComponent's actions", () => {
       [], 0]);
   });
 
+  it("draws every row of both sides 1.25rem tall in the kit's code size, its number cell 3.25rem wide with the number 0.75rem from its end", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
+    const code: string = getComputedStyle(view.host).getPropertyValue("--nol-text-code").trim();
+    const probe: HTMLSpanElement = document.createElement("span");
+    probe.style.fontSize = code;
+    view.host.append(probe);
+    const size: string = getComputedStyle(probe).fontSize;
+    probe.remove();
+    const rows: readonly number[] = [0, 1].flatMap(side => view.all(view.pane(side), DiffSelectors.line).map(t => PageStyle.rem(t.getBoundingClientRect().height)));
+    const gutter: DOMRect = view.all(view.pane(0), ".nol-code-editor-gutter")[0]?.getBoundingClientRect() ?? new DOMRect();
+    const number: DOMRect = view.all(view.pane(0), ".nol-code-editor-number")[0]?.getBoundingClientRect() ?? new DOMRect();
+
+    expect([rows.every(t => t === 1.25), rows.length > 0, getComputedStyle(view.all(view.pane(0), DiffSelectors.line)[0] ?? view.host).fontSize, PageStyle.rem(gutter.width),
+      PageStyle.rem(gutter.right - number.right)]).toEqual([true, true, size, 3.25, 0.75]);
+  });
+
   it("starts each header's label at its side's code column, after the action strip where there is one, puts each next part 0.5rem after the last, unfilled, in regular weight, the label in the text color and the counts in the line numbers' colors", async () => {
     const root: HTMLElement = document.documentElement;
     onTestFinished(() => root.removeAttribute(ThemeMode.attribute));

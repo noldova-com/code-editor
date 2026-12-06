@@ -110,6 +110,7 @@
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
+  gap: 0.25rem;
   width: var(--nol-code-editor-strip-width);
   height: 1lh;
   margin-inline-end: var(--nol-space-2);

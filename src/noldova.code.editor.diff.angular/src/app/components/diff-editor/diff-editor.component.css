@@ -11,6 +11,7 @@
   --nol-code-editor-gutter-width: 3.25rem;
   --nol-code-editor-gutter-end: 0.75rem;
   --nol-code-editor-inset: 0;
+  --nol-code-editor-line-height: 1.25rem;
 
   display: grid;
   position: relative;
