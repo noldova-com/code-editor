@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { TestBed } from "@angular/core/testing";
 import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, EditorFeatureSet, type IKeyBindingRule, KeyBindingRule, TextEdit, TextPosition, TextRange,
   TextSelection, UndoHistory } from "@noldova/code.editor";
-import { CodeBarAction, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
+import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { DiffSide } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -28,6 +28,7 @@ import { DiffEditorRegistries } from "../../../../src/app/services/diff-editor-r
 import { DiffEditorSettings } from "../../../../src/app/services/diff-editor-settings.ts";
 import { DiffWorker } from "../../../../src/app/services/diff-worker.ts";
 import { Resources } from "../../../../src/resources.ts";
+import { BarPlace } from "../../../fixtures/bar-place.fixture.ts";
 import { ChangeBars } from "../../../fixtures/change-bars.fixture.ts";
 import { CommentTokenizer } from "../../../fixtures/comment-tokenizer.fixture.ts";
 import { DiffInputs } from "../../../fixtures/diff-inputs.fixture.ts";
@@ -469,8 +470,8 @@ describe(DiffEditorComponent.name, () => {
     const left: readonly HTMLElement[] = view.all(view.pane(0), DiffSelectors.bar);
     const right: readonly HTMLElement[] = view.all(view.pane(1), DiffSelectors.bar);
     expect([left, right].map(t => t.map(u => view.one(u, DiffSelectors.barNote).textContent))).toEqual([["Was"], ["Now", "Added"]]);
-    const placed: readonly (readonly [HTMLElement | undefined, number, number])[] = [[left[0], 0, 1], [right[0], 1, 1], [right[1], 1, 4]];
-    expect(placed.map(([bar, pane, row]) => PageStyle.rem((bar?.getBoundingClientRect().top ?? Number.NaN) - view.box(pane, DiffSelectors.row, row).top)))
+    const placed: readonly BarPlace[] = [new BarPlace(left[0], 0, 1), new BarPlace(right[0], 1, 1), new BarPlace(right[1], 1, 4)];
+    expect(placed.map(t => PageStyle.rem((t.bar?.getBoundingClientRect().top ?? Number.NaN) - view.box(t.pane, DiffSelectors.row, t.row).top)))
       .toEqual([0, 0, 0]);
     expect(right.map(t => view.all(t, DiffSelectors.barAction).map(u => u.textContent))).toEqual([["Stage", "undoRevert"], ["Stage"]]);
 
@@ -510,5 +511,25 @@ describe(DiffEditorComponent.name, () => {
     expect([view.kinds(0), view.kinds(1)]).toEqual([[RowKind.Plain, RowKind.Plain, RowKind.Plain, RowKind.Spacer],
       [RowKind.Plain, RowKind.Plain, RowKind.Plain, RowKind.Added]]);
     expect(view.all(view.host, DiffSelectors.bar).length).toBe(0);
+  });
+
+  it("reports a click on a bar drawn before the diff changed with the change and the bar it was drawn for, and ignores a bar it didn't draw", async () => {
+    const stage: CodeBarAction = new CodeBarAction("stage", "Stage");
+    const first: DiffBar = new DiffBar(DiffSide.Modified, "First", null, new List<CodeBarAction>([stage]));
+    const second: DiffBar = new DiffBar(DiffSide.Modified, "Second", null, new List<CodeBarAction>([stage]));
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc\nd", "a\nB\nc\nD", DiffLayout.SideBySide, null, undefined,
+      { [DiffInputs.bars]: new ChangeBars([first], [second]) });
+    const clicks: DiffBarActionEvent[] = [];
+    view.fixture.componentInstance.barAction.subscribe(t => clicks.push(t));
+    const drawn: readonly CodeBar[] = view.view(1).decorations().selectMany(t => t.rows).where((t): t is CodeBar => t instanceof CodeBar).toArray();
+
+    view.diff.modified.apply(new List<TextEdit>([new TextEdit(TextRange.of(1, 0, 1, 1), "b")]));
+    await view.diff.settledAsync();
+    await view.stableAsync();
+    expect([view.diff.changes.select(t => t.modifiedStart).toArray(), view.texts(1, DiffSelectors.barNote)]).toEqual([[3], ["First"]]);
+    for (const bar of drawn)
+      view.view(1).barAction.emit(new CodeBarActionEvent(bar, stage));
+    view.view(1).barAction.emit(new CodeBarActionEvent(new CodeBar("0:0", 3, "Other", null, new List<CodeBarAction>([stage])), stage));
+    expect(clicks.map(t => [t.change.index, t.change.modifiedStart, t.bar, t.action])).toEqual([[0, 1, first, stage], [1, 3, second, stage]]);
   });
 });

@@ -169,7 +169,9 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   protected onBarAction(event: CodeBarActionEvent): void {
-    this.barAction.emit(this.barRows().eventOf(event));
+    const click: DiffBarActionEvent | null = DiffBarRows.eventOf(event);
+    if (!Object.isNull(click))
+      this.barAction.emit(click);
   }
 
   protected toggle(fold: CodeFold): void {
