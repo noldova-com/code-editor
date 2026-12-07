@@ -38,6 +38,12 @@ describe(DiffMarks.name, () => {
       .toEqual([null, false, false, null, null, false]);
   });
 
+  it("places a change's actions on the side it is given outside inline, as the original side for a view whose modified side is missing", () => {
+    const marks: DiffMarks = new DiffMarks(null, new ListedActions([STAGE]), false, DiffSide.Original);
+
+    expect([marks.actionsAt(CHANGED, DiffSide.Original) === null, marks.actionsAt(CHANGED, DiffSide.Modified)]).toEqual([false, null]);
+  });
+
   it("makes one set of actions per change, which its first row shows and its other rows hover, asking its source once, and none for a change given none", () => {
     const source: ListedActions = new ListedActions([]).given(CHANGED.index, [STAGE]);
     const marks: DiffMarks = new DiffMarks(null, source, false);

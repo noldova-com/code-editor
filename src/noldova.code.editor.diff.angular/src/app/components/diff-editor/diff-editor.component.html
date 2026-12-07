@@ -9,13 +9,25 @@ LICENSE file in the root directory of this source tree.
   @if (inline()) {
     <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span><span class="nol-diff-editor-header-removed">{{ removedCount() }}</span><span class="nol-diff-editor-header-added">{{ addedCount() }}</span>@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
   } @else {
-    <div class="nol-diff-editor-header"><span class="nol-diff-editor-header-label">{{ originalLabel() }}</span><span class="nol-diff-editor-header-removed">{{ removedCount() }}</span>@if (!originalReadOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
-    <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span><span class="nol-diff-editor-header-added">{{ addedCount() }}</span>@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+    @if (missingSide() !== originalSide) {
+      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions() && mainSide() === originalSide"><span class="nol-diff-editor-header-label">{{ originalLabel() }}</span><span class="nol-diff-editor-header-removed">{{ removedCount() }}</span>@if (!originalReadOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+    }
+    @if (missingSide() !== modifiedSide) {
+      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span><span class="nol-diff-editor-header-added">{{ addedCount() }}</span>@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+    }
   }
 }
 @if (inline()) {
   <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()"
     [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="inlineDecorations()" [folds]="folds().modified" [actionStrip]="hasActions()"
+    (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(modifiedSide, folds().modified, $event)" />
+} @else if (missingSide() === modifiedSide) {
+  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()" [language]="language()"
+    [label]="originalLabel()" [readOnly]="originalReadOnly()" [decorations]="originalDecorations()" [folds]="folds().original" [actionStrip]="hasActions()"
+    (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
+} @else if (missingSide() === originalSide) {
+  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()"
+    [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="modifiedDecorations()" [folds]="folds().modified" [actionStrip]="hasActions()"
     (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(modifiedSide, folds().modified, $event)" />
 } @else {
   <noldova-code-editor #original class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()"

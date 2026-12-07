@@ -20,14 +20,16 @@ export class DiffMarks {
   public readonly current: number | null;
   private readonly actions: IDiffActions | null;
   private readonly inline: boolean;
+  private readonly side: DiffSide;
   private readonly owners: Dictionary<CodeGutterActions, LineChange> = new Dictionary<CodeGutterActions, LineChange>();
   private readonly given: Dictionary<LineChange, IReadOnlyList<DiffAction>> = new Dictionary<LineChange, IReadOnlyList<DiffAction>>();
   private readonly made: Dictionary<LineChange, CodeGutterActions | null> = new Dictionary<LineChange, CodeGutterActions | null>();
 
-  public constructor(current: number | null, actions: IDiffActions | null, inline: boolean) {
+  public constructor(current: number | null, actions: IDiffActions | null, inline: boolean, side: DiffSide = DiffSide.Modified) {
     this.current = current;
     this.actions = actions;
     this.inline = inline;
+    this.side = side;
   }
 
   public isCurrent(change: LineChange): boolean {
@@ -63,7 +65,7 @@ export class DiffMarks {
 
   private places(change: LineChange, side: DiffSide): boolean {
     if (!this.inline)
-      return side === DiffSide.Modified;
+      return side === this.side;
 
     return side === DiffSide.Original ? change.originalLength > 0 : change.originalLength === 0;
   }

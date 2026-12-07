@@ -164,6 +164,8 @@ The code view's owner draws on it through a public API of marks over its lines a
   The pointer on any row of a change shows that change's actions on its first row.
 - With `headers`, a 1.625rem header over each side names it by its label, with its removed or added line count, and "editable" where the side takes edits; inline, one header names the modified side with both counts.
   A header has no fill and its text has regular weight: the label in `--nol-text`, the counts in the line numbers' colors and the rest in `--nol-text-muted`, each part `--nol-space-2` after the last, the label starting at its side's code column, after the action strip where there is one.
+- A host whose text exists on one side only, such as an added or a deleted file, names the missing side in `missingSide`. The view then shows only the other side, in any layout, as side by side shows that side alone: one pane with that side's own line numbers, its changed lines marked, no row from the missing side, and the action strip and the change actions there; with `headers`, its one header names that side with its count only.
+  The diff itself is unchanged: the missing side is the empty text, one empty line, so a file that ends in a newline keeps its last, empty line unmarked and a file that doesn't marks every line, and only the drawing leaves the missing side out.
 
 ## The merge view
 
