@@ -4,6 +4,22 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.7
+
+The seven packages over CONTEXT 0.0.20 and the kit 0.0.68.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.68 or later as their peer, in place of 0.0.57, for its compact tab actions and its diff line tokens.
+
+**Added and changed:**
+
+- `@noldova/code.editor.angular`: `CodeGutterMarker` takes an optional `edge`, a color for a 0.1875rem stripe at the gutter's start, and `colorsNumber`, which colors the line's number with the sign's color.
+- `@noldova/code.editor.angular`: a strip of per-row actions at the gutter's start, with the editor's `actionStrip` input and `gutterAction` output and the new `CodeGutterAction`, `CodeGutterActions` and `CodeGutterActionEvent`. A marker's `actions` show while the pointer is on its row, or on any row whose marker names them as its `group`, while a button has the focus, or when the marker shows them. `CodeSpacer` takes an optional `marker`, so a blank row can carry actions.
+- `@noldova/code.editor.diff.angular`: a changed line is marked by its number's color and a stripe at the gutter's start, in place of a +/− sign, and a fold reads "Show n unchanged lines".
+- `@noldova/code.editor.diff.angular`: the `actions` input, an `IDiffActions` that gives each change its `DiffAction`s, and the `action` output, a `DiffActionEvent`, put a change's actions in the modified side's strip, shown while the pointer is on any of its rows. The change that holds the caret is the current one: it shows its actions, its strip cells and lines take the current change's colors, and `currentIndex` and `changeCount` let an app show "Change n of m". `bars` and `barAction` are unchanged.
+- `@noldova/code.editor.diff.angular`: the `headers` input draws a header over each side, with its label, its removed or added line count, and "editable" where the side takes edits.
+
 ## 0.0.6
 
 The seven packages over CONTEXT 0.0.20.
