@@ -152,7 +152,8 @@ export class DiffFixture {
     return this.actions(pane, row).flatMap(t => {
       const box: DOMRect = t.getBoundingClientRect();
       const [middleX, middleY]: readonly number[] = [box.left + box.width / 2, box.top + box.height / 2];
-      return [[box.left + 0.5, middleY], [box.right - 0.5, middleY], [middleX, box.top + 0.5], [middleX, box.bottom - 0.5]].map(([x = 0, y = 0]) => {
+      const [left, right, top, bottom]: readonly number[] = [Math.ceil(box.left), Math.floor(box.right) - 1, Math.ceil(box.top), Math.floor(box.bottom) - 1];
+      return [[left, middleY], [right, middleY], [middleX, top], [middleX, bottom]].map(([x = 0, y = 0]) => {
         const hit: Element | null = document.elementFromPoint(x, y);
         return t.contains(hit) ? DiffValues.hitAction : `${hit?.tagName ?? "nothing"}.${hit?.className.toString() ?? ""} at ${PageStyle.rem(x - box.left)}, ${PageStyle.rem(y - box.top)}`;
       });
