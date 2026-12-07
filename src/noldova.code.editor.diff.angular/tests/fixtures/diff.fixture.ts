@@ -140,6 +140,21 @@ export class DiffFixture {
     return this.actions(pane, row)[index] ?? DiffFixture.missing(`action ${index} on row ${row} in pane ${pane}`);
   }
 
+  public actionBoxes(pane: number, row: number): readonly (readonly number[])[] {
+    const cell: DOMRect = this.lineNumber(pane, row).getBoundingClientRect();
+    const strip: DOMRect = this.one(this.lineNumber(pane, row), DiffSelectors.strip).getBoundingClientRect();
+
+    return this.actions(pane, row).map(t => t.getBoundingClientRect()).map(t => [t.width, t.height, t.top - cell.top, cell.bottom - t.bottom, t.left - strip.left, strip.right - t.right]
+      .map(n => PageStyle.rem(n)));
+  }
+
+  public actionEdgesHit(pane: number, row: number): readonly boolean[] {
+    return this.actions(pane, row).flatMap(t => {
+      const box: DOMRect = t.getBoundingClientRect();
+      return [[box.left + 0.5, box.top + 0.5], [box.right - 0.5, box.bottom - 0.5]].map(([x = 0, y = 0]) => t.contains(document.elementFromPoint(x, y)));
+    });
+  }
+
   public actionLabels(pane: number): readonly (readonly string[])[] {
     return this.all(this.pane(pane), DiffSelectors.lineNumber)
       .map((_, row) => this.actions(pane, row).map(t => t.getAttribute("aria-label") ?? DiffFixture.missing(`label of an action on row ${row}`)));
