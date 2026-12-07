@@ -19,6 +19,7 @@ import { DiffAction } from "../../../../src/app/models/diff-action.ts";
 import type { DiffActionEvent } from "../../../../src/app/models/diff-action-event.ts";
 import { Resources } from "../../../../src/resources.ts";
 import { DiffInputs } from "../../../fixtures/diff-inputs.fixture.ts";
+import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
@@ -65,7 +66,7 @@ describe("DiffEditorComponent's actions", () => {
       expect(box.slice(2).every(t => t >= -0.001)).toBe(true);
     }
     expect(Math.abs(gap - 0.25)).toBeLessThan(0.01);
-    expect(view.actionEdgesHit(1, 1)).toEqual([true, true, true, true]);
+    expect(view.actionEdgesHit(1, 1)).toEqual([DiffValues.hitAction, DiffValues.hitAction, DiffValues.hitAction, DiffValues.hitAction]);
   });
 
   it("makes the change holding the caret the current one, counts the changes, shows the current change's actions without the pointer and tints its lines with the current colors", async () => {

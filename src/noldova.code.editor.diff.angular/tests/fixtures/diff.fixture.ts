@@ -148,10 +148,13 @@ export class DiffFixture {
       .map(n => PageStyle.rem(n)));
   }
 
-  public actionEdgesHit(pane: number, row: number): readonly boolean[] {
+  public actionEdgesHit(pane: number, row: number): readonly string[] {
     return this.actions(pane, row).flatMap(t => {
       const box: DOMRect = t.getBoundingClientRect();
-      return [[box.left + 0.5, box.top + 0.5], [box.right - 0.5, box.bottom - 0.5]].map(([x = 0, y = 0]) => t.contains(document.elementFromPoint(x, y)));
+      return [[box.left + 0.5, box.top + 0.5], [box.right - 0.5, box.bottom - 0.5]].map(([x = 0, y = 0]) => {
+        const hit: Element | null = document.elementFromPoint(x, y);
+        return t.contains(hit) ? DiffValues.hitAction : `${hit?.tagName ?? "nothing"}.${hit?.className.toString() ?? ""} at ${PageStyle.rem(x - box.left)}, ${PageStyle.rem(y - box.top)}`;
+      });
     });
   }
 

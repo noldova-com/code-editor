@@ -73,7 +73,7 @@ describe(DiffEditorComponent.name, () => {
     const removedGutter: HTMLElement = view.all(left, DiffSelectors.lineNumber)[1] ?? left;
     const addedGutter: HTMLElement = view.all(right, DiffSelectors.lineNumber)[1] ?? right;
     expect(getComputedStyle(view.one(removedGutter, DiffSelectors.sign)).color).toBe(PageStyle.colorOf(StyleColor.Text, Resources.removedColor, left));
-    expect(getComputedStyle(view.one(addedGutter, DiffSelectors.sign)).color).toBe(PageStyle.colorOf(StyleColor.Text, Resources.addedColor, right));
+    expect(getComputedStyle(view.one(addedGutter, DiffSelectors.sign)).color).toBe(PageStyle.colorOf(StyleColor.Text, Resources.addedNumber, right));
     expect(getComputedStyle(view.one(removedGutter, DiffSelectors.paint)).backgroundColor).toBe(PageStyle.paintOf(Resources.removedBackground, left));
 
     const removedChange: HTMLElement = view.one(left, DiffSelectors.change);
@@ -102,15 +102,19 @@ describe(DiffEditorComponent.name, () => {
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
   });
 
-  it("numbers an added line in the kit's added number color where the kit gives one, and in the added color where it gives none", async () => {
+  it("numbers an added line in the theme's added number color, the kit's by default, and in the added color where a theme gives none", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb", "a\nB", DiffLayout.SideBySide);
     const pane: HTMLElement = view.pane(1);
+    const kit: string = view.numberColor(1, 1);
     const fallback: string = PageStyle.colorOf(StyleColor.Text, Resources.addedColor, pane);
     pane.style.setProperty(DiffValues.addedNumberToken, DiffValues.marker);
     const given: string = view.numberColor(1, 1);
+    pane.style.setProperty(DiffValues.addedNumberToken, DiffValues.noValue);
+    const none: string = view.numberColor(1, 1);
     pane.style.removeProperty(DiffValues.addedNumberToken);
 
-    expect([given, view.numberColor(1, 1), fallback === DiffValues.marker]).toEqual([DiffValues.marker, fallback, false]);
+    expect([given, none, kit, view.numberColor(1, 1)]).toEqual([DiffValues.marker, fallback, PageStyle.colorOf(StyleColor.Text, DiffValues.addedNumberValue, pane), kit]);
+    expect([kit === fallback, fallback === DiffValues.marker]).toEqual([false, false]);
   });
 
   it("shows a changed line's sign when the system forces its colors", async () => {
