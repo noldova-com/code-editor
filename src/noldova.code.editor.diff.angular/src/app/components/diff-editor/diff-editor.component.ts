@@ -283,9 +283,7 @@ export class DiffEditorComponent implements IDiffNavigator {
     const position: TextPosition = new TextPosition(Math.min(change.startOf(side), lineCount - 1), 0);
     view.select(new List<TextSelection>([new TextSelection(position, position)]));
     view.focus();
-    const missing: DiffSide | null = this.missingSide();
-    this.announcement.set(Resources.formatChange(change.index + 1, diff.changes.count(), missing === DiffSide.Original ? 0 : change.originalLength,
-      missing === DiffSide.Modified ? 0 : change.modifiedLength));
+    this.announcement.set(Resources.formatChange(change.index + 1, diff.changes.count(), change.originalLength, change.modifiedLength));
 
     return true;
   }

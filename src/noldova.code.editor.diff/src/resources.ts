@@ -20,6 +20,13 @@ export class Resources {
   public static readonly originalEndOffset: number = 1;
   public static readonly modifiedStartOffset: number = 2;
   public static readonly modifiedEndOffset: number = 3;
+  public static readonly missingSideNotEmptyExceptionName: string = "MissingSideNotEmptyException";
+  public static readonly missingSidePrefix: string = "The missing ";
+  public static readonly missingSideSuffix: string = " side of a diff must be the empty text.";
+
+  public static formatMissingSideNotEmpty(side: string): string {
+    return `${Resources.missingSidePrefix}${side}${Resources.missingSideSuffix}`;
+  }
 
   public static formatLineDiffJob(algorithmId: string): string {
     return `${Resources.lineDiffJobPrefix}${algorithmId}`;

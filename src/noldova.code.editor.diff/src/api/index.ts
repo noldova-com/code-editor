@@ -7,6 +7,7 @@
  */
 
 export { DiffSide } from "../enums/diff-side.js";
+export { MissingSideNotEmptyException } from "../exceptions/missing-side-not-empty.exception.js";
 export { ChangeRanges } from "../models/change-ranges.js";
 export { LineChange } from "../models/line-change.js";
 export { LineDiffInput } from "../models/line-diff-input.js";

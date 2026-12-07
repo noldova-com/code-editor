@@ -15,7 +15,7 @@ export class CodeEditorDiffApiTests {
   @TestMethod
   public exportsTheCompleteCatalog(): void {
     const exportNames: readonly string[] = ["ChangeRanges", "DefaultDiffAlgorithm", "DiffContribution", "DiffSide", "DiffWorkerHost", "DocumentDiff", "LineChange", "LineChangeCodec", "LineDiffInput",
-      "LineDiffJob", "UnchangedRegion"];
+      "LineDiffJob", "MissingSideNotEmptyException", "UnchangedRegion"];
 
     Assert.areEqual(exportNames.join(","), Object.keys(api).sort().join(","));
   }
