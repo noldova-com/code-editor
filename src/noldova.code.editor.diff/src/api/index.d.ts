@@ -9,6 +9,7 @@
 import "@noldova/context.core";
 import type { DiffSpan, EditorRegistries, IBackgroundJob, IBackgroundRunner, IDiffAlgorithm, IEditorContribution, IMessageScope, SlicedRunner, TextDocument, TextRange } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
+import { Exception } from "@noldova/context.exceptions";
 
 /**
  * Names one side of a two-document comparison.
@@ -317,6 +318,36 @@ export declare class DiffWorkerHost {
  * diff.changes.count(); // 1
  * ```
  */
+/**
+ * Reports a {@link DocumentDiff} whose missing side has text: a side named
+ * missing must be the empty text.
+ */
+export declare class MissingSideNotEmptyException extends Exception {
+  /**
+   * `MissingSideNotEmptyException`.
+   */
+  readonly name: string;
+
+  /**
+   * The side named missing.
+   */
+  readonly side: DiffSide;
+
+  /**
+   * Creates the exception with the message "The missing `side` side of a
+   * diff must be the empty text."
+   *
+   * @param side The side named missing.
+   * @example
+   * ```ts
+   * import { DiffSide, MissingSideNotEmptyException } from "@noldova/code.editor.diff";
+   *
+   * new MissingSideNotEmptyException(DiffSide.Original).message; // "The missing Original side of a diff must be the empty text."
+   * ```
+   */
+  constructor(side: DiffSide);
+}
+
 export declare class DocumentDiff implements Disposable {
   /**
    * The document on the original side; the diff only reads it.
@@ -355,6 +386,8 @@ export declare class DocumentDiff implements Disposable {
    * @param missingSide The side that doesn't exist, as for a file added or
    * deleted, whose document is then the empty text, or null, the default,
    * for a diff of two texts.
+   * @throws {@link MissingSideNotEmptyException} when the document of the
+   * side named missing isn't the empty text.
    * @example
    * ```ts
    * import { TextDocument } from "@noldova/code.editor";

@@ -13,6 +13,7 @@ import { BinarySearchService, Dictionary, Enumerable, HashSet, type IReadOnlyLis
 import { CancellationTokenSource } from "@noldova/context.threading";
 
 import { DiffSide } from "../enums/diff-side.js";
+import { MissingSideNotEmptyException } from "../exceptions/missing-side-not-empty.exception.js";
 import { ChangeRanges } from "../models/change-ranges.js";
 import { LineChange } from "../models/line-change.js";
 import { LineDiffInput } from "../models/line-diff-input.js";
@@ -43,6 +44,8 @@ export class DocumentDiff implements Disposable {
 
   public constructor(original: TextDocument, modified: TextDocument, algorithm: IDiffAlgorithm = new DefaultDiffAlgorithm(),
     runner: IBackgroundRunner = new SlicedRunner(), missingSide: DiffSide | null = null) {
+    if (!Object.isNull(missingSide) && (missingSide === DiffSide.Original ? original : modified).length > 0)
+      throw new MissingSideNotEmptyException(missingSide);
     this.original = original;
     this.modified = modified;
     this.algorithm = algorithm;
