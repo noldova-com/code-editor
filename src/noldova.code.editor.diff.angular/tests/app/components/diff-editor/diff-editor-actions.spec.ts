@@ -54,7 +54,7 @@ describe("DiffEditorComponent's actions", () => {
     expect([clicked, plain.all(plain.host, DiffSelectors.strip).length]).toEqual([[[1, STAGE], [2, REVERT]], 0]);
   });
 
-  it("draws each action as the kit's compact tab action, 1.25rem square inside its 1.25rem row and inside the strip, 0.25rem apart, the pointer reaching it from its first pixel to its last", async () => {
+  it("draws each action as the kit's compact tab action, 1.25rem square inside its 1.25rem row and inside the strip, 0.25rem apart, the pointer reaching it at the first and last pixel of each edge's middle", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
     const boxes: readonly (readonly number[])[] = view.actionBoxes(1, 1);
     const [first = [], second = []] = boxes;
@@ -66,7 +66,7 @@ describe("DiffEditorComponent's actions", () => {
       expect(box.slice(2).every(t => t >= -0.001)).toBe(true);
     }
     expect(Math.abs(gap - 0.25)).toBeLessThan(0.01);
-    expect(view.actionEdgesHit(1, 1)).toEqual([DiffValues.hitAction, DiffValues.hitAction, DiffValues.hitAction, DiffValues.hitAction]);
+    expect(view.actionEdgesHit(1, 1)).toEqual(Array.from({ length: 8 }, () => DiffValues.hitAction));
   });
 
   it("makes the change holding the caret the current one, counts the changes, shows the current change's actions without the pointer and tints its lines with the current colors", async () => {
