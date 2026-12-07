@@ -8,7 +8,8 @@
 
 import "@noldova/context.core";
 
-import { DiffSide } from "@noldova/code.editor.diff";
+import { TextDocument } from "@noldova/code.editor";
+import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -31,13 +32,13 @@ const ADDED: readonly string[] = [RowKind.Added, RowKind.Added, RowKind.Added, R
 const REMOVED: readonly string[] = [RowKind.Removed, RowKind.Removed, RowKind.Removed, RowKind.Removed, RowKind.Removed, RowKind.Removed];
 
 const CASES: readonly OneSideCase[] = [
-  new OneSideCase("an added file ending in a newline", "", "a\nb\nc\nd\ne\n", DiffSide.Original, ["1|+", "2|+", "3|+", "4|+", "5|+", "6|"], [...ADDED, RowKind.Plain],
+  new OneSideCase("an added file with a blank line, ending in a newline", "", "a\nb\n\nd\ne\n", DiffSide.Original, ["1|+", "2|+", "3|+", "4|+", "5|+", "6|"], [...ADDED, RowKind.Plain],
     ["Modified", "+5", "editable"], "Change 1 of 1, 5 lines added"),
-  new OneSideCase("an added file with no newline at its end", "", "a\nb\nc\nd\ne", DiffSide.Original, ["1|+", "2|+", "3|+", "4|+", "5|+"], ADDED,
+  new OneSideCase("an added file with a blank line and no newline at its end", "", "a\nb\n\nd\ne", DiffSide.Original, ["1|+", "2|+", "3|+", "4|+", "5|+"], ADDED,
     ["Modified", "+5", "editable"], "Change 1 of 1, 5 lines added"),
-  new OneSideCase("a deleted file ending in a newline", "a\nb\nc\nd\ne\nf\n", "", DiffSide.Modified, ["1|-", "2|-", "3|-", "4|-", "5|-", "6|-", "7|"],
+  new OneSideCase("a deleted file with a blank line, ending in a newline", "a\nb\n\nd\ne\nf\n", "", DiffSide.Modified, ["1|-", "2|-", "3|-", "4|-", "5|-", "6|-", "7|"],
     [...REMOVED, RowKind.Plain], ["Original", "−6"], "Change 1 of 1, 6 lines removed"),
-  new OneSideCase("a deleted file with no newline at its end", "a\nb\nc\nd\ne\nf", "", DiffSide.Modified, ["1|-", "2|-", "3|-", "4|-", "5|-", "6|-"], REMOVED,
+  new OneSideCase("a deleted file with a blank line and no newline at its end", "a\nb\n\nd\ne\nf", "", DiffSide.Modified, ["1|-", "2|-", "3|-", "4|-", "5|-", "6|-"], REMOVED,
     ["Original", "−6"], "Change 1 of 1, 6 lines removed")
 ];
 
@@ -47,7 +48,7 @@ describe("DiffEditorComponent with a missing side", () => {
   it.each(CASES.flatMap(t => LAYOUTS.map(layout => t.in(layout))))(
     "shows $name in the $layout layout as its own side alone: one pane as wide as the view, one 3.25rem number column, every line of the file marked, no row from the missing side, one header with its count only, and a change named by that count",
     async ({ original, modified, missing, numbers, kinds, header, status, layout }) => {
-      const view: DiffFixture = await DiffFixture.renderAsync(original, modified, layout, null, undefined, { [DiffInputs.missingSide]: missing, [DiffInputs.headers]: true });
+      const view: DiffFixture = await DiffFixture.renderAsync(original, modified, layout, null, undefined, { [DiffInputs.headers]: true }, missing);
       const host: DOMRect = view.host.getBoundingClientRect();
       const pane: DOMRect = view.pane(0).getBoundingClientRect();
       const gutter: DOMRect = view.one(view.pane(0), DiffSelectors.gutter).getBoundingClientRect();
@@ -68,7 +69,7 @@ describe("DiffEditorComponent with a missing side", () => {
   it.each(CASES.filter((_, index) => index % 2 === 1))(
     "shows the actions of $name in the strip at the start of its own gutter, its header's label after the strip, and emits a click with its change", async ({ original, modified, missing }) => {
       const view: DiffFixture = await DiffFixture.renderAsync(original, modified, DiffLayout.SideBySide, null, undefined,
-        { [DiffInputs.missingSide]: missing, [DiffInputs.headers]: true, [DiffInputs.actions]: new ListedActions([STAGE, REVERT]) });
+        { [DiffInputs.headers]: true, [DiffInputs.actions]: new ListedActions([STAGE, REVERT]) }, missing);
       const clicks: DiffActionEvent[] = [];
       view.fixture.componentInstance.action.subscribe(t => clicks.push(t));
       const labels: readonly (readonly string[])[] = view.actionLabels(0);
@@ -78,10 +79,12 @@ describe("DiffEditorComponent with a missing side", () => {
       expect([...measured, clicks.map(t => [t.change.index, t.action])]).toEqual([["Stage change", "Revert change"], true, [0, 3.25], 0, [[0, REVERT]]]);
     });
 
-  it("shows both sides again once no side is missing, and one header per side with its own count", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("", "a\nb", DiffLayout.SideBySide, null, undefined, { [DiffInputs.missingSide]: DiffSide.Original, [DiffInputs.headers]: true });
+  it("shows both sides again for a diff of two texts given in place of one with a missing side, and one header per side with its own count", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("", "a\nb", DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true }, DiffSide.Original);
     const one: readonly unknown[] = [view.panes, view.headers(), view.host.classList.contains(Resources.inlineClass)];
-    view.fixture.componentRef.setInput(DiffInputs.missingSide, null);
+    using both: DocumentDiff = new DocumentDiff(TextDocument.fromText(""), TextDocument.fromText("a\nb"));
+    await both.settledAsync();
+    view.fixture.componentRef.setInput(DiffInputs.diff, both);
     await view.stableAsync();
 
     expect([one, [view.panes, view.headers(), view.host.classList.contains(Resources.inlineClass)]]).toEqual([

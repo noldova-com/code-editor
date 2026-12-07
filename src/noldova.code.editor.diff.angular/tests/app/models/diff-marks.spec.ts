@@ -33,15 +33,15 @@ describe(DiffMarks.name, () => {
     const sideBySide: DiffMarks = new DiffMarks(null, actions, false);
     const inline: DiffMarks = new DiffMarks(null, actions, true);
 
-    expect([sideBySide.actionsAt(CHANGED, DiffSide.Original), sideBySide.actionsAt(CHANGED, DiffSide.Modified) === null, inline.actionsAt(CHANGED, DiffSide.Original) === null,
-      inline.actionsAt(CHANGED, DiffSide.Modified), inline.actionsAt(INSERTED, DiffSide.Original), inline.actionsAt(INSERTED, DiffSide.Modified) === null])
+    expect([sideBySide.actionsAt(CHANGED, DiffSide.Original), Object.isNull(sideBySide.actionsAt(CHANGED, DiffSide.Modified)), Object.isNull(inline.actionsAt(CHANGED, DiffSide.Original)),
+      inline.actionsAt(CHANGED, DiffSide.Modified), inline.actionsAt(INSERTED, DiffSide.Original), Object.isNull(inline.actionsAt(INSERTED, DiffSide.Modified))])
       .toEqual([null, false, false, null, null, false]);
   });
 
   it("places a change's actions on the side it is given outside inline, as the original side for a view whose modified side is missing", () => {
     const marks: DiffMarks = new DiffMarks(null, new ListedActions([STAGE]), false, DiffSide.Original);
 
-    expect([marks.actionsAt(CHANGED, DiffSide.Original) === null, marks.actionsAt(CHANGED, DiffSide.Modified)]).toEqual([false, null]);
+    expect([Object.isNull(marks.actionsAt(CHANGED, DiffSide.Original)), marks.actionsAt(CHANGED, DiffSide.Modified)]).toEqual([false, null]);
   });
 
   it("makes one set of actions per change, which its first row shows and its other rows hover, asking its source once, and none for a change given none", () => {

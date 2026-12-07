@@ -664,16 +664,6 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly headers: InputSignal<boolean>;
 
   /**
-   * The side that doesn't exist, as for a file added or deleted, or null,
-   * when not bound, for a diff of two texts. With it, the view shows only the
-   * other side, in any layout: one pane with that side's own line numbers,
-   * its changed lines marked, no row from the missing side, the action strip
-   * where {@link actions} gives actions, and one header with that side's
-   * count only.
-   */
-  readonly missingSide: InputSignal<DiffSide | null>;
-
-  /**
    * The number of changes, for a "Change n of m" an app shows.
    */
   readonly changeCount: Signal<number>;
@@ -687,8 +677,12 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly currentIndex: Signal<number | null>;
 
   /**
-   * Whether the view shows the two texts inline now; false while
-   * {@link missingSide} names a side.
+   * Whether the view shows the two texts inline now. It is false for a diff
+   * whose `missingSide` names a side: the view then shows only the other
+   * side, in any layout, as one pane with that side's own line numbers, every
+   * line of its one change marked, no row from the missing side, the action
+   * strip where {@link actions} gives actions, and one header and
+   * announcement with that side's count only.
    */
   readonly inline: Signal<boolean>;
 
