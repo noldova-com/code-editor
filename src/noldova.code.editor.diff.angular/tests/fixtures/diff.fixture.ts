@@ -21,6 +21,7 @@ import { userEvent } from "vitest/browser";
 import { DiffEditorComponent } from "../../src/app/components/diff-editor/diff-editor.component.ts";
 import type { DiffLayout } from "../../src/app/enums/diff-layout.ts";
 import { Resources } from "../../src/resources.ts";
+import { ActionBox } from "./action-box.fixture.ts";
 import { ColorContrast } from "./color-contrast.fixture.ts";
 import { DiffInputs } from "./diff-inputs.fixture.ts";
 import { DiffSelectors } from "./diff-selectors.fixture.ts";
@@ -140,22 +141,22 @@ export class DiffFixture {
     return this.actions(pane, row)[index] ?? DiffFixture.missing(`action ${index} on row ${row} in pane ${pane}`);
   }
 
-  public actionBoxes(pane: number, row: number): readonly (readonly number[])[] {
+  public actionBoxes(pane: number, row: number): readonly ActionBox[] {
     const cell: DOMRect = this.lineNumber(pane, row).getBoundingClientRect();
     const strip: DOMRect = this.one(this.lineNumber(pane, row), DiffSelectors.strip).getBoundingClientRect();
 
-    return this.actions(pane, row).map(t => t.getBoundingClientRect()).map(t => [t.width, t.height, t.top - cell.top, cell.bottom - t.bottom, t.left - strip.left, strip.right - t.right]
-      .map(n => PageStyle.rem(n)));
+    return this.actions(pane, row).map(t => ActionBox.of(t, cell, strip, n => PageStyle.rem(n)));
   }
 
   public actionEdgesHit(pane: number, row: number): readonly string[] {
     return this.actions(pane, row).flatMap(t => {
       const box: DOMRect = t.getBoundingClientRect();
-      const [middleX, middleY]: readonly number[] = [box.left + box.width / 2, box.top + box.height / 2];
-      const [left, right, top, bottom]: readonly number[] = [Math.ceil(box.left), Math.floor(box.right) - 1, Math.ceil(box.top), Math.floor(box.bottom) - 1];
-      return [[left, middleY], [right, middleY], [middleX, top], [middleX, bottom]].map(([x = 0, y = 0]) => {
-        const hit: Element | null = document.elementFromPoint(x, y);
-        return t.contains(hit) ? DiffValues.hitAction : `${hit?.tagName ?? "nothing"}.${hit?.className.toString() ?? ""} at ${PageStyle.rem(x - box.left)}, ${PageStyle.rem(y - box.top)}`;
+      const middle: DOMPoint = new DOMPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const probes: readonly DOMPoint[] = [new DOMPoint(Math.ceil(box.left), middle.y), new DOMPoint(Math.floor(box.right) - 1, middle.y),
+        new DOMPoint(middle.x, Math.ceil(box.top)), new DOMPoint(middle.x, Math.floor(box.bottom) - 1)];
+      return probes.map(p => {
+        const hit: Element | null = document.elementFromPoint(p.x, p.y);
+        return t.contains(hit) ? DiffValues.hitAction : `${hit?.tagName ?? "nothing"}.${hit?.className.toString() ?? ""} at ${PageStyle.rem(p.x - box.left)}, ${PageStyle.rem(p.y - box.top)}`;
       });
     });
   }

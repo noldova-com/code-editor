@@ -18,6 +18,7 @@ import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
 import { DiffAction } from "../../../../src/app/models/diff-action.ts";
 import type { DiffActionEvent } from "../../../../src/app/models/diff-action-event.ts";
 import { Resources } from "../../../../src/resources.ts";
+import type { ActionBox } from "../../../fixtures/action-box.fixture.ts";
 import { DiffInputs } from "../../../fixtures/diff-inputs.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
@@ -56,14 +57,14 @@ describe("DiffEditorComponent's actions", () => {
 
   it("draws each action as the kit's compact tab action, 1.25rem square inside its 1.25rem row and inside the strip, 0.25rem apart, the pointer reaching it at the first and last pixel of each edge's middle", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
-    const boxes: readonly (readonly number[])[] = view.actionBoxes(1, 1);
-    const [first = [], second = []] = boxes;
-    const gap: number = 3.25 - (first[4] ?? 0) - (first[0] ?? 0) - (second[0] ?? 0) - (second[5] ?? 0);
+    const boxes: readonly ActionBox[] = view.actionBoxes(1, 1);
+    const [first, second] = boxes;
+    const gap: number = 3.25 - (first?.start ?? 0) - (first?.width ?? 0) - (second?.width ?? 0) - (second?.end ?? 0);
 
     expect(view.actions(1, 1).map(t => t.classList.contains("nol-icon-button-compact"))).toEqual([true, true]);
     for (const box of boxes) {
-      expect(box.slice(0, 2)).toEqual([1.25, 1.25]);
-      expect(box.slice(2).every(t => t >= -0.001)).toBe(true);
+      expect([box.width, box.height]).toEqual([1.25, 1.25]);
+      expect(box.insets.every(t => t >= -0.001)).toBe(true);
     }
     expect(Math.abs(gap - 0.25)).toBeLessThan(0.01);
     expect(view.actionEdgesHit(1, 1)).toEqual(Array.from({ length: 8 }, () => DiffValues.hitAction));
