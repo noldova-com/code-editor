@@ -13,8 +13,9 @@ import { BinarySearchService, Dictionary, Enumerable, HashSet, type IReadOnlyLis
 import { CancellationTokenSource } from "@noldova/context.threading";
 
 import { DiffSide } from "../enums/diff-side.js";
+import { MissingSideNotEmptyException } from "../exceptions/missing-side-not-empty.exception.js";
 import { ChangeRanges } from "../models/change-ranges.js";
-import type { LineChange } from "../models/line-change.js";
+import { LineChange } from "../models/line-change.js";
 import { LineDiffInput } from "../models/line-diff-input.js";
 import { UnchangedRegion } from "../models/unchanged-region.js";
 import { Resources } from "../resources.js";
@@ -27,6 +28,7 @@ export class DocumentDiff implements Disposable {
   public readonly original: TextDocument;
   public readonly modified: TextDocument;
   public readonly algorithm: IDiffAlgorithm;
+  public readonly missingSide: DiffSide | null;
   private readonly runner: IBackgroundRunner;
   private readonly job: LineDiffJob;
   private readonly listeners: HashSet<() => void> = new HashSet<() => void>();
@@ -41,10 +43,13 @@ export class DocumentDiff implements Disposable {
   private disposed: boolean = false;
 
   public constructor(original: TextDocument, modified: TextDocument, algorithm: IDiffAlgorithm = new DefaultDiffAlgorithm(),
-    runner: IBackgroundRunner = new SlicedRunner()) {
+    runner: IBackgroundRunner = new SlicedRunner(), missingSide: DiffSide | null = null) {
+    if (!Object.isNull(missingSide) && (missingSide === DiffSide.Original ? original : modified).length > 0)
+      throw new MissingSideNotEmptyException(missingSide);
     this.original = original;
     this.modified = modified;
     this.algorithm = algorithm;
+    this.missingSide = missingSide;
     this.runner = runner;
     this.job = new LineDiffJob(algorithm);
     this.stops = new List<() => void>([original.onChange(t => this.onEdit(t, DiffSide.Original)), modified.onChange(t => this.onEdit(t, DiffSide.Modified))]);
@@ -166,6 +171,11 @@ export class DocumentDiff implements Disposable {
 
   private start(): void {
     const generation: number = this.generation;
+    if (!Object.isNull(this.missingSide)) {
+      this.land(generation, this.wholeChange(this.missingSide));
+
+      return;
+    }
     const running: CancellationTokenSource = new CancellationTokenSource();
     this.running = running;
     const input: LineDiffInput = new LineDiffInput(DocumentDiff.allLines(this.original), DocumentDiff.allLines(this.modified));
@@ -188,6 +198,16 @@ export class DocumentDiff implements Disposable {
     if (!Object.isNull(changes))
       this.changeList = changes;
     this.notify();
+  }
+
+  private wholeChange(missing: DiffSide): IReadOnlyList<LineChange> {
+    const shown: TextDocument = missing === DiffSide.Original ? this.modified : this.original;
+    const last: number = shown.lineCount - 1;
+    const length: number = shown.lineText(last).length === 0 ? last : shown.lineCount;
+    if (length === 0)
+      return new List<LineChange>();
+
+    return new List<LineChange>([missing === DiffSide.Original ? new LineChange(0, 0, 0, 0, length) : new LineChange(0, 0, length, 0, 0)]);
   }
 
   private notify(): void {

@@ -9,6 +9,7 @@
 import "@noldova/context.core";
 import type { DiffSpan, EditorRegistries, IBackgroundJob, IBackgroundRunner, IDiffAlgorithm, IEditorContribution, IMessageScope, SlicedRunner, TextDocument, TextRange } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
+import { Exception } from "@noldova/context.exceptions";
 
 /**
  * Names one side of a two-document comparison.
@@ -292,6 +293,36 @@ export declare class DiffWorkerHost {
 }
 
 /**
+ * Reports a {@link DocumentDiff} whose missing side has text: a side named
+ * missing must be the empty text.
+ */
+export declare class MissingSideNotEmptyException extends Exception {
+  /**
+   * `MissingSideNotEmptyException`.
+   */
+  readonly name: string;
+
+  /**
+   * The side named missing.
+   */
+  readonly side: DiffSide;
+
+  /**
+   * Creates the exception with the message "The missing `side` side of a
+   * diff must be the empty text."
+   *
+   * @param side The side named missing.
+   * @example
+   * ```ts
+   * import { DiffSide, MissingSideNotEmptyException } from "@noldova/code.editor.diff";
+   *
+   * new MissingSideNotEmptyException(DiffSide.Original).message; // "The missing Original side of a diff must be the empty text."
+   * ```
+   */
+  constructor(side: DiffSide);
+}
+
+/**
  * Compares two documents line by line and keeps the result current as either
  * of them is edited.
  *
@@ -334,6 +365,15 @@ export declare class DocumentDiff implements Disposable {
   readonly algorithm: IDiffAlgorithm;
 
   /**
+   * The side that doesn't exist, as for a file added or deleted, or null
+   * for a diff of two texts. With a side named, the diff runs no algorithm:
+   * it has one change holding every line of the other side, but a last
+   * empty line, and no line of the missing side, or none when the other side
+   * is empty too, and it follows edits the same way.
+   */
+  readonly missingSide: DiffSide | null;
+
+  /**
    * Starts comparing two documents and following their edits.
    *
    * @param original The document on the original side.
@@ -343,6 +383,11 @@ export declare class DocumentDiff implements Disposable {
    * @param runner Where the line diff runs. Defaults to a
    * {@link SlicedRunner} on the calling thread; a worker runner keeps the
    * screen free while large documents are compared.
+   * @param missingSide The side that doesn't exist, as for a file added or
+   * deleted, whose document is then the empty text, or null, the default,
+   * for a diff of two texts.
+   * @throws {@link MissingSideNotEmptyException} when the document of the
+   * side named missing isn't the empty text.
    * @example
    * ```ts
    * import { TextDocument } from "@noldova/code.editor";
@@ -351,7 +396,7 @@ export declare class DocumentDiff implements Disposable {
    * using diff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"));
    * ```
    */
-  constructor(original: TextDocument, modified: TextDocument, algorithm?: IDiffAlgorithm, runner?: IBackgroundRunner);
+  constructor(original: TextDocument, modified: TextDocument, algorithm?: IDiffAlgorithm, runner?: IBackgroundRunner, missingSide?: DiffSide | null);
 
   /**
    * The current changed line ranges, in document order. It is empty until the

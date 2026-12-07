@@ -9,7 +9,7 @@
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
-import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff, MissingSideNotEmptyException } from "@noldova/code.editor.diff";
 import type { ChangeRanges, LineChange } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { CancellationCallbacksFailedException } from "@noldova/context.threading";
@@ -180,10 +180,9 @@ export class DocumentDiffTests {
     const after: readonly string[] = [...before.slice(0, 10), "new a", "new b", ...before.slice(10, 30), "X30", ...before.slice(31)];
     using diff = await DocumentDiffTests.settledDiffAsync(before.join("\n"), after.join("\n"));
     using same = await DocumentDiffTests.settledDiffAsync("a\nb\nc\nd\ne\nf\ng\nh", "a\nb\nc\nd\ne\nf\ng\nh");
-    const shapesOf = (minimum: number): readonly string[] => diff.unchangedRegions(3, minimum).select(t => `${t.originalStart}>${t.modifiedStart}:${t.length}`).toArray();
 
-    Expect.same(["0>0:7", "13>15:14", "34>36:6"], shapesOf(3));
-    Expect.same(["0>0:7", "13>15:14"], shapesOf(7));
+    Expect.same(["0>0:7", "13>15:14", "34>36:6"], DocumentDiffTests.regionShapes(diff, 3));
+    Expect.same(["0>0:7", "13>15:14"], DocumentDiffTests.regionShapes(diff, 7));
     Expect.same([], same.unchangedRegions(3, 3).toArray());
   }
 
@@ -277,6 +276,61 @@ export class DocumentDiffTests {
     await runner.failAsync(1);
 
     Expect.same([[], [], false, 2], [DocumentDiffTests.shapes(answered), DocumentDiffTests.shapes(failed), failed.failed, told]);
+  }
+
+  @TestMethod
+  public async givesADiffWithAMissingSideOneChangeOfEveryLineOfTheOtherSideButALastEmptyOneAndNoneOfTheMissingSideBlankLinesIncluded(): Promise<void> {
+    Expect.same([
+      ["Original", "false", "0:0-0>0-3:0/3"],
+      ["Original", "false", "0:0-0>0-3:0/3"],
+      ["Modified", "false", "0:0-4>0-0:4/0"],
+      ["Modified", "false", "0:0-4>0-0:4/0"],
+      ["Original", "false"]
+    ], [
+      await DocumentDiffTests.oneSidedShapesAsync("", "a\n\nb\n", DiffSide.Original),
+      await DocumentDiffTests.oneSidedShapesAsync("", "a\n\nb", DiffSide.Original),
+      await DocumentDiffTests.oneSidedShapesAsync("a\n\n\nb\n", "", DiffSide.Modified),
+      await DocumentDiffTests.oneSidedShapesAsync("a\n\n\nb", "", DiffSide.Modified),
+      await DocumentDiffTests.oneSidedShapesAsync("", "", DiffSide.Original)
+    ]);
+  }
+
+  @TestMethod
+  public async followsAnEditToTheSideOfADiffWithAMissingSideWithOneWholeChangeAtOnceTellingItsListeners(): Promise<void> {
+    const modified: TextDocument = TextDocument.fromText("a\nb\n");
+    using diff = new DocumentDiff(TextDocument.fromText(""), modified, undefined, undefined, DiffSide.Original);
+    let told: number = 0;
+    const stop: () => void = diff.onChange(() => told++);
+
+    modified.apply(new List([new TextEdit(TextRange.of(2, 0, 2, 0), "c")]));
+    stop();
+    using plain = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"));
+
+    Expect.same(["0:0-0>0-3:0/3", "false", "true", "null"], [...DocumentDiffTests.shapes(diff), String(diff.pending), String(told > 0), String(plain.missingSide)]);
+  }
+
+  @TestMethod
+  public throwsWhenTheSideItIsToldIsMissingHasTextNamingThatSide(): void {
+    const original: MissingSideNotEmptyException = DocumentDiffTests.missingSideErrorOf("a", "", DiffSide.Original);
+    const modified: MissingSideNotEmptyException = DocumentDiffTests.missingSideErrorOf("", "\n", DiffSide.Modified);
+
+    Expect.same([DiffSide.Original, "The missing Original side of a diff must be the empty text.", "MissingSideNotEmptyException", DiffSide.Modified],
+      [original.side, original.message, original.name, modified.side]);
+  }
+
+  private static async oneSidedShapesAsync(original: string, modified: string, missing: DiffSide): Promise<readonly string[]> {
+    using diff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, undefined, missing);
+    await diff.settledAsync();
+
+    return [String(diff.missingSide), String(diff.pending), ...DocumentDiffTests.shapes(diff)];
+  }
+
+  private static missingSideErrorOf(original: string, modified: string, missing: DiffSide): MissingSideNotEmptyException {
+    return Assert.throws(() => new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, undefined, missing), MissingSideNotEmptyException);
+  }
+
+  private static regionShapes(diff: DocumentDiff, minimum: number): readonly string[] {
+    return diff.unchangedRegions(3, minimum).select(t => `${t.originalStart}>${t.modifiedStart}:${t.length}`).toArray();
   }
 
   private static shapes(diff: DocumentDiff): readonly string[] {

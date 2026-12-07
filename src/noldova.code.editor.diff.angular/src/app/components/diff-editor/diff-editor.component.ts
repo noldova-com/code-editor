@@ -43,7 +43,7 @@ import { DiffEditorSettings } from "../../services/diff-editor-settings.ts";
   styleUrl: "./diff-editor.component.css",
   host: {
     "class": Resources.hostClass,
-    [Resources.inlineClassBinding]: "inline()"
+    [Resources.inlineClassBinding]: "onePane()"
   }
 })
 export class DiffEditorComponent implements IDiffNavigator {
@@ -77,9 +77,10 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
+  protected readonly missingSide: Signal<DiffSide | null> = computed(() => this.diff().missingSide);
   private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
-  public readonly inline: Signal<boolean> = computed(() => this.layout() === DiffLayout.Inline ||
-    this.layout() === DiffLayout.Automatic && this.width() < this.setting(DiffEditorSettings.inlineBreakpoint) * DiffEditorComponent.remPixels());
+  public readonly inline: Signal<boolean> = computed(() => Object.isNull(this.missingSide()) && (this.layout() === DiffLayout.Inline ||
+    this.layout() === DiffLayout.Automatic && this.width() < this.setting(DiffEditorSettings.inlineBreakpoint) * DiffEditorComponent.remPixels()));
   public readonly changeCount: Signal<number> = computed(() => {
     this.version();
 
@@ -109,8 +110,10 @@ export class DiffEditorComponent implements IDiffNavigator {
   protected readonly hasActions: Signal<boolean> = computed(() => !Object.isNull(this.actions()));
   protected readonly originalSide: DiffSide = DiffSide.Original;
   protected readonly modifiedSide: DiffSide = DiffSide.Modified;
+  protected readonly onePane: Signal<boolean> = computed(() => this.inline() || !Object.isNull(this.missingSide()));
+  protected readonly mainSide: Signal<DiffSide> = computed(() => this.missingSide() === DiffSide.Modified ? DiffSide.Original : DiffSide.Modified);
 
-  protected readonly marks: Signal<DiffMarks> = computed(() => new DiffMarks(this.currentIndex(), this.actions(), this.inline()));
+  protected readonly marks: Signal<DiffMarks> = computed(() => new DiffMarks(this.currentIndex(), this.actions(), this.inline(), this.mainSide()));
 
   protected readonly originalUndo: Signal<UndoHistory> = computed(() => this.originalHistory() ?? new UndoHistory(this.diff().original));
   protected readonly folds: Signal<DiffFolds> = computed(() => {
@@ -267,7 +270,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private moveToChange(next: boolean): boolean {
     const original: CodeEditorComponent | undefined = this.originalView();
     const view: CodeEditorComponent = original?.hasFocus() === true ? original : this.modifiedView();
-    const side: DiffSide = view === original ? DiffSide.Original : DiffSide.Modified;
+    const side: DiffSide = view === original ? DiffSide.Original : this.mainSide();
     const diff: DocumentDiff = this.diff();
     const line: number = view.caret().line;
     const change: LineChange | null = next ? diff.changeAfter(line, side) : diff.changeBefore(line, side);
