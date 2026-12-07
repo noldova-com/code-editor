@@ -293,32 +293,6 @@ export declare class DiffWorkerHost {
 }
 
 /**
- * Compares two documents line by line and keeps the result current as either
- * of them is edited.
- *
- * @remarks
- * Every comparison runs through an {@link IBackgroundRunner}: in the browser
- * the diff editor passes a worker runner, and the default is a
- * {@link SlicedRunner} on the calling thread. While a run is out,
- * {@link DocumentDiff.pending} is true and the last changes move through each
- * edit, so the marks stay on the lines they belong to while a person types.
- * One run is out at a time; a result for text edited meanwhile is dropped and
- * the documents are compared again. The line and character diffs come from
- * an {@link IDiffAlgorithm}, `@noldova/diff` by default. On the calling
- * thread the runner yields between slices around the algorithm's `lines`
- * call, not inside it. Dispose the diff to stop following the documents.
- *
- * @example
- * ```ts
- * import { TextDocument } from "@noldova/code.editor";
- * import { DocumentDiff } from "@noldova/code.editor.diff";
- *
- * using diff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
- * await diff.settledAsync();
- * diff.changes.count(); // 1
- * ```
- */
-/**
  * Reports a {@link DocumentDiff} whose missing side has text: a side named
  * missing must be the empty text.
  */
@@ -348,6 +322,32 @@ export declare class MissingSideNotEmptyException extends Exception {
   constructor(side: DiffSide);
 }
 
+/**
+ * Compares two documents line by line and keeps the result current as either
+ * of them is edited.
+ *
+ * @remarks
+ * Every comparison runs through an {@link IBackgroundRunner}: in the browser
+ * the diff editor passes a worker runner, and the default is a
+ * {@link SlicedRunner} on the calling thread. While a run is out,
+ * {@link DocumentDiff.pending} is true and the last changes move through each
+ * edit, so the marks stay on the lines they belong to while a person types.
+ * One run is out at a time; a result for text edited meanwhile is dropped and
+ * the documents are compared again. The line and character diffs come from
+ * an {@link IDiffAlgorithm}, `@noldova/diff` by default. On the calling
+ * thread the runner yields between slices around the algorithm's `lines`
+ * call, not inside it. Dispose the diff to stop following the documents.
+ *
+ * @example
+ * ```ts
+ * import { TextDocument } from "@noldova/code.editor";
+ * import { DocumentDiff } from "@noldova/code.editor.diff";
+ *
+ * using diff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
+ * await diff.settledAsync();
+ * diff.changes.count(); // 1
+ * ```
+ */
 export declare class DocumentDiff implements Disposable {
   /**
    * The document on the original side; the diff only reads it.
