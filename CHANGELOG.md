@@ -10,7 +10,8 @@ The seven packages over CONTEXT 0.0.20 and the kit 0.0.68, as in 0.0.7.
 
 **Added and changed:**
 
-- `@noldova/code.editor.diff.angular`: the diff view's `missingSide` input names a side that doesn't exist, as for an added or a deleted file. The view then shows only the other side, in any layout: one pane with that side's own line numbers, its changed lines marked, no row from the missing side, and the action strip there. With `headers`, its one header gives that side's count only, and a change is announced by that count. `inline` is false while a side is missing. Without it, a diff draws as before (#138).
+- `@noldova/code.editor.diff`: `DocumentDiff` takes an optional fifth argument, `missingSide`, which names a side that doesn't exist, as for an added or a deleted file, whose document is then the empty text. Such a diff runs no algorithm: it has one change holding every line of the other side but a last empty one, and no line of the missing side, and it follows edits the same way (#138).
+- `@noldova/code.editor.diff.angular`: the diff view shows a diff with a missing side as the other side alone, in any layout: one pane with that side's own line numbers, every line of the change marked, no row from the missing side, and the action strip there. With `headers`, its one header gives that side's count only, and a change is announced by that count. `inline` is false for such a diff. A diff of two texts draws as before (#138).
 
 ## 0.0.7
 
