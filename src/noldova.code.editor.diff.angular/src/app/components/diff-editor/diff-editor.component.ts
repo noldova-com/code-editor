@@ -74,10 +74,10 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly barAction: OutputEmitterRef<DiffBarActionEvent> = output<DiffBarActionEvent>();
   public readonly actions: InputSignal<IDiffActions | null> = input<IDiffActions | null>(null);
   public readonly headers: InputSignal<boolean> = input<boolean>(false);
-  public readonly missingSide: InputSignal<DiffSide | null> = input<DiffSide | null>(null);
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
+  protected readonly missingSide: Signal<DiffSide | null> = computed(() => this.diff().missingSide);
   private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
   public readonly inline: Signal<boolean> = computed(() => Object.isNull(this.missingSide()) && (this.layout() === DiffLayout.Inline ||
     this.layout() === DiffLayout.Automatic && this.width() < this.setting(DiffEditorSettings.inlineBreakpoint) * DiffEditorComponent.remPixels()));

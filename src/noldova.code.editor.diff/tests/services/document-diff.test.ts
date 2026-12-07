@@ -279,6 +279,44 @@ export class DocumentDiffTests {
     Expect.same([[], [], false, 2], [DocumentDiffTests.shapes(answered), DocumentDiffTests.shapes(failed), failed.failed, told]);
   }
 
+  @TestMethod
+  public async givesADiffWithAMissingSideOneChangeOfEveryLineOfTheOtherSideButALastEmptyOneAndNoneOfTheMissingSideBlankLinesIncluded(): Promise<void> {
+    const shapesOf = async (original: string, modified: string, missing: DiffSide): Promise<readonly string[]> => {
+      using diff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, undefined, missing);
+      await diff.settledAsync();
+
+      return [String(diff.missingSide), String(diff.pending), ...DocumentDiffTests.shapes(diff)];
+    };
+
+    Expect.same([
+      ["Original", "false", "0:0-0>0-3:0/3"],
+      ["Original", "false", "0:0-0>0-3:0/3"],
+      ["Modified", "false", "0:0-4>0-0:4/0"],
+      ["Modified", "false", "0:0-4>0-0:4/0"],
+      ["Original", "false"]
+    ], [
+      await shapesOf("", "a\n\nb\n", DiffSide.Original),
+      await shapesOf("", "a\n\nb", DiffSide.Original),
+      await shapesOf("a\n\n\nb\n", "", DiffSide.Modified),
+      await shapesOf("a\n\n\nb", "", DiffSide.Modified),
+      await shapesOf("", "", DiffSide.Original)
+    ]);
+  }
+
+  @TestMethod
+  public async followsAnEditToTheSideOfADiffWithAMissingSideWithOneWholeChangeAtOnceTellingItsListeners(): Promise<void> {
+    const modified: TextDocument = TextDocument.fromText("a\nb\n");
+    using diff = new DocumentDiff(TextDocument.fromText(""), modified, undefined, undefined, DiffSide.Original);
+    let told: number = 0;
+    const stop: () => void = diff.onChange(() => told++);
+
+    modified.apply(new List([new TextEdit(TextRange.of(2, 0, 2, 0), "c")]));
+    stop();
+    using plain = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"));
+
+    Expect.same(["0:0-0>0-3:0/3", "false", "true", "null"], [...DocumentDiffTests.shapes(diff), String(diff.pending), String(told > 0), String(plain.missingSide)]);
+  }
+
   private static shapes(diff: DocumentDiff): readonly string[] {
     return diff.changes.select(t => `${t.index}:${t.originalStart}-${t.originalEnd}>${t.modifiedStart}-${t.modifiedEnd}:${t.originalLength}/${t.modifiedLength}`).toArray();
   }

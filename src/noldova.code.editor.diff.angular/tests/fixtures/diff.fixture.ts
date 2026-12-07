@@ -14,7 +14,7 @@ import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { type IBackgroundRunner, type ILineTokenizer, TextDocument, type TextPosition, UndoHistory } from "@noldova/code.editor";
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
-import { DocumentDiff } from "@noldova/code.editor.diff";
+import { type DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { Dictionary, KeyValuePair } from "@noldova/context.collections";
 import { userEvent } from "vitest/browser";
 
@@ -258,8 +258,8 @@ export class DiffFixture {
   }
 
   public static async renderAsync(original: string, modified: string, layout: DiffLayout, tokenizer: ILineTokenizer | null = null,
-    runner?: IBackgroundRunner, inputs: Readonly<Record<string, unknown>> = {}): Promise<DiffFixture> {
-    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, runner);
+    runner?: IBackgroundRunner, inputs: Readonly<Record<string, unknown>> = {}, missing: DiffSide | null = null): Promise<DiffFixture> {
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, runner, missing);
     await diff.settledAsync();
     const fixture: ComponentFixture<DiffEditorComponent> = TestBed.createComponent(DiffEditorComponent);
     fixture.nativeElement.style.height = "20rem";
