@@ -14,6 +14,7 @@ import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSett
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
+import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.angular";
 
 import { Resources } from "../../../resources.ts";
 import { CodeRowKind } from "../../enums/code-row-kind.ts";
@@ -24,6 +25,10 @@ import { ChangeShape } from "../../models/shapes/change-shape.ts";
 import type { CodeBar } from "../../models/decorations/code-bar.ts";
 import type { CodeBarAction } from "../../models/decorations/code-bar-action.ts";
 import { CodeBarActionEvent } from "../../models/decorations/code-bar-action-event.ts";
+import type { CodeGutterAction } from "../../models/decorations/code-gutter-action.ts";
+import type { CodeGutterActions } from "../../models/decorations/code-gutter-actions.ts";
+import { CodeGutterActionEvent } from "../../models/decorations/code-gutter-action-event.ts";
+import type { CodeGutterMarker } from "../../models/decorations/code-gutter-marker.ts";
 import type { CodeBlock } from "../../models/folding/code-block.ts";
 import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
@@ -50,7 +55,7 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
 
 @Component({
   selector: "noldova-code-editor",
-  imports: [FindBarComponent],
+  imports: [FindBarComponent, IconButtonComponent, TooltipDirective],
   providers: [KeyScope],
   templateUrl: "./code-editor.component.html",
   styleUrl: "./code-editor.component.css",
@@ -81,6 +86,7 @@ export class CodeEditorComponent {
   private pendingMatch: MatchRequest | null = null;
   private readonly textVersion: WritableSignal<number> = signal<number>(0);
   private readonly measure: WritableSignal<TextMeasure | null> = signal<TextMeasure | null>(null);
+  private readonly pointerY: WritableSignal<number | null> = signal<number | null>(null);
   private readonly scrollTop: WritableSignal<number> = signal<number>(0);
   private readonly viewportHeight: WritableSignal<number> = signal<number>(0);
   private readonly scrollLeft: WritableSignal<number> = signal<number>(0);
@@ -98,10 +104,12 @@ export class CodeEditorComponent {
   public readonly decorations: InputSignal<IReadOnlyList<ICodeDecorations>> = input<IReadOnlyList<ICodeDecorations>>(CodeEditorComponent.NO_DECORATIONS);
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
   public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
+  public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
   public readonly barAction: OutputEmitterRef<CodeBarActionEvent> = output<CodeBarActionEvent>();
+  public readonly gutterAction: OutputEmitterRef<CodeGutterActionEvent> = output<CodeGutterActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
   private readonly tokenizer: Signal<ILineTokenizer | null> = LanguageTokenizer.of(this.language);
@@ -182,6 +190,7 @@ export class CodeEditorComponent {
   protected readonly rowed: Signal<boolean> = computed(() => this.marked() || this.foldable());
   private readonly openFolds: Signal<ReadonlyMap<number, CodeFold>> = computed(() => this.openFoldsOf());
   protected readonly rows: Signal<readonly CodeRow[]> = computed(() => this.rowsOf());
+  private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
   protected readonly changeShapes: Signal<readonly ChangeShape[]> = computed(() => this.changeShapesOf());
   protected readonly barShapes: Signal<readonly BarShape[]> = computed(() => this.barShapesOf());
   protected readonly barLeft: Signal<number> = this.scrollLeft.asReadonly();
@@ -337,6 +346,10 @@ export class CodeEditorComponent {
     this.tokensVersion.update(t => t + 1);
   }
 
+  public hoverAt(clientY: number | null): void {
+    this.pointerY.set(clientY);
+  }
+
   public scrollTo(top: number): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     const shown: number = this.clampedTop(top);
@@ -347,6 +360,20 @@ export class CodeEditorComponent {
 
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
+  }
+
+  protected showsActions(row: CodeRow): boolean {
+    const actions: CodeGutterActions | null = row.marker?.actions ?? null;
+
+    return !Object.isNull(actions) && (actions.shown || actions === this.hoveredActions());
+  }
+
+  protected runShown(row: CodeRow): boolean {
+    return (row.marker?.actions ?? row.marker?.group)?.shown === true;
+  }
+
+  protected onGutterAction(marker: CodeGutterMarker, action: CodeGutterAction): void {
+    this.gutterAction.emit(new CodeGutterActionEvent(marker, action));
   }
 
   protected onFoldToggle(event: MouseEvent, fold: CodeFold): void {
@@ -714,10 +741,21 @@ export class CodeEditorComponent {
   }
 
   private rowAtPoint(clientY: number): LayoutRow {
-    const layout: RowLayout = this.layout();
+    return this.layout().rowAt(this.rowIndexAt(clientY));
+  }
+
+  private rowIndexAt(clientY: number): number {
     const top: number = this.content().nativeElement.getBoundingClientRect().top;
 
-    return layout.rowAt(Math.min(layout.rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight))));
+    return Math.min(this.layout().rowCount - 1, Math.max(0, Math.floor((clientY - top + this.shift()) / Required.value(this.measure()).lineHeight)));
+  }
+
+  private actionsAtPoint(clientY: number | null): CodeGutterActions | null {
+    if (Object.isNull(clientY) || Object.isNull(this.measure()))
+      return null;
+    const marker: CodeGutterMarker | null | undefined = this.rows()[this.rowIndexAt(clientY) - this.firstRow()]?.marker;
+
+    return marker?.actions ?? marker?.group ?? null;
   }
 
   private resync(): void {

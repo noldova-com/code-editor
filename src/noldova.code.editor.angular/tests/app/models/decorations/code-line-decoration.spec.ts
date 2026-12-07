@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { CodeLineDecoration } from "../../../../src/app/models/decorations/code-line-decoration.ts";
 
 describe("CodeLineDecoration", () => {
-  it("takes its first line and line count, and refuses a negative or fractional one", () => {
+  it("takes its first line, line count and background, and refuses a negative or fractional one", () => {
     const decoration: CodeLineDecoration = new CodeLineDecoration(0, 0, "red");
 
     expect([decoration.startLine, decoration.lineCount, decoration.background]).toEqual([0, 0, "red"]);

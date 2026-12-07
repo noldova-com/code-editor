@@ -13,13 +13,14 @@ import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 
 import { BackgroundJobFailedException, BackgroundTicker, CodeBar, CodeBarAction, CodeBarActionEvent, CodeDecorations, CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries,
-  CodeEmbeddedLines, CodeFold, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, CodeTextComponent, KeyScope, LanguageTokenizer, LineIndex,
-  WorkerRunner } from "../../src/api/index.ts";
+  CodeEmbeddedLines, CodeFold, CodeGutterAction, CodeGutterActionEvent, CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration,
+  CodeSpacer, CodeTextComponent, KeyScope, LanguageTokenizer, LineIndex, WorkerRunner } from "../../src/api/index.ts";
 import { Resources } from "../../src/resources.ts";
 
 describe("the package's API", () => {
   it("exports the views, the decorations API, its inserted rows one of three kinds, and the helpers other view packages build on", () => {
-    const exported: readonly unknown[] = [CodeBarAction, CodeBarActionEvent, CodeEditorComponent, CodeEditorRegistries, CodeFold, CodeGutterMarker, CodeLineDecoration, CodeRangeDecoration,
+    const exported: readonly unknown[] = [CodeBarAction, CodeBarActionEvent, CodeEditorComponent, CodeEditorRegistries, CodeFold, CodeGutterAction, CodeGutterActionEvent,
+      CodeGutterActions, CodeGutterMarker, CodeLineDecoration, CodeRangeDecoration,
       CodeTextComponent, BackgroundJobFailedException, BackgroundTicker, KeyScope, LanguageTokenizer, LineIndex, WorkerRunner];
     expect(exported.every(t => !Object.isUndefined(t))).toBe(true);
     expect(CodeEditorClasses.token(BuiltInTokenTypes.keyword.id)).toBe(`${Resources.tokenClassPrefix}${BuiltInTokenTypes.keyword.id}`);

@@ -16,10 +16,13 @@ import { type IBackgroundRunner, type ILineTokenizer, TextDocument, type TextPos
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { DocumentDiff } from "@noldova/code.editor.diff";
 import { Dictionary, KeyValuePair } from "@noldova/context.collections";
+import { userEvent } from "vitest/browser";
 
 import { DiffEditorComponent } from "../../src/app/components/diff-editor/diff-editor.component.ts";
 import type { DiffLayout } from "../../src/app/enums/diff-layout.ts";
 import { Resources } from "../../src/resources.ts";
+import { ActionBox } from "./action-box.fixture.ts";
+import { ColorContrast } from "./color-contrast.fixture.ts";
 import { DiffInputs } from "./diff-inputs.fixture.ts";
 import { DiffSelectors } from "./diff-selectors.fixture.ts";
 import { DiffValues } from "./diff-values.fixture.ts";
@@ -28,6 +31,7 @@ import { FixedHighlighter } from "./fixed-highlighter.fixture.ts";
 import { GutterEdge } from "./gutter-edge.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
 import { RowKind } from "./row-kind.fixture.ts";
+import { StripMark } from "./strip-mark.fixture.ts";
 
 export class DiffFixture {
   public readonly fixture: ComponentFixture<DiffEditorComponent>;
@@ -82,7 +86,9 @@ export class DiffFixture {
     const element: HTMLElement = this.pane(pane);
     const named: Dictionary<string, string> = new Dictionary<string, string>([
       new KeyValuePair(PageStyle.paintOf(Resources.addedBackground, element), RowKind.Added),
-      new KeyValuePair(PageStyle.paintOf(Resources.removedBackground, element), RowKind.Removed)
+      new KeyValuePair(PageStyle.paintOf(Resources.removedBackground, element), RowKind.Removed),
+      new KeyValuePair(PageStyle.paintOf(Resources.addedCurrent, element), RowKind.Added),
+      new KeyValuePair(PageStyle.paintOf(Resources.removedCurrent, element), RowKind.Removed)
     ]);
 
     return this.all(element, DiffSelectors.row).map(t => {
@@ -125,6 +131,111 @@ export class DiffFixture {
     const sign: HTMLElement = this.one(this.lineNumber(pane, row), DiffSelectors.sign);
 
     return `${getComputedStyle(sign).display} ${sign.textContent}`;
+  }
+
+  public actions(pane: number, row: number): readonly HTMLButtonElement[] {
+    return [...this.lineNumber(pane, row).querySelectorAll<HTMLButtonElement>("button")];
+  }
+
+  public action(pane: number, row: number, index: number): HTMLButtonElement {
+    return this.actions(pane, row)[index] ?? DiffFixture.missing(`action ${index} on row ${row} in pane ${pane}`);
+  }
+
+  public actionBoxes(pane: number, row: number): readonly ActionBox[] {
+    const cell: DOMRect = this.lineNumber(pane, row).getBoundingClientRect();
+    const strip: DOMRect = this.one(this.lineNumber(pane, row), DiffSelectors.strip).getBoundingClientRect();
+
+    return this.actions(pane, row).map(t => ActionBox.of(t, cell, strip, n => PageStyle.rem(n)));
+  }
+
+  public actionEdgesHit(pane: number, row: number): readonly string[] {
+    return this.actions(pane, row).flatMap(t => {
+      const box: DOMRect = t.getBoundingClientRect();
+      const middle: DOMPoint = new DOMPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const probes: readonly DOMPoint[] = [new DOMPoint(Math.ceil(box.left), middle.y), new DOMPoint(Math.floor(box.right) - 1, middle.y),
+        new DOMPoint(middle.x, Math.ceil(box.top)), new DOMPoint(middle.x, Math.floor(box.bottom) - 1)];
+      return probes.map(p => {
+        const hit: Element | null = document.elementFromPoint(p.x, p.y);
+        return t.contains(hit) ? DiffValues.hitAction : `${hit?.tagName ?? "nothing"}.${hit?.className.toString() ?? ""} at ${PageStyle.rem(p.x - box.left)}, ${PageStyle.rem(p.y - box.top)}`;
+      });
+    });
+  }
+
+  public actionLabels(pane: number): readonly (readonly string[])[] {
+    return this.all(this.pane(pane), DiffSelectors.lineNumber)
+      .map((_, row) => this.actions(pane, row).map(t => t.getAttribute("aria-label") ?? DiffFixture.missing(`label of an action on row ${row}`)));
+  }
+
+  public actionOpacity(pane: number, row: number): string {
+    return getComputedStyle(this.action(pane, row, 0)).opacity;
+  }
+
+  public strips(pane: number): readonly (readonly number[])[] {
+    const gutter: DOMRect = this.one(this.pane(pane), DiffSelectors.gutter).getBoundingClientRect();
+
+    return this.all(this.pane(pane), DiffSelectors.strip).map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
+  }
+
+  public stripMarks(pane: number): readonly StripMark[] {
+    return this.all(this.pane(pane), DiffSelectors.strip).map(t => StripMark.of(t, PageStyle.rem));
+  }
+
+  public async hoverAsync(pane: number, row: number, selector: string = DiffSelectors.lineNumber): Promise<string> {
+    await userEvent.hover(this.all(this.pane(pane), selector)[row] ?? DiffFixture.missing(`${selector} ${row} in pane ${pane}`));
+    await this.stableAsync();
+
+    return this.actionOpacity(1, 1);
+  }
+
+  public rowPaint(pane: number, row: number): string {
+    const line: HTMLElement = this.all(this.pane(pane), DiffSelectors.row)[row] ?? DiffFixture.missing(`row ${row} in pane ${pane}`);
+
+    return getComputedStyle(this.one(line, DiffSelectors.paint)).backgroundColor;
+  }
+
+  public headers(): readonly (readonly string[])[] {
+    return this.all(this.host, DiffSelectors.header).map(t => [...t.children].map(c => c.textContent));
+  }
+
+  public headerStarts(): readonly (readonly number[])[] {
+    return this.all(this.host, DiffSelectors.header).map((t, index) => {
+      const parts: readonly HTMLElement[] = [...t.querySelectorAll<HTMLElement>("span")];
+      const code: number = this.all(this.pane(index), DiffSelectors.line)[0]?.getBoundingClientRect().left ?? Number.NaN;
+
+      return parts.map((part, at) => PageStyle.rem(part.getBoundingClientRect().left - (at === 0 ? code : parts[at - 1]?.getBoundingClientRect().right ?? Number.NaN)));
+    });
+  }
+
+  public headerPaints(): readonly (readonly string[])[] {
+    return this.all(this.host, DiffSelectors.header).map(t => [getComputedStyle(t).backgroundColor,
+      ...[...t.querySelectorAll<HTMLElement>("span")].map(part => `${getComputedStyle(part).color} ${getComputedStyle(part).fontWeight}`)]);
+  }
+
+  public headerBoxes(): readonly (readonly number[])[] {
+    const host: DOMRect = this.host.getBoundingClientRect();
+
+    return this.all(this.host, DiffSelectors.header).map((t, index) => {
+      const box: DOMRect = t.getBoundingClientRect();
+      const pane: DOMRect = this.pane(index).getBoundingClientRect();
+
+      return [box.top - host.top, box.height, box.left - pane.left, box.width - pane.width, pane.top - box.bottom].map(n => PageStyle.rem(n));
+    });
+  }
+
+  public changeContrast(pane: number, index: number, line: string): number {
+    const element: HTMLElement = this.pane(pane);
+    const code: ColorContrast = ColorContrast.parse(PageStyle.paintOf("var(--nol-code)", element));
+    const change: HTMLElement = this.all(element, DiffSelectors.change)[index] ?? DiffFixture.missing(`change highlight ${index} in pane ${pane}`);
+    const highlight: ColorContrast = ColorContrast.parse(getComputedStyle(change).backgroundColor).over(code);
+
+    return highlight.ratioTo(ColorContrast.parse(PageStyle.paintOf(line, element)).over(code));
+  }
+
+  public tokenContrast(pane: number, token: string, line: string): number {
+    const element: HTMLElement = this.pane(pane);
+    const code: ColorContrast = ColorContrast.parse(PageStyle.paintOf("var(--nol-code)", element));
+
+    return ColorContrast.parse(PageStyle.paintOf(token, element)).over(code).ratioTo(ColorContrast.parse(PageStyle.paintOf(line, element)).over(code));
   }
 
   public toggles(pane: number): readonly string[] {

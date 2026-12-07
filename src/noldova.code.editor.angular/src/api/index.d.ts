@@ -10,6 +10,7 @@ import type { InputSignal, OutputEmitterRef, Signal } from "@angular/core";
 import type { CommandContext, EditorRegistries, IBackgroundJob, IBackgroundRunner, ILanguageDefinition, ILineTokenizer, KeyDispatchResult, KeyPress, TextDocument, TextPosition, TextRange, TextSelection, TokenCache,
   UndoHistory } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
+import type { IconName } from "@noldova/ui.components.angular";
 import { Exception } from "@noldova/context.exceptions";
 import type { CancellationToken } from "@noldova/context.threading";
 
@@ -498,6 +499,17 @@ export declare class CodeGutterMarker {
   readonly colorsNumber: boolean;
 
   /**
+   * The buttons the line shows in its view's action strip, or `null` for
+   * none; a view without {@link CodeEditorComponent.actionStrip} shows none.
+   */
+  readonly actions: CodeGutterActions | null;
+
+  /**
+   * The actions of the run of lines this line belongs to, which hovering this line's gutter row shows on the run's first line, or `null` for none.
+   */
+  readonly group: CodeGutterActions | null;
+
+  /**
    * Creates a marker.
    *
    * @param line The line it marks, from 0.
@@ -505,6 +517,8 @@ export declare class CodeGutterMarker {
    * @param color The sign's CSS color.
    * @param edge The CSS color of a stripe along the gutter's start edge, or `null` for none.
    * @param colorsNumber Whether the line's number takes the sign's color too.
+   * @param actions The buttons the line shows in its view's action strip, or `null` for none.
+   * @param group The actions of the run of lines this line belongs to, shown on another line, or `null` for none.
    * @throws {ArgumentOutOfRangeException} When `line` is negative or not a whole number.
    * @example
    * ```ts
@@ -514,7 +528,100 @@ export declare class CodeGutterMarker {
    * const layer = new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List([new CodeGutterMarker(7, "!", "var(--nol-warning)")]));
    * ```
    */
-  constructor(line: number, text: string, color: string, edge?: string | null, colorsNumber?: boolean);
+  constructor(line: number, text: string, color: string, edge?: string | null, colorsNumber?: boolean, actions?: CodeGutterActions | null,
+    group?: CodeGutterActions | null);
+}
+
+/**
+ * A button in a view's action strip, at the start of its gutter, such as a
+ * diff's Stage or Revert on a change's first line.
+ */
+export declare class CodeGutterAction {
+  /**
+   * The id its owner tells the actions apart by.
+   */
+  readonly id: string;
+
+  /**
+   * The Material Symbols name of its glyph.
+   */
+  readonly icon: IconName;
+
+  /**
+   * Its accessible name, which its tooltip shows too.
+   */
+  readonly label: string;
+
+  /**
+   * Creates an action.
+   *
+   * @param id The id its owner tells the actions apart by.
+   * @param icon The Material Symbols name of its glyph.
+   * @param label Its accessible name, which its tooltip shows too.
+   * @example
+   * ```ts
+   * import { CodeGutterAction } from "@noldova/code.editor.angular";
+   *
+   * const stage = new CodeGutterAction("stage", "add", "Stage change");
+   * ```
+   */
+  constructor(id: string, icon: IconName, label: string);
+}
+
+/**
+ * The buttons a {@link CodeGutterMarker} shows in its view's action strip:
+ * shown always, or only while the pointer is over the line or a button has
+ * the focus. A hidden button can still take the focus.
+ */
+export declare class CodeGutterActions {
+  /**
+   * The buttons, in order.
+   */
+  readonly actions: IReadOnlyList<CodeGutterAction>;
+
+  /**
+   * Whether the buttons show without the pointer or the focus on them.
+   */
+  readonly shown: boolean;
+
+  /**
+   * Creates a set of buttons.
+   *
+   * @param actions The buttons, in order.
+   * @param shown Whether the buttons show without the pointer or the focus on them; false when not given.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { CodeGutterAction, CodeGutterActions, CodeGutterMarker } from "@noldova/code.editor.angular";
+   *
+   * const marker = new CodeGutterMarker(4, "+", "var(--nol-added)", null, false, new CodeGutterActions(new List([new CodeGutterAction("stage", "add", "Stage change")]), true));
+   * ```
+   */
+  constructor(actions: IReadOnlyList<CodeGutterAction>, shown?: boolean);
+}
+
+/**
+ * A click on a button in a view's action strip, which the view emits as
+ * {@link CodeEditorComponent.gutterAction}.
+ */
+export declare class CodeGutterActionEvent {
+  /**
+   * The marker whose button was clicked, the same object the view was given.
+   */
+  readonly marker: CodeGutterMarker;
+
+  /**
+   * The button's action.
+   */
+  readonly action: CodeGutterAction;
+
+  /**
+   * Creates the event.
+   *
+   * @param marker The marker whose button was clicked.
+   * @param action The button's action.
+   */
+  constructor(marker: CodeGutterMarker, action: CodeGutterAction);
 }
 
 /**
@@ -711,6 +818,12 @@ export declare class CodeSpacer {
   readonly signColor: string | null;
 
   /**
+   * The marker of the spacer's first row, in place of its sign there, or
+   * `null` for none; it carries that row's action strip buttons.
+   */
+  readonly marker: CodeGutterMarker | null;
+
+  /**
    * Creates filler rows.
    *
    * @param beforeLine The line the rows come before, from 0.
@@ -720,6 +833,7 @@ export declare class CodeSpacer {
    * @param sign A gutter sign, or null, when not given, for none.
    * @param signColor The sign's CSS color, or null, when not given, for the
    * gutter's own.
+   * @param marker The marker of the first row, in place of its sign there, or null, when not given, for none.
    * @throws {ArgumentOutOfRangeException} When `beforeLine` or `rowCount` is negative or not a whole number.
    * @example
    * ```ts
@@ -731,7 +845,7 @@ export declare class CodeSpacer {
    *   new List<CodeInsertedRows>([new CodeSpacer(5, 2)]));
    * ```
    */
-  constructor(beforeLine: number, rowCount: number, background?: string | null, sign?: string | null, signColor?: string | null);
+  constructor(beforeLine: number, rowCount: number, background?: string | null, sign?: string | null, signColor?: string | null, marker?: CodeGutterMarker | null);
 }
 
 /**
@@ -1344,6 +1458,13 @@ export declare class CodeEditorComponent {
   readonly textOnly: InputSignal<boolean>;
 
   /**
+   * Whether the gutter starts with an action strip, 3.25rem wide on every row,
+   * showing each marker's {@link CodeGutterMarker.actions} as icon buttons on
+   * its line; false when not bound.
+   */
+  readonly actionStrip: InputSignal<boolean>;
+
+  /**
    * Emits the selections, primary first, after every change to the text or
    * the selections.
    */
@@ -1364,6 +1485,11 @@ export declare class CodeEditorComponent {
    * Emits each click on an action of a {@link CodeBar}.
    */
   readonly barAction: OutputEmitterRef<CodeBarActionEvent>;
+
+  /**
+   * Emits each click on a button in the action strip, with its marker.
+   */
+  readonly gutterAction: OutputEmitterRef<CodeGutterActionEvent>;
 
   /**
    * Emits the chords of a key sequence the view waits to complete, as the
@@ -1507,4 +1633,20 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Takes the pointer's place from another element lined up with this view's rows, such as the other side of a diff.
+   * The row at that height shows its run's strip actions as if the pointer were on it; the view follows its own pointer the same way.
+   *
+   * @param clientY The pointer's vertical place in viewport pixels, or `null` once it has left.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function followPointer(view: CodeEditorComponent, event: MouseEvent): void {
+   *   view.hoverAt(event.clientY);
+   * }
+   * ```
+   */
+  hoverAt(clientY: number | null): void;
 }

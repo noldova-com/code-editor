@@ -8,12 +8,13 @@
 
 import "@noldova/context.core";
 
-import { CodeBarAction } from "@noldova/code.editor.angular";
+import { CodeBarAction, CodeGutterAction } from "@noldova/code.editor.angular";
 import { DiffSide, LineChange } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 
-import { DiffBar, DiffBarActionEvent, DiffEditorClasses, DiffEditorCommands, DiffEditorComponent, DiffEditorContribution, DiffEditorFeatures, DiffEditorRegistries, DiffEditorSettings, DiffLayout, DiffWorker } from "../../src/api/index.ts";
+import { DiffAction, DiffActionEvent, DiffBar, DiffBarActionEvent, DiffEditorClasses, DiffEditorCommands, DiffEditorComponent, DiffEditorContribution, DiffEditorFeatures,
+  DiffEditorRegistries, DiffEditorSettings, DiffLayout, DiffWorker } from "../../src/api/index.ts";
 import { Resources } from "../../src/resources.ts";
 
 describe("the package's API", () => {
@@ -38,5 +39,13 @@ describe("the package's API", () => {
     expect([plain.side, plain.note, plain.icon, plain.actions.toArray(), plain.background, plain.color]).toEqual([DiffSide.Original, "Note", null, [action], null, null]);
     expect([colored.side, colored.icon, colored.background, colored.color]).toEqual([DiffSide.Modified, "check", "red", "blue"]);
     expect([event.change, event.bar, event.action]).toEqual([change, plain, action]);
+  });
+
+  it("exports a change's strip action, a gutter action of its own, and the click on it", () => {
+    const action: DiffAction = new DiffAction("stage", "add", "Stage change");
+    const change: LineChange = new LineChange(0, 1, 2, 1, 3);
+    const event: DiffActionEvent = new DiffActionEvent(change, action);
+
+    expect([action.id, action.icon, action.label, action instanceof CodeGutterAction, event.change, event.action]).toEqual(["stage", "add", "Stage change", true, change, action]);
   });
 });

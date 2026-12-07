@@ -18,5 +18,6 @@ export class DiffValues {
   public static readonly addedNumberToken: string = "--nol-added-number";
   public static readonly addedNumberValue: string = "var(--nol-added-number)";
   public static readonly noValue: string = "initial";
+  public static readonly hitAction: string = "the action";
   public static readonly marker: string = "rgb(1, 2, 3)";
 }

@@ -56,9 +56,16 @@ export class Resources {
   public static readonly removedEdge: string = "var(--nol-status-failed)";
   public static readonly addedBackground: string = "var(--nol-added-background)";
   public static readonly removedBackground: string = "var(--nol-removed-background)";
+  public static readonly addedCurrent: string = "var(--nol-added-current, color-mix(in srgb, var(--nol-status-ok) 22%, transparent))";
+  public static readonly removedCurrent: string = "var(--nol-removed-current, color-mix(in srgb, var(--nol-status-failed) 22%, transparent))";
   public static readonly addedChange: string = "var(--nol-added-change)";
   public static readonly removedChange: string = "var(--nol-removed-change)";
+  public static readonly addedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-added) 32%, var(--nol-code)), var(--nol-added-change))";
+  public static readonly removedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-removed) 32%, var(--nol-code)), var(--nol-removed-change))";
   public static readonly noChanges: string = "No changes";
+  public static readonly removedPrefix: string = "−";
+  public static readonly addedPrefix: string = "+";
+  public static readonly editableNote: string = "editable";
   public static readonly showWord: string = "Show";
   public static readonly unchangedWord: string = "unchanged";
   public static readonly oneLine: string = "line";

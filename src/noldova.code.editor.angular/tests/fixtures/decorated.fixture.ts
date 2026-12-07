@@ -11,14 +11,17 @@ import { TestBed } from "@angular/core/testing";
 import { TextDocument, TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { expect } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../src/app/components/code-editor/code-editor.component.ts";
 import { FoldShortcut } from "../../src/app/enums/fold-shortcut.ts";
 import type { CodeBarActionEvent } from "../../src/app/models/decorations/code-bar-action-event.ts";
 import type { CodeDecorations } from "../../src/app/models/decorations/code-decorations.ts";
+import type { CodeGutterActionEvent } from "../../src/app/models/decorations/code-gutter-action-event.ts";
 import type { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { PageStyle } from "./page-style.fixture.ts";
+import { StripMark } from "./strip-mark.fixture.ts";
 
 export class DecoratedFixture {
   public static readonly row: number = 1.125;
@@ -26,11 +29,13 @@ export class DecoratedFixture {
   public readonly fixture: ComponentFixture<CodeEditorComponent>;
   public readonly actions: CodeBarActionEvent[] = [];
   public readonly toggles: CodeFold[] = [];
+  public readonly gutterActions: CodeGutterActionEvent[] = [];
 
   public constructor(fixture: ComponentFixture<CodeEditorComponent>) {
     this.fixture = fixture;
     fixture.componentInstance.barAction.subscribe(t => this.actions.push(t));
     fixture.componentInstance.foldToggle.subscribe(t => this.toggles.push(t));
+    fixture.componentInstance.gutterAction.subscribe(t => this.gutterActions.push(t));
   }
 
   public get host(): HTMLElement {
@@ -90,6 +95,58 @@ export class DecoratedFixture {
 
   public numberColor(row: number): string {
     return getComputedStyle(this.one(this.at(".nol-code-editor-line-number", row), ".nol-code-editor-number")).color;
+  }
+
+  public stripActions(row: number): readonly HTMLButtonElement[] {
+    return [...this.at(".nol-code-editor-strip", row).querySelectorAll<HTMLButtonElement>("button")];
+  }
+
+  public stripAction(row: number, index: number): HTMLButtonElement {
+    return this.stripActions(row)[index] ?? DecoratedFixture.missing(`strip action ${index} on row ${row}`);
+  }
+
+  public stripLabels(): readonly (readonly (string | null)[])[] {
+    return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => t.getAttribute("aria-label")));
+  }
+
+  public stripOpacities(): readonly (readonly string[])[] {
+    return this.all(".nol-code-editor-strip").map((_, row) => this.stripActions(row).map(t => getComputedStyle(t).opacity));
+  }
+
+  public stripMarks(): readonly StripMark[] {
+    return this.all(".nol-code-editor-strip").map(t => StripMark.of(t, PageStyle.rem));
+  }
+
+  public async hoverAsync(selector: string, row: number): Promise<readonly (readonly string[])[]> {
+    await userEvent.hover(this.at(selector, row));
+    await this.fixture.whenStable();
+
+    return this.stripOpacities();
+  }
+
+  public lineRow(line: number): HTMLElement {
+    return this.all(".nol-code-editor-line-number").find(t => t.querySelector(".nol-code-editor-number")?.textContent === String(line + 1))
+      ?? DecoratedFixture.missing(`the gutter row of line ${line}`);
+  }
+
+  public lineStrip(line: number): readonly string[] {
+    return [...this.lineRow(line).querySelectorAll<HTMLElement>(".nol-code-editor-strip-action")].map(t => getComputedStyle(t).opacity);
+  }
+
+  public async hoverLineAsync(line: number): Promise<void> {
+    await userEvent.hover(this.lineRow(line));
+    await this.fixture.whenStable();
+  }
+
+  public async scrollAsync(top: number): Promise<void> {
+    this.fixture.componentInstance.scrollTo(top);
+    await this.fixture.whenStable();
+  }
+
+  public strips(): readonly (readonly number[])[] {
+    const gutter: DOMRect = this.one(this.host, ".nol-code-editor-gutter").getBoundingClientRect();
+
+    return this.all(".nol-code-editor-strip").map(t => [PageStyle.rem(t.getBoundingClientRect().left - gutter.left), PageStyle.rem(t.getBoundingClientRect().width)]);
   }
 
   public signs(): readonly string[] {

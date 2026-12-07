@@ -36,6 +36,8 @@ export class DiffSelectors {
   public static readonly barNote: string = ".nol-code-editor-bar-note";
   public static readonly barAction: string = ".nol-code-editor-action";
   public static readonly barRowClass: string = "nol-code-editor-row-bar";
+  public static readonly strip: string = ".nol-code-editor-strip";
+  public static readonly header: string = ".nol-diff-editor-header";
   public static readonly edge: string = ".nol-code-editor-edge";
   public static readonly gutter: string = ".nol-code-editor-gutter";
 }
