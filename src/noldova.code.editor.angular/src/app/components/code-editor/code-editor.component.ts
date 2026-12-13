@@ -107,6 +107,7 @@ export class CodeEditorComponent {
   public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
+  public readonly sidewaysScroll: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
   public readonly barAction: OutputEmitterRef<CodeBarActionEvent> = output<CodeBarActionEvent>();
   public readonly gutterAction: OutputEmitterRef<CodeGutterActionEvent> = output<CodeGutterActionEvent>();
@@ -298,6 +299,21 @@ export class CodeEditorComponent {
       untracked(() => this.resync());
     });
     afterRenderEffect(() => {
+      const measure: TextMeasure | null = this.measure();
+      this.digits();
+      this.marked();
+      this.paired();
+      this.foldable();
+      this.actionStrip();
+      if (Object.isNull(measure))
+        return;
+      untracked(() => {
+        const sizer: HTMLDivElement = this.sizer().nativeElement;
+        const start: number = this.content().nativeElement.getBoundingClientRect().left - sizer.getBoundingClientRect().left;
+        sizer.style.setProperty(Resources.textStartProperty, `${start + measure.inset}px`);
+      });
+    });
+    afterRenderEffect(() => {
       if (!this.textOnly())
         return;
       this.rows();
@@ -358,6 +374,14 @@ export class CodeEditorComponent {
     this.top.set(shown);
   }
 
+  public scrollSidewaysTo(left: number): void {
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    const shown: number = Math.max(0, left);
+    this.sizer().nativeElement.style.setProperty(Resources.reachProperty, `${shown > 0 ? shown + scroller.clientWidth : 0}px`);
+    scroller.scrollLeft = shown;
+    this.scrollLeft.set(scroller.scrollLeft);
+  }
+
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
   }
@@ -390,8 +414,11 @@ export class CodeEditorComponent {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
-    this.scrollLeft.set(scroller.scrollLeft);
     this.scrollChange.emit(this.top());
+    if (scroller.scrollLeft !== this.scrollLeft()) {
+      this.scrollLeft.set(scroller.scrollLeft);
+      this.sidewaysScroll.emit(scroller.scrollLeft);
+    }
   }
 
   protected onKeyDown(event: KeyboardEvent): void {

@@ -43,10 +43,12 @@
   position: relative;
   box-sizing: border-box;
   width: max-content;
-  min-width: 100%;
+  min-width: max(100%, var(--nol-code-editor-reach, 0px));
 }
 
 .nol-code-editor-gutter {
+  --nol-code-editor-gutter-start: var(--nol-space-2);
+
   position: sticky;
   inset-inline-start: 0;
   z-index: 2;
@@ -54,17 +56,17 @@
   box-sizing: content-box;
   min-width: max(calc(var(--nol-code-editor-digits) * 1ch),
     calc(var(--nol-code-editor-gutter-width, 0px) - var(--nol-space-2) - var(--nol-code-editor-gutter-end, var(--nol-space-2))));
-  padding-inline: var(--nol-space-2) var(--nol-code-editor-gutter-end, var(--nol-space-2));
-  background-color: var(--nol-code);
+  padding-inline: var(--nol-code-editor-gutter-start) var(--nol-code-editor-gutter-end, var(--nol-space-2));
   color: var(--nol-text-muted);
   text-align: end;
   user-select: none;
 }
 
 .nol-code-editor-gutter-strip {
+  --nol-code-editor-gutter-start: 0px;
+
   min-width: calc(var(--nol-code-editor-strip-width) + max(calc(var(--nol-code-editor-digits) * 1ch + var(--nol-space-2)),
     calc(var(--nol-code-editor-gutter-width, 0px) - var(--nol-code-editor-gutter-end, var(--nol-space-2)))));
-  padding-inline-start: 0;
 }
 
 .nol-code-editor-line-number,
@@ -81,6 +83,9 @@
 
 .nol-code-editor-line-number {
   display: flex;
+  margin-inline: calc(-1 * var(--nol-code-editor-gutter-start)) calc(-1 * var(--nol-code-editor-gutter-end, var(--nol-space-2)));
+  padding-inline: var(--nol-code-editor-gutter-start) var(--nol-code-editor-gutter-end, var(--nol-space-2));
+  background-color: var(--nol-code);
 }
 
 .nol-code-editor-paint {
@@ -296,8 +301,17 @@
   outline-offset: var(--nol-border-width);
 }
 
-.nol-code-editor-row-spacer {
+.nol-code-editor-line-number.nol-code-editor-row-spacer {
+  background-color: transparent;
+}
+
+.nol-code-editor-row.nol-code-editor-row-spacer::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -100vw 0;
+  z-index: -1;
   background-image: repeating-linear-gradient(-45deg, var(--nol-card-border) 0 var(--nol-border-width), transparent var(--nol-border-width) var(--nol-space-2));
+  content: "";
 }
 
 .nol-code-editor-row-fold {
@@ -305,11 +319,19 @@
 }
 
 .nol-code-editor-line-fold {
+  position: sticky;
+  inset-inline-start: var(--nol-code-editor-text-start, 0px);
+  width: max-content;
   color: var(--nol-text-muted);
   cursor: pointer;
 }
 
 @media (forced-colors: active) {
+  .nol-code-editor-row.nol-code-editor-row-spacer::before {
+    background-image: repeating-linear-gradient(-45deg, GrayText 0 var(--nol-border-width), transparent var(--nol-border-width) var(--nol-space-2));
+    forced-color-adjust: none;
+  }
+
   .nol-code-editor-change {
     box-sizing: border-box;
     border-block-end: calc(var(--nol-border-width) * 2) solid Highlight;

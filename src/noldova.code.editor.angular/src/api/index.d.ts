@@ -1476,6 +1476,11 @@ export declare class CodeEditorComponent {
   readonly scrollChange: OutputEmitterRef<number>;
 
   /**
+   * Emits the sideways scroll position, in pixels from the line start, after a scroll that moves it, by wheel, trackpad, scrollbar or a caret moved past the edge, but not after `scrollSidewaysTo`.
+   */
+  readonly sidewaysScroll: OutputEmitterRef<number>;
+
+  /**
    * Emits a fold whose row or toggle was clicked; the owner gives the view
    * the fold's new state.
    */
@@ -1633,6 +1638,22 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Scrolls the view sideways, widening its scroll range when its own lines are too short to reach that far, so that it shows empty space there.
+   * A side-by-side diff calls it on each side with the other side's `sidewaysScroll`, so a line and its counterpart show the same columns.
+   *
+   * @param left The scroll position, in pixels from the line start; below 0 is 0.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function scrollWith(view: CodeEditorComponent, other: CodeEditorComponent): void {
+   *   other.sidewaysScroll.subscribe(left => view.scrollSidewaysTo(left));
+   * }
+   * ```
+   */
+  scrollSidewaysTo(left: number): void;
 
   /**
    * Takes the pointer's place from another element lined up with this view's rows, such as the other side of a diff.

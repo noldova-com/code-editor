@@ -22,6 +22,7 @@ import { DiffEditorComponent } from "../../src/app/components/diff-editor/diff-e
 import type { DiffLayout } from "../../src/app/enums/diff-layout.ts";
 import { Resources } from "../../src/resources.ts";
 import { ActionBox } from "./action-box.fixture.ts";
+import { BandReach } from "./band-reach.fixture.ts";
 import { ColorContrast } from "./color-contrast.fixture.ts";
 import { DiffInputs } from "./diff-inputs.fixture.ts";
 import { DiffSelectors } from "./diff-selectors.fixture.ts";
@@ -121,6 +122,21 @@ export class DiffFixture {
 
     return new GutterEdge(PageStyle.rem(box.left - gutter.left), PageStyle.rem(box.width), PageStyle.rem(box.height - cell.getBoundingClientRect().height),
       getComputedStyle(stripe).backgroundColor);
+  }
+
+  public bandReach(pane: number, row: number): BandReach {
+    const scroller: DOMRect = this.one(this.pane(pane), DiffSelectors.scroller).getBoundingClientRect();
+    const gutter: HTMLElement = this.one(this.pane(pane), DiffSelectors.gutter);
+    const cell: HTMLElement = this.lineNumber(pane, row);
+    const line: HTMLElement = this.all(this.pane(pane), DiffSelectors.row)[row] ?? DiffFixture.missing(`row ${row} in pane ${pane}`);
+    const lineBox: DOMRect = line.getBoundingClientRect();
+    const hatch: CSSStyleDeclaration = getComputedStyle(line, DiffValues.before);
+    const hatched: boolean = hatch.backgroundImage.includes(DiffValues.stripes);
+    const start: number = hatched ? Math.max(lineBox.left + Number.parseFloat(hatch.left), scroller.left) : cell.getBoundingClientRect().left;
+    const under: string = hatched ? getComputedStyle(gutter).backgroundColor : getComputedStyle(line).backgroundColor;
+
+    return new BandReach(PageStyle.rem(start - scroller.left), PageStyle.rem(lineBox.left - cell.getBoundingClientRect().right),
+      PageStyle.rem(Math.max(0, scroller.right - lineBox.right)), [getComputedStyle(cell).backgroundColor, under], hatched);
   }
 
   public numberColor(pane: number, row: number): string {
