@@ -428,6 +428,25 @@ export declare class DocumentDiff implements Disposable {
   set characterDiffLimit(value: number);
 
   /**
+   * Whether whitespace at the start or the end of a line counts as a change.
+   * False by default: lines that differ only there are unchanged, so a block
+   * moved one level deeper shows only the lines whose text changed. Setting
+   * another value compares again, keeping the changes until the run lands,
+   * and tells the listeners. A diff with a {@link DocumentDiff.missingSide}
+   * shows every line either way.
+   */
+  get showsWhitespaceChanges(): boolean;
+  set showsWhitespaceChanges(value: boolean);
+
+  /**
+   * True when the last run found no change only because
+   * {@link DocumentDiff.showsWhitespaceChanges} is false: the two texts
+   * differ, but only in whitespace at the start or the end of lines. False
+   * while a run is out.
+   */
+  get hidesOnlyWhitespaceChanges(): boolean;
+
+  /**
    * Waits until no run is out.
    *
    * @returns A promise that settles once {@link DocumentDiff.pending} is

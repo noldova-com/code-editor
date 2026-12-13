@@ -19,6 +19,7 @@ export class Resources {
   public static readonly minimumHiddenLinesSetting: string = "diff.minimumHiddenLines";
   public static readonly characterDiffLimitSetting: string = "diff.characterDiffLimit";
   public static readonly inlineBreakpointSetting: string = "diff.inlineBreakpoint";
+  public static readonly showWhitespaceChangesSetting: string = "diff.showWhitespaceChanges";
   public static readonly hostClass: string = "nol-diff-editor";
   public static readonly inlineClass: string = "nol-diff-editor-inline";
   public static readonly inlineClassBinding: string = `[class.${Resources.inlineClass}]`;
@@ -38,6 +39,7 @@ export class Resources {
   public static readonly minimumHiddenLinesDescription: string = "The fewest unchanged lines a diff view folds away.";
   public static readonly characterDiffLimitDescription: string = "The most characters on both sides of a change that a diff compares character by character.";
   public static readonly inlineBreakpointDescription: string = "The width in rem below which a diff view in the automatic layout shows the change inline.";
+  public static readonly showWhitespaceChangesDescription: string = "Whether a diff view shows changes of whitespace at the start or the end of a line.";
   public static readonly defaultContextLines: number = 3;
   public static readonly defaultMinimumHiddenLines: number = 3;
   public static readonly defaultCharacterDiffLimit: number = 20000;
@@ -63,6 +65,7 @@ export class Resources {
   public static readonly addedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-added) 32%, var(--nol-code)), var(--nol-added-change))";
   public static readonly removedChangeCurrent: string = "light-dark(color-mix(in srgb, var(--nol-removed) 32%, var(--nol-code)), var(--nol-removed-change))";
   public static readonly noChanges: string = "No changes";
+  public static readonly whitespaceOnlyNote: string = "Only whitespace at the start or end of lines changed.";
   public static readonly removedPrefix: string = "−";
   public static readonly addedPrefix: string = "+";
   public static readonly editableNote: string = "editable";

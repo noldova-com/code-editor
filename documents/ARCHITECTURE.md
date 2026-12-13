@@ -142,6 +142,8 @@ The code view's owner draws on it through a public API of marks over its lines a
 
 - The diff view compares an original and a modified text, side by side or inline, with the modified side editable when its owner allows it.
 - The diff model's `DocumentDiff` computes a line diff, again after each edit to either text, then, when a change is shown, a character diff over its lines on both sides, up to its `characterDiffLimit`, 20,000 characters by default, so the views show changed lines and the changed characters in them.
+  Whitespace at the start or end of a line is no change unless the `diff.showWhitespaceChanges` setting is on, `DocumentDiff.showsWhitespaceChanges`: the line diff compares the lines without it, so a line that only moved a level deeper pairs up as unchanged, each side showing its own text.
+  Two texts that differ only there have no change, and the diff view says so in a line above its panes.
   Both diffs come from an `IDiffAlgorithm`, the core's contract with two calls, `lines` and `characters`; the default is `@noldova/diff`'s, and a host can give its own.
 - Side by side shows two code views whose scrolling is locked by their unchanged regions; inline shows removed lines as read-only blocks between the modified text's lines; the automatic layout, the default, is side by side until the view is narrower than its inline breakpoint, 50rem by default.
   The original is read-only unless its owner asks, and then keeps an undo history of its own.

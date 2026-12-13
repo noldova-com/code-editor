@@ -72,6 +72,59 @@ export class DocumentDiffTests {
   }
 
   @TestMethod
+  public async leavesOutWhitespaceAtTheStartAndEndOfLinesUntilAskedToShowIt(): Promise<void> {
+    const before: string = "if (ready) {\n  one();\n  two();\n  three();\n}";
+    const after: string = "if (ready) {\n    one();\n\tTWO();\n    three();  \n}";
+    using diff = await DocumentDiffTests.settledDiffAsync(before, after);
+    const initial: boolean = diff.showsWhitespaceChanges;
+    const hidden: readonly string[] = DocumentDiffTests.shapes(diff);
+    let told: number = 0;
+    diff.onChange(() => told++);
+
+    diff.showsWhitespaceChanges = false;
+    const idle: number = told;
+    diff.showsWhitespaceChanges = true;
+    const asked: readonly unknown[] = [told, diff.pending, ...DocumentDiffTests.shapes(diff)];
+    await diff.settledAsync();
+
+    Expect.same([false, "0:2-3>2-3:1/1"], [initial, ...hidden]);
+    Expect.same([0, 1, true, "0:2-3>2-3:1/1"], [idle, ...asked]);
+    Expect.same(["0:1-4>1-4:3/3"], DocumentDiffTests.shapes(diff));
+  }
+
+  @TestMethod
+  public async saysWhenTheOnlyChangesItLeavesOutAreWhitespace(): Promise<void> {
+    const modified: TextDocument = TextDocument.fromText("  a\n   \nb");
+    using diff = new DocumentDiff(TextDocument.fromText("a\n\nb "), modified);
+    const pending: boolean = diff.hidesOnlyWhitespaceChanges;
+    await diff.settledAsync();
+    const hidden: readonly unknown[] = [diff.hidesOnlyWhitespaceChanges, diff.changes.count()];
+    using same = await DocumentDiffTests.settledDiffAsync("a", "a");
+    using changed = await DocumentDiffTests.settledDiffAsync("a\nb", " a\nc");
+
+    modified.apply(new List([new TextEdit(TextRange.of(2, 0, 2, 1), "c")]));
+    const edited: boolean = diff.hidesOnlyWhitespaceChanges;
+    diff.showsWhitespaceChanges = true;
+    modified.apply(new List([new TextEdit(TextRange.of(2, 0, 2, 1), "b")]));
+    await diff.settledAsync();
+
+    Expect.same([false, true, 0], [pending, ...hidden]);
+    Expect.same([false, false, false], [same.hidesOnlyWhitespaceChanges, changed.hidesOnlyWhitespaceChanges, edited]);
+    Expect.same([false, "0:0-3>0-3:3/3"], [diff.hidesOnlyWhitespaceChanges, ...DocumentDiffTests.shapes(diff)]);
+  }
+
+  @TestMethod
+  public diffsNoMoreForTheWhitespaceSettingOnceDisposed(): void {
+    const runner: ManualRunner = new ManualRunner();
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText(" a"), undefined, runner);
+
+    diff[Symbol.dispose]();
+    diff.showsWhitespaceChanges = true;
+
+    Expect.same([1, false], [runner.count, diff.showsWhitespaceChanges]);
+  }
+
+  @TestMethod
   public async diffsWithTheAlgorithmItIsGivenForLinesAndForCharacters(): Promise<void> {
     const algorithm: WholeAlgorithm = new WholeAlgorithm();
     using diff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc\nd"), algorithm);

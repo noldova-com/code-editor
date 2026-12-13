@@ -413,6 +413,45 @@ describe(DiffEditorComponent.name, () => {
     expect(tight.all(tight.host, DiffSelectors.change).length).toBe(1);
   });
 
+  it("marks only the lines whose text changed in a block moved a level deeper, and every line of it once its setting shows whitespace changes", async () => {
+    const before: string = ["open();", "one();", "two();", "three();", "four();", "close();"].join("\n");
+    const after: string = ["open();", "  one();", "  second();", "  three();", "  fourth();", "close();"].join("\n");
+    const view: DiffFixture = await DiffFixture.renderAsync(before, after, DiffLayout.SideBySide);
+    const hidden: readonly (readonly string[])[] = [view.kinds(0), view.kinds(1), view.texts(1, DiffSelectors.line)];
+
+    DiffFixture.useSettings({ [DiffEditorSettings.showWhitespaceChanges.id]: true });
+    await view.stableAsync();
+    await view.diff.settledAsync();
+    await view.stableAsync();
+
+    expect(hidden).toEqual([
+      [RowKind.Plain, RowKind.Plain, RowKind.Removed, RowKind.Plain, RowKind.Removed, RowKind.Plain],
+      [RowKind.Plain, RowKind.Plain, RowKind.Added, RowKind.Plain, RowKind.Added, RowKind.Plain],
+      after.split("\n")
+    ]);
+    expect(view.kinds(1)).toEqual([RowKind.Plain, RowKind.Added, RowKind.Added, RowKind.Added, RowKind.Added, RowKind.Plain]);
+  });
+
+  it("says above its panes that only whitespace changed, and drops that once its setting shows those changes", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb", "  a\nb", DiffLayout.SideBySide);
+    const note: HTMLElement = view.one(view.host, DiffSelectors.whitespace);
+    const said: string = note.textContent;
+    const gaps: readonly number[] = [note.getBoundingClientRect().top - view.host.getBoundingClientRect().top,
+      view.pane(1).getBoundingClientRect().top - note.getBoundingClientRect().bottom, note.getBoundingClientRect().width - view.host.getBoundingClientRect().width];
+    view.view(1).focus();
+    await userEvent.keyboard(DiffPresses.nextChange);
+    const announced: string = view.status;
+
+    DiffFixture.useSettings({ [DiffEditorSettings.showWhitespaceChanges.id]: true });
+    await view.stableAsync();
+    await view.diff.settledAsync();
+    await view.stableAsync();
+
+    expect([said, announced]).toEqual(["Only whitespace at the start or end of lines changed.", "Only whitespace at the start or end of lines changed."]);
+    expect(gaps).toEqual([0, 0, 0]);
+    expect([view.all(view.host, DiffSelectors.whitespace).length, view.kinds(1)]).toEqual([0, [RowKind.Added, RowKind.Plain]]);
+  });
+
   it("binds its commands to Alt with Down and Up in a diff view only, and runs them from a person's own key", async () => {
     const registries: DiffEditorRegistries = TestBed.inject(DiffEditorRegistries);
     const outside: CommandContext = new CommandContext(registries.registries, new ConditionValues(registries.registries.conditions), new EditorFeatureSet(), null, 0, 0);

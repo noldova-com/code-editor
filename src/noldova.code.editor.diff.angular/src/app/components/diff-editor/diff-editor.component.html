@@ -17,6 +17,9 @@ LICENSE file in the root directory of this source tree.
     }
   }
 }
+@if (whitespaceOnly()) {
+  <div class="nol-diff-editor-whitespace">{{ resources.whitespaceOnlyNote }}</div>
+}
 @if (inline()) {
   <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()"
     [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="inlineDecorations()" [folds]="folds().modified" [actionStrip]="hasActions()"
