@@ -200,6 +200,23 @@ describe("CodeEditorComponent", () => {
     expect(view.columnLeft(0, 2) - view.columnLeft(0, 0)).toBeGreaterThan(before);
   });
 
+  it("scrolls sideways to where it is told, widening its range with empty space past short lines, tells its owner of a scroll it didn't take that way, and narrows back at the start", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    const told: number[] = [];
+    view.editor.sidewaysScroll.subscribe(t => told.push(t));
+    const narrow: number = view.scroller.scrollWidth;
+
+    view.editor.scrollSidewaysTo(300);
+    const widened: readonly number[] = [view.scroller.scrollLeft, view.scroller.scrollWidth - view.scroller.clientWidth];
+    await view.stableAsync();
+    const scrolled: Promise<Event> = new Promise<Event>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+    view.scroller.scrollLeft = 120;
+    await scrolled;
+    view.editor.scrollSidewaysTo(-5);
+
+    expect([widened, told, view.scroller.scrollLeft, view.scroller.scrollWidth === narrow]).toEqual([[300, 300], [120], 0, true]);
+  });
+
   it("keeps its lines and its font's measure while hidden, and draws the same lines once shown again", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
     const probe: HTMLElement = view.one(".nol-code-editor-probe");
