@@ -18,11 +18,11 @@ import { Expect } from "../support/expect.js";
 @TestClass
 export class DefaultDiffAlgorithmTests {
   @TestMethod
-  public findsTheChangedLinesAndCharactersWithTheDiffPackage(): void {
+  public findsTheChangedLinesWithTheDiffPackage(): void {
     const algorithm: DefaultDiffAlgorithm = new DefaultDiffAlgorithm();
 
-    Expect.same([Resources.defaultAlgorithmId, ["1-2>1-3"], ["1-2>1-2"], []], [algorithm.id, DefaultDiffAlgorithmTests.shapes(algorithm.lines(new List(["a", "b", "c"]), new List(["a", "x", "y", "c"]))),
-      DefaultDiffAlgorithmTests.shapes(algorithm.characters("cat", "cut")), algorithm.lines(new List(["a"]), new List(["a"])).toArray()]);
+    Expect.same([Resources.defaultAlgorithmId, ["1-2>1-3"], []], [algorithm.id, DefaultDiffAlgorithmTests.shapes(algorithm.lines(new List(["a", "b", "c"]), new List(["a", "x", "y", "c"]))),
+      algorithm.lines(new List(["a"]), new List(["a"])).toArray()]);
   }
 
   private static shapes(ranges: IReadOnlyList<DiffSpan>): readonly string[] {

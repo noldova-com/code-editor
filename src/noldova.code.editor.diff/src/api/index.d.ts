@@ -26,13 +26,13 @@ export declare enum DiffSide {
 }
 
 /**
- * The character ranges that differ inside one changed block of lines, on
- * each side of a comparison.
+ * The words and signs that differ inside one changed block of lines, on each
+ * side of a comparison.
  *
  * @remarks
  * {@link DocumentDiff} produces it for a {@link LineChange}. Both lists are
  * empty when either side of the block has no lines or the block is too large
- * for a character comparison.
+ * for a comparison by word.
  */
 export declare class ChangeRanges {
   /**
@@ -333,7 +333,7 @@ export declare class MissingSideNotEmptyException extends Exception {
  * {@link DocumentDiff.pending} is true and the last changes move through each
  * edit, so the marks stay on the lines they belong to while a person types.
  * One run is out at a time; a result for text edited meanwhile is dropped and
- * the documents are compared again. The line and character diffs come from
+ * the documents are compared again. The diffs of lines and of words come from
  * an {@link IDiffAlgorithm}, `@noldova/diff` by default. On the calling
  * thread the runner yields between slices around the algorithm's `lines`
  * call, not inside it. Dispose the diff to stop following the documents.
@@ -360,7 +360,7 @@ export declare class DocumentDiff implements Disposable {
   readonly modified: TextDocument;
 
   /**
-   * The algorithm that finds the changed lines and characters.
+   * The algorithm that finds the changed lines and words.
    */
   readonly algorithm: IDiffAlgorithm;
 
@@ -421,7 +421,7 @@ export declare class DocumentDiff implements Disposable {
   /**
    * The most characters, both sides of a change together, that
    * {@link DocumentDiff.rangesOf} compares; a longer change gets no
-   * changed-character ranges. Defaults to 20,000. Setting another value drops
+   * changed-word ranges. Defaults to 20,000. Setting another value drops
    * the cached ranges and tells the listeners.
    */
   get characterDiffLimit(): number;
@@ -464,10 +464,16 @@ export declare class DocumentDiff implements Disposable {
   settledAsync(): Promise<void>;
 
   /**
-   * Finds the changed characters inside one changed line range.
+   * Finds the changed words and signs inside one changed line range.
+   *
+   * @remarks
+   * A range holds whole words, runs of letters, digits, `_` and `$`, or single
+   * signs, on one line, and starts and ends on one, never on whitespace. Two
+   * changed ones with nothing, one space or one sign between them share a
+   * range. A line with more than half of its words and signs changed gets none.
    *
    * @param change A change from {@link DocumentDiff.changes}.
-   * @returns The changed character ranges on each side, cached until the
+   * @returns The changed ranges on each side, cached until the
    * diff next changes. Both lists are empty when either side of the
    * change has no lines or the two sides together exceed {@link DocumentDiff.characterDiffLimit}.
    * @example
@@ -475,8 +481,8 @@ export declare class DocumentDiff implements Disposable {
    * import { TextDocument } from "@noldova/code.editor";
    * import { DocumentDiff } from "@noldova/code.editor.diff";
    *
-   * using diff = new DocumentDiff(TextDocument.fromText("cat"), TextDocument.fromText("car"));
-   * diff.rangesOf(diff.changes.get(0)).modified; // the range 0:2 to 0:3
+   * using diff = new DocumentDiff(TextDocument.fromText("a cat"), TextDocument.fromText("a car"));
+   * diff.rangesOf(diff.changes.get(0)).modified; // the range 0:2 to 0:5
    * ```
    */
   rangesOf(change: LineChange): ChangeRanges;
@@ -624,22 +630,6 @@ export declare class DefaultDiffAlgorithm implements IDiffAlgorithm {
    * ```
    */
   lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan>;
-
-  /**
-   * Finds the changed character ranges with `TextDiff.characters`.
-   *
-   * @param original The text before.
-   * @param modified The text after.
-   * @returns The changes in order and apart, never splitting a surrogate
-   * pair.
-   * @example
-   * ```ts
-   * import { DefaultDiffAlgorithm } from "@noldova/code.editor.diff";
-   *
-   * new DefaultDiffAlgorithm().characters("cat", "cut").get(0).originalStart; // 1
-   * ```
-   */
-  characters(original: string, modified: string): IReadOnlyList<DiffSpan>;
 }
 
 /**

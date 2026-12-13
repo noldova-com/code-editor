@@ -36,7 +36,7 @@ export declare enum DiffLayout {
 
 /**
  * The diff view's settings, declared in its registries: how much unchanged
- * text stays in view, how far the characters of a change are compared, and
+ * text stays in view, how far the words of a change are compared, and
  * where the automatic layout turns inline.
  *
  * @example
@@ -61,7 +61,7 @@ export declare class DiffEditorSettings {
   static readonly minimumHiddenLines: Setting<number>;
   /**
    * `diff.characterDiffLimit`, 20,000: the most characters of a change, both
-   * sides together, compared by character.
+   * sides together, compared by word.
    */
   static readonly characterDiffLimit: Setting<number>;
   /**
