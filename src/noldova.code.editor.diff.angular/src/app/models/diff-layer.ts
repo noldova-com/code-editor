@@ -10,7 +10,7 @@ import type { TextRange } from "@noldova/code.editor";
 import { type CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, type ICodeDecorations,
   type ICodeNumbering, LineIndex } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
-import { Enumerable, type IReadOnlyList } from "@noldova/context.collections";
+import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { Resources } from "../../resources.ts";
 import { DiffMarks } from "./diff-marks.ts";
@@ -49,6 +49,9 @@ export class DiffLayer implements ICodeDecorations {
   }
 
   public linesIn(start: number, end: number): IReadOnlyList<CodeLineDecoration> {
+    if (this.diff.original.length === 0 || this.diff.modified.length === 0)
+      return new List<CodeLineDecoration>();
+
     return this.index.overlapping(start, end)
       .select(t => new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.marks.isCurrent(t) ? this.current : this.background))
       .toList();
