@@ -432,6 +432,26 @@ describe(DiffEditorComponent.name, () => {
     expect(view.kinds(1)).toEqual([RowKind.Plain, RowKind.Added, RowKind.Added, RowKind.Added, RowKind.Added, RowKind.Plain]);
   });
 
+  it("shows inline a block moved a level deeper once, as the modified text has it, with only the lines whose text changed removed and added", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("open();\none();\ntwo();\nclose();", "open();\n  one();\n  second();\nclose();", DiffLayout.Inline);
+
+    expect(view.texts(0, DiffSelectors.line)).toEqual(["open();", "  one();", "two();", "  second();", "close();"]);
+    expect(view.kinds(0)).toEqual([RowKind.Plain, RowKind.Plain, RowKind.Removed, RowKind.Added, RowKind.Plain]);
+    expect(view.numbers(0)).toEqual(["1|1|", "2|2|", "3||-", "|3|+", "4|4|"]);
+  });
+
+  it("folds lines that differ only in their indentation on both sides, and shows each side's own text once opened", async () => {
+    const before: readonly string[] = DiffFixture.lines(20);
+    const after: readonly string[] = before.map((t, i) => i === 19 ? "changed" : `  ${t}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), after.join("\n"), DiffLayout.SideBySide);
+    const folded: readonly (string | undefined)[] = [view.texts(0, DiffSelectors.line)[0], view.texts(1, DiffSelectors.line)[0]];
+    view.click(1, 0);
+    await view.stableAsync();
+
+    expect(folded).toEqual(["Show 16 unchanged lines", "Show 16 unchanged lines"]);
+    expect([view.texts(0, DiffSelectors.line).slice(0, 2), view.texts(1, DiffSelectors.line).slice(0, 2)]).toEqual([before.slice(0, 2), after.slice(0, 2)]);
+  });
+
   it("says above its panes that only whitespace changed, and drops that once its setting shows those changes", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb", "  a\nb", DiffLayout.SideBySide);
     const note: HTMLElement = view.one(view.host, DiffSelectors.whitespace);
