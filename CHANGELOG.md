@@ -4,6 +4,25 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.10
+
+The seven packages over CONTEXT 0.0.20 and the kit 0.0.85.
+
+**Contract changes:**
+
+- `@noldova/code.editor`: `IDiffAlgorithm` no longer has `characters`, so a host's own algorithm needs only `lines`, which now also gets the words and signs of a change. `@noldova/code.editor.diff`: `DefaultDiffAlgorithm.characters` is gone with it (#171).
+- `@noldova/code.editor.diff`: whitespace at the start or end of a line is no change unless `DocumentDiff.showsWhitespaceChanges` is true. The lines between two changes, and those in `unchangedRegions`, can then differ there, so a host that edits, copies or stages text takes each side's own lines, never one side's for the other's (#170).
+- `@noldova/code.editor.diff.angular`: `DiffEditorSettings.all` now also holds a `Setting<boolean>`, so its type is wider (#170).
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.85 or later as their peer, in place of 0.0.83 (#180).
+
+**Added and changed:**
+
+- `@noldova/code.editor.diff`: a block moved a level deeper shows only the lines whose text changed. `DocumentDiff.showsWhitespaceChanges`, false by default, brings the other lines back and compares again, and `hidesOnlyWhitespaceChanges` says when the two texts differ only in such whitespace (#170).
+- `@noldova/code.editor.diff.angular`: the new `diff.showWhitespaceChanges` setting, off by default, does the same for the view. With it off, a diff of two texts that differ only there shows "Only whitespace at the start or end of lines changed." above its panes (#170).
+- `@noldova/code.editor.diff`: a changed line marks whole changed words and signs, in place of pieces of words, and never whitespace on its own. Japanese, Chinese and Thai text is split into its words, and an emoji of several characters is one sign. Two changed ones with nothing, one space or one sign between them share a mark, and a line with more than half of its words and signs changed shows its line color alone (#171, #176).
+- `@noldova/code.editor.diff`: a reworked block pairs the lines that share more than half of their words. `LineChange.anchors` holds the pairs, each a new `LineAnchor`, and `LineChange.sections` is the block split before each of them. `LineChange` takes the anchors as an optional last argument. A change of more than 40,000 pairs of lines, or of more than 20 million words to compare, is left whole (#176).
+- `@noldova/code.editor.diff.angular`: side by side, the paired lines of a reworked block stand on the same row, with blank rows where one side is shorter, in place of all blank rows at the block's end. Every row of a change, blank ones too, shows its buttons and belongs to the current change's outline (#176).
+
 ## 0.0.9
 
 The seven packages over CONTEXT 0.0.20 and the kit 0.0.83.
