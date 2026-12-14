@@ -10,7 +10,7 @@ import type { DiffSpan, TextRange } from "@noldova/code.editor";
 import { type CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, type ICodeDecorations,
   type ICodeNumbering, LineIndex } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
-import { Enumerable, type IReadOnlyList } from "@noldova/context.collections";
+import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { Resources } from "../../resources.ts";
 import { DiffMarks } from "./diff-marks.ts";
@@ -51,12 +51,18 @@ export class DiffLayer implements ICodeDecorations {
   }
 
   public linesIn(start: number, end: number): IReadOnlyList<CodeLineDecoration> {
+    if (this.hasEmptySide())
+      return new List<CodeLineDecoration>();
+
     return this.index.overlapping(start, end)
       .select(t => new CodeLineDecoration(t.startOf(this.side), t.endOf(this.side) - t.startOf(this.side), this.marks.isCurrent(t) ? this.current : this.background))
       .toList();
   }
 
   public rangesIn(start: number, end: number): IReadOnlyList<CodeRangeDecoration> {
+    if (this.hasEmptySide())
+      return new List<CodeRangeDecoration>();
+
     return this.index.overlapping(start, end)
       .selectMany(t => this.rangesOf(t).where(range => range.start.line < end && range.end.line >= start)
         .select(range => new CodeRangeDecoration(range, this.marks.isCurrent(t) ? this.currentChange : this.change)))
@@ -71,6 +77,10 @@ export class DiffLayer implements ICodeDecorations {
         return Enumerable.range(first, Math.min(end, t.endOf(this.side)) - first).select(line => this.markerOf(t, line));
       })
       .toList();
+  }
+
+  private hasEmptySide(): boolean {
+    return this.diff.original.length === 0 || this.diff.modified.length === 0;
   }
 
   private rangesOf(change: LineChange): IReadOnlyList<TextRange> {

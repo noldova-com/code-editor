@@ -225,9 +225,14 @@ export declare class LineChange {
 }
 
 /**
- * A run of lines that are the same on both sides of a comparison, which a diff
- * view may fold. {@link DocumentDiff.unchangedRegions} produces them.
- * Immutable.
+ * A run of unchanged lines of a comparison, which a diff view may fold.
+ * {@link DocumentDiff.unchangedRegions} produces them. Immutable.
+ *
+ * @remarks
+ * Unless {@link DocumentDiff.showsWhitespaceChanges} is true, the two sides'
+ * lines can differ in whitespace at their start and end. A host that edits,
+ * copies or stages text takes each side's own lines, never one side's for the
+ * other's.
  *
  * @example
  * ```ts
@@ -479,6 +484,12 @@ export declare class DocumentDiff implements Disposable {
    * The current changed line ranges, in document order. It is empty until the
    * first run lands. A new array replaces it after each edit, moved through
    * the edit, and again when the next run lands.
+   *
+   * @remarks
+   * Unless {@link DocumentDiff.showsWhitespaceChanges} is true, the lines
+   * between the changes can differ in whitespace at their start and end, so
+   * they aren't equal text. A host that applies a change to a text or to a Git
+   * diff, which lists those lines as changed, takes each side's own lines.
    */
   get changes(): IReadOnlyList<LineChange>;
 
@@ -518,8 +529,9 @@ export declare class DocumentDiff implements Disposable {
   /**
    * True when the last run found no change only because
    * {@link DocumentDiff.showsWhitespaceChanges} is false: the two texts
-   * differ, but only in whitespace at the start or the end of lines. False
-   * while a run is out.
+   * differ, but only in whitespace at the start or the end of lines. It is
+   * false until the first run lands, and keeps its value while a later one is
+   * out, as the changes do.
    */
   get hidesOnlyWhitespaceChanges(): boolean;
 
@@ -621,7 +633,9 @@ export declare class DocumentDiff implements Disposable {
   changeBefore(line: number, side: DiffSide): LineChange | null;
 
   /**
-   * Finds the runs of unchanged lines that a view can fold away.
+   * Finds the runs of unchanged lines that a view can fold away. Their two
+   * sides can differ in whitespace at the start and end of lines, unless
+   * {@link DocumentDiff.showsWhitespaceChanges} is true.
    *
    * @param context The unchanged lines to keep visible next to each change.
    * No lines are kept before the first change's region at the document's
@@ -789,11 +803,14 @@ export declare class DiffContribution implements IEditorContribution {
  *
  * @remarks
  * It then finds the {@link LineChange.anchors} of each change of up to 40,000
- * pairs of lines: lines that share more than half of their words. Its steps
- * yield before the diff, for each line of a change it matches and between
- * slices of the packing; the algorithm's `lines` call itself is one step. A
- * worker script serves it by its name; the diff editor package's worker serves
- * the default algorithm's.
+ * pairs of lines and 20 million words to compare: lines that share more than
+ * half of their words. A larger change is left whole, without anchors. Two
+ * lines whose word counts alone rule out a match are never compared, nor
+ * counted. Its steps yield before the diff, for each line of a change it
+ * matches, after about 65,000 characters read or words compared there, and
+ * between slices of the packing; the algorithm's `lines` call itself is one
+ * step, and so is comparing one pair of lines. A worker script serves it by its
+ * name; the diff editor package's worker serves the default algorithm's.
  *
  * @example
  * ```ts

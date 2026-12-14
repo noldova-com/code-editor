@@ -109,8 +109,28 @@ export class DocumentDiffTests {
     await diff.settledAsync();
 
     Expect.same([false, true, 0], [pending, ...hidden]);
-    Expect.same([false, false, false], [same.hidesOnlyWhitespaceChanges, changed.hidesOnlyWhitespaceChanges, edited]);
+    Expect.same([false, false, true], [same.hidesOnlyWhitespaceChanges, changed.hidesOnlyWhitespaceChanges, edited]);
     Expect.same([false, "0:0-3>0-3:3/3"], [diff.hidesOnlyWhitespaceChanges, ...DocumentDiffTests.shapes(diff)]);
+  }
+
+  @TestMethod
+  public async keepsSayingThatOnlyWhitespaceChangedUntilTheRunAfterAnEditLands(): Promise<void> {
+    const runner: ManualRunner = new ManualRunner();
+    const modified: TextDocument = TextDocument.fromText(" a");
+    using diff = new DocumentDiff(TextDocument.fromText("a"), modified, undefined, runner);
+    const said: boolean[] = [diff.hidesOnlyWhitespaceChanges];
+    await runner.answerAsync(0);
+    said.push(diff.hidesOnlyWhitespaceChanges);
+
+    modified.apply(new List([new TextEdit(TextRange.of(0, 0, 0, 0), " ")]));
+    said.push(diff.hidesOnlyWhitespaceChanges);
+    await runner.answerAsync(1);
+    said.push(diff.hidesOnlyWhitespaceChanges);
+    modified.apply(new List([new TextEdit(TextRange.of(0, 2, 0, 3), "b")]));
+    said.push(diff.hidesOnlyWhitespaceChanges);
+    await runner.answerAsync(2);
+
+    Expect.same([[false, true, true, true, true], false], [said, diff.hidesOnlyWhitespaceChanges]);
   }
 
   @TestMethod

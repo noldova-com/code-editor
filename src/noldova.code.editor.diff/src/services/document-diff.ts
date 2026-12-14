@@ -184,7 +184,6 @@ export class DocumentDiff implements Disposable {
   private request(): void {
     this.generation++;
     this.waiting = true;
-    this.whitespaceOnly = false;
     if (Object.isNull(this.running))
       this.start();
   }
