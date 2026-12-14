@@ -20,8 +20,4 @@ export class NamedAlgorithm implements IDiffAlgorithm {
   public lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan> {
     return new List([new DiffSpan(0, original.count(), 0, modified.count())]);
   }
-
-  public characters(): IReadOnlyList<DiffSpan> {
-    return new List<DiffSpan>();
-  }
 }

@@ -97,13 +97,13 @@ describe("DiffEditorComponent with a missing side", () => {
     }
   });
 
-  it.each([DiffLayout.SideBySide, DiffLayout.Inline].flatMap(layout => ["a\nb", "a\nb\n"].flatMap(text => [DiffSide.Original, DiffSide.Modified].map(side => ({ layout, text, side })))))(
+  it.each([DiffLayout.SideBySide, DiffLayout.Inline].flatMap(layout => ["a\nkey b", "a\nkey b\n"].flatMap(text => [DiffSide.Original, DiffSide.Modified].map(side => ({ layout, text, side })))))(
     "draws no background on lines or characters while the $side one of two texts is empty, the other being $text, and draws both once it has text, in the $layout layout", async ({ layout, text, side }) => {
       const view: DiffFixture = await DiffFixture.renderAsync(side === DiffSide.Original ? "" : text, side === DiffSide.Modified ? "" : text, layout);
       const document: TextDocument = side === DiffSide.Original ? view.diff.original : view.diff.modified;
       const backgrounds = (): readonly boolean[] => [DiffSelectors.paint, DiffSelectors.change].map(t => view.all(view.host, t).length > 0);
       const shown: (readonly boolean[])[] = [backgrounds()];
-      const edits: readonly TextEdit[] = [new TextEdit(TextRange.of(0, 0, 0, 0), "a\nc"), new TextEdit(TextRange.of(0, 0, 1, 1), "")];
+      const edits: readonly TextEdit[] = [new TextEdit(TextRange.of(0, 0, 0, 0), "a\nkey c"), new TextEdit(TextRange.of(0, 0, 1, 5), "")];
       for (const edit of edits) {
         document.apply(new List<TextEdit>([edit]));
         await view.diff.settledAsync();

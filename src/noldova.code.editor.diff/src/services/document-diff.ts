@@ -8,8 +8,8 @@
 
 import "@noldova/context.core";
 
-import { type DiffSpan, type IBackgroundRunner, type IDiffAlgorithm, Required, SlicedRunner, type TextChange, type TextDocument, TextPosition, TextRange } from "@noldova/code.editor";
-import { BinarySearchService, Dictionary, Enumerable, HashSet, type IReadOnlyList, List } from "@noldova/context.collections";
+import { type IBackgroundRunner, type IDiffAlgorithm, SlicedRunner, type TextChange, type TextDocument, type TextRange } from "@noldova/code.editor";
+import { Dictionary, Enumerable, HashSet, type IReadOnlyList, List } from "@noldova/context.collections";
 import { CancellationTokenSource } from "@noldova/context.threading";
 
 import { DiffSide } from "../enums/diff-side.js";
@@ -23,6 +23,7 @@ import { ChangeMapper } from "./change-mapper.js";
 import { DefaultDiffAlgorithm } from "./default-diff-algorithm.js";
 import { LineChangeCodec } from "./line-change-codec.js";
 import { LineDiffJob } from "./line-diff-job.js";
+import { TokenDiff } from "./token-diff.js";
 
 export class DocumentDiff implements Disposable {
   public readonly original: TextDocument;
@@ -109,7 +110,7 @@ export class DocumentDiff implements Disposable {
   public rangesOf(change: LineChange): ChangeRanges {
     let ranges: ChangeRanges | undefined = this.ranges.tryGet(change);
     if (Object.isUndefined(ranges)) {
-      ranges = this.characterRanges(change);
+      ranges = this.tokenRanges(change);
       this.ranges.set(change, ranges);
     }
 
@@ -244,18 +245,13 @@ export class DocumentDiff implements Disposable {
       listener();
   }
 
-  private characterRanges(change: LineChange): ChangeRanges {
+  private tokenRanges(change: LineChange): ChangeRanges {
     const original: IReadOnlyList<string> = DocumentDiff.linesOf(this.original, change.originalStart, change.originalEnd);
     const modified: IReadOnlyList<string> = DocumentDiff.linesOf(this.modified, change.modifiedStart, change.modifiedEnd);
-    const originalText: string = original.toArray().join(Resources.lineFeed);
-    const modifiedText: string = modified.toArray().join(Resources.lineFeed);
-    if (!original.any() || !modified.any() || originalText.length + modifiedText.length > this.limit)
+    if (!original.any() || !modified.any() || DocumentDiff.lengthOf(original) + DocumentDiff.lengthOf(modified) > this.limit)
       return new ChangeRanges(new List<TextRange>(), new List<TextRange>());
-    const changes: IReadOnlyList<DiffSpan> = this.algorithm.characters(originalText, modifiedText);
 
-    return new ChangeRanges(
-      DocumentDiff.rangesIn(original, change.originalStart, changes, DiffSide.Original),
-      DocumentDiff.rangesIn(modified, change.modifiedStart, changes, DiffSide.Modified));
+    return TokenDiff.rangesOf(this.algorithm, change, original, modified);
   }
 
   private static addRegion(regions: List<UnchangedRegion>, original: number, modified: number, length: number, before: number, after: number,
@@ -269,27 +265,7 @@ export class DocumentDiff implements Disposable {
     return Enumerable.range(start, end - start).select(t => document.lineText(t)).toList();
   }
 
-  private static rangesIn(lines: IReadOnlyList<string>, firstLine: number, changes: IReadOnlyList<DiffSpan>, side: DiffSide): IReadOnlyList<TextRange> {
-    const starts: readonly number[] = lines
-      .aggregate(new List<number>([0]), (total, line) => {
-        total.add(total.last() + line.length + Resources.lineFeed.length);
-
-        return total;
-      })
-      .toArray();
-    const original: boolean = side === DiffSide.Original;
-
-    return changes
-      .where(t => original ? t.originalStart < t.originalEnd : t.modifiedStart < t.modifiedEnd)
-      .select(t => original
-        ? new TextRange(DocumentDiff.positionIn(starts, firstLine, t.originalStart), DocumentDiff.positionIn(starts, firstLine, t.originalEnd))
-        : new TextRange(DocumentDiff.positionIn(starts, firstLine, t.modifiedStart), DocumentDiff.positionIn(starts, firstLine, t.modifiedEnd)))
-      .toList();
-  }
-
-  private static positionIn(starts: readonly number[], firstLine: number, offset: number): TextPosition {
-    const line: number = BinarySearchService.floorIndex(starts, offset);
-
-    return new TextPosition(firstLine + line, offset - Required.at(starts, line));
+  private static lengthOf(lines: IReadOnlyList<string>): number {
+    return lines.sum(t => t.length + Resources.lineFeed.length) - Resources.lineFeed.length;
   }
 }

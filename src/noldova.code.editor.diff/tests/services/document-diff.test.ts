@@ -28,21 +28,21 @@ export class DocumentDiffTests {
   }
 
   @TestMethod
-  public async findsTheChangedCharactersOfAChangeOnEachSideAcrossItsLinesAndKeepsThemUntilTheNextChange(): Promise<void> {
-    using diff = await DocumentDiffTests.settledDiffAsync("x\nfoo bar\nbaz\np\na\nb\nq", "x\nfoo qux\nbaz2\np\nc\nq");
+  public async findsTheChangedWordsOfAChangeOnEachSideAcrossItsLinesAndKeepsThemUntilTheNextChange(): Promise<void> {
+    using diff = await DocumentDiffTests.settledDiffAsync("x\nfoo bar\nif (baz)\np\na\nb\nq", "x\nfoo qux\nif (baz2)\np\nc\nq");
     const first: LineChange = diff.changes.get(0);
     const second: LineChange = diff.changes.get(1);
     const firstRanges: ChangeRanges = diff.rangesOf(first);
 
-    Expect.same(["1:4-1:7"], DocumentDiffTests.ranges(firstRanges.original));
-    Expect.same(["1:4-1:7", "2:3-2:4"], DocumentDiffTests.ranges(firstRanges.modified));
+    Expect.same(["1:4-1:7", "2:4-2:7"], DocumentDiffTests.ranges(firstRanges.original));
+    Expect.same(["1:4-1:7", "2:4-2:8"], DocumentDiffTests.ranges(firstRanges.modified));
     Assert.areEqual(firstRanges, diff.rangesOf(first));
-    Expect.same(["4:0-5:1"], DocumentDiffTests.ranges(diff.rangesOf(second).original));
-    Expect.same(["4:0-4:1"], DocumentDiffTests.ranges(diff.rangesOf(second).modified));
+    Expect.same([], DocumentDiffTests.ranges(diff.rangesOf(second).original));
+    Expect.same([], DocumentDiffTests.ranges(diff.rangesOf(second).modified));
   }
 
   @TestMethod
-  public async findsNoChangedCharactersWhereASideHasNoLinesOrTheChangeIsOverTheLimit(): Promise<void> {
+  public async findsNoChangedWordsWhereASideHasNoLinesOrTheChangeIsOverTheLimit(): Promise<void> {
     const long: string = "a".repeat(20001);
     using inserted = await DocumentDiffTests.settledDiffAsync("a", "a\nb");
     using removed = await DocumentDiffTests.settledDiffAsync("a\nb", "a");
@@ -55,8 +55,8 @@ export class DocumentDiffTests {
   }
 
   @TestMethod
-  public async comparesByCharacterUpToTheLimitItIsGivenAndTellsItsListenersWhenTheLimitChanges(): Promise<void> {
-    using diff = await DocumentDiffTests.settledDiffAsync("abc", "abd");
+  public async comparesByWordUpToTheLimitItIsGivenAndTellsItsListenersWhenTheLimitChanges(): Promise<void> {
+    using diff = await DocumentDiffTests.settledDiffAsync("a c", "a d");
     let told: number = 0;
     diff.onChange(() => told++);
     const change: LineChange = diff.changes.get(0);
@@ -145,15 +145,15 @@ export class DocumentDiffTests {
   }
 
   @TestMethod
-  public async diffsWithTheAlgorithmItIsGivenForLinesAndForCharacters(): Promise<void> {
+  public async diffsWithTheAlgorithmItIsGivenForLinesAndForWords(): Promise<void> {
     const algorithm: WholeAlgorithm = new WholeAlgorithm();
     using diff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc\nd"), algorithm);
     await diff.settledAsync();
 
     Expect.same(["0:0-2>0-3:2/3"], DocumentDiffTests.shapes(diff));
-    Expect.same(["0:0-1:1"], DocumentDiffTests.ranges(diff.rangesOf(diff.changes.get(0)).original));
+    Expect.same([], DocumentDiffTests.ranges(diff.rangesOf(diff.changes.get(0)).original));
     Assert.areEqual(algorithm, diff.algorithm);
-    Assert.areEqual(1, algorithm.characterCalls);
+    Assert.areEqual(2, algorithm.calls);
   }
 
   @TestMethod

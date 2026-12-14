@@ -101,10 +101,10 @@ describe("DiffEditorComponent's actions", () => {
     expect(clicks.map(t => [t.change.index, t.action])).toEqual([[0, STAGE]]);
   });
 
-  it("draws the current change's character highlights at least 1.2:1 against its stronger line tint on both sides in Light and Dark, where the plain highlight falls near 1:1 in Light", async () => {
+  it("draws the current change's word highlights at least 1.2:1 against its stronger line tint on both sides in Light and Dark, where the plain highlight falls near 1:1 in Light", async () => {
     const root: HTMLElement = document.documentElement;
     onTestFinished(() => root.removeAttribute(ThemeMode.attribute));
-    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nkey b\nc", "a\nkey B\nc", DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
     view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]));
     await DomWait.untilAsync("the first change takes the caret", () => view.fixture.componentInstance.currentIndex() === 0);
     await view.stableAsync();

@@ -18,8 +18,4 @@ export class DefaultDiffAlgorithm implements IDiffAlgorithm {
   public lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan> {
     return new List<DiffSpan>(TextDiff.lines(original.toArray(), modified.toArray()));
   }
-
-  public characters(original: string, modified: string): IReadOnlyList<DiffSpan> {
-    return new List<DiffSpan>(TextDiff.characters(original, modified));
-  }
 }

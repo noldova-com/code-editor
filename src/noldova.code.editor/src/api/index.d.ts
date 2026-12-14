@@ -277,14 +277,15 @@ export interface ILanguageDefinition {
 }
 
 /**
- * A diff algorithm: the changes between two line sequences, and between two
- * strings by character.
+ * A diff algorithm: the changes between two sequences of texts, such as two
+ * documents' lines.
  *
  * @remarks
- * Both calls are pure and synchronous, so they run on any thread. A worker
- * runs a host's own algorithm only when its worker script serves a
- * `code.editor.diff` line diff job of the same `id`; elsewhere the job runs on the
- * runner's fallback, on the calling thread.
+ * The call is pure and synchronous, so it runs on any thread. A diff also
+ * gives it the words and signs of a change's lines, to find the changed ones.
+ * A worker runs a host's own algorithm only when its worker script serves a
+ * `code.editor.diff` line diff job of the same `id`; elsewhere the job runs on
+ * the runner's fallback, on the calling thread.
  *
  * @example
  * ```ts
@@ -296,10 +297,6 @@ export interface ILanguageDefinition {
  *
  *   public lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan> {
  *     return new List([new DiffSpan(0, original.count(), 0, modified.count())]);
- *   }
- *
- *   public characters(original: string, modified: string): IReadOnlyList<DiffSpan> {
- *     return new List([new DiffSpan(0, original.length, 0, modified.length)]);
  *   }
  * }
  * ```
@@ -319,15 +316,6 @@ export interface IDiffAlgorithm {
    * @returns The changes in order and apart; none for equal sequences.
    */
   lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan>;
-
-  /**
-   * Finds the changed character ranges, as UTF-16 offsets.
-   *
-   * @param original The text before.
-   * @param modified The text after.
-   * @returns The changes in order and apart; none for equal strings.
-   */
-  characters(original: string, modified: string): IReadOnlyList<DiffSpan>;
 }
 
 /**

@@ -11,15 +11,11 @@ import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 export class WholeAlgorithm implements IDiffAlgorithm {
   public readonly id: string = "whole";
-  public characterCalls: number = 0;
+  public calls: number = 0;
 
   public lines(original: IReadOnlyList<string>, modified: IReadOnlyList<string>): IReadOnlyList<DiffSpan> {
+    this.calls++;
+
     return new List([new DiffSpan(0, original.count(), 0, modified.count())]);
-  }
-
-  public characters(original: string, modified: string): IReadOnlyList<DiffSpan> {
-    this.characterCalls++;
-
-    return new List([new DiffSpan(0, original.length, 0, modified.length)]);
   }
 }

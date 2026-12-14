@@ -48,11 +48,11 @@ import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 
 describe(DiffEditorComponent.name, () => {
-  it("shows the two texts side by side, row for row, with removed and added lines, their signs, their changed characters and filler rows", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc\nd\ne", "a\nB\nB2\nc\ne", DiffLayout.SideBySide);
+  it("shows the two texts side by side, row for row, with removed and added lines, their signs, their changed words and filler rows", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nkey b\nc\nd\ne", "a\nkey B\nB2\nc\ne", DiffLayout.SideBySide);
 
-    expect(view.texts(0, DiffSelectors.line)).toEqual(["a", "b", "", "c", "d", "e"]);
-    expect(view.texts(1, DiffSelectors.line)).toEqual(["a", "B", "B2", "c", "", "e"]);
+    expect(view.texts(0, DiffSelectors.line)).toEqual(["a", "key b", "", "c", "d", "e"]);
+    expect(view.texts(1, DiffSelectors.line)).toEqual(["a", "key B", "B2", "c", "", "e"]);
     expect(view.texts(0, DiffSelectors.lineNumber)).toEqual(["1", "2-", "", "3", "4-", "5"]);
     expect(view.texts(1, DiffSelectors.lineNumber)).toEqual(["1", "2+", "3+", "4", "", "5"]);
     expect(view.kinds(0)).toEqual([RowKind.Plain, RowKind.Removed, RowKind.Spacer, RowKind.Plain, RowKind.Removed, RowKind.Plain]);
@@ -82,12 +82,12 @@ describe(DiffEditorComponent.name, () => {
     expect(view.all(left, DiffSelectors.change).length).toBe(1);
     expect(getComputedStyle(removedChange).backgroundColor).toBe(PageStyle.paintOf(Resources.removedChange, left));
     const removedText: DOMRect = view.box(0, DiffSelectors.lineSpan, 1);
-    expect(PageStyle.rem(removedChange.getBoundingClientRect().left - removedText.left)).toBe(0);
-    expect(PageStyle.rem(removedChange.getBoundingClientRect().width - removedText.width)).toBeCloseTo(0, 2);
+    expect(PageStyle.rem(removedChange.getBoundingClientRect().width - removedText.width / 5)).toBeCloseTo(0, 2);
+    expect(PageStyle.rem(removedChange.getBoundingClientRect().right - removedText.right)).toBeCloseTo(0, 2);
     expect(PageStyle.rem(removedChange.getBoundingClientRect().top - view.box(0, DiffSelectors.line, 1).top)).toBe(0);
     const addedChanges: readonly HTMLElement[] = view.all(right, DiffSelectors.change);
-    expect(addedChanges.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(1, DiffSelectors.line, 1).top))).toEqual([0, 1.25]);
-    expect(getComputedStyle(addedChanges[1] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
+    expect(addedChanges.map(t => PageStyle.rem(t.getBoundingClientRect().top - view.box(1, DiffSelectors.line, 1).top))).toEqual([0]);
+    expect(getComputedStyle(addedChanges[0] ?? right).backgroundColor).toBe(PageStyle.paintOf(Resources.addedChange, right));
   });
 
   it("numbers a removed line in the removed color and an added one in the added number color, with a 0.1875rem stripe in the failed or ok status color along the gutter's start edge, leaves unchanged and filler rows plain, and shows no signs outside forced colors", async () => {
@@ -274,10 +274,10 @@ describe(DiffEditorComponent.name, () => {
   });
 
   it("shows inline the removed lines, highlighted, above the lines that replace them, and puts a click on them at the next line", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nconst b\nc\nd\ne", "a\nB\nB2\nc\ne", DiffLayout.Inline, new KeywordTokenizer());
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nconst b\nc\nd\ne", "a\nconst B\nB2\nc\ne", DiffLayout.Inline, new KeywordTokenizer());
 
     expect(view.all(view.host, DiffSelectors.pane).length).toBe(1);
-    expect(view.texts(0, DiffSelectors.line)).toEqual(["a", "const b", "B", "B2", "c", "d", "e"]);
+    expect(view.texts(0, DiffSelectors.line)).toEqual(["a", "const b", "const B", "B2", "c", "d", "e"]);
     expect(view.numbers(0)).toEqual(["1|1|", "2||-", "|2|+", "|3|+", "3|4|", "4||-", "5|5|"]);
     const columns: readonly HTMLElement[] = view.all(view.pane(0), DiffSelectors.number);
     const firstRight: number = columns[0]?.getBoundingClientRect().right ?? 0;
@@ -289,8 +289,8 @@ describe(DiffEditorComponent.name, () => {
       expect(PageStyle.rem(view.box(0, DiffSelectors.line, row).left - view.box(0, DiffSelectors.line, 0).left)).toBe(0);
     }
     expect(view.kinds(0)).toEqual([RowKind.Plain, RowKind.Removed, RowKind.Added, RowKind.Added, RowKind.Plain, RowKind.Removed, RowKind.Plain]);
-    expect(view.texts(0, DiffSelectors.keywordToken)).toEqual(["const"]);
-    expect(view.all(view.pane(0), DiffSelectors.change).length).toBe(3);
+    expect(view.texts(0, DiffSelectors.keywordToken)).toEqual(["const", "const"]);
+    expect(view.all(view.pane(0), DiffSelectors.change).length).toBe(2);
 
     view.click(0, 5);
     expect(DiffFixture.where(view.view(0).caret())).toBe("4:0");
@@ -446,12 +446,12 @@ describe(DiffEditorComponent.name, () => {
   });
 
   it("follows edits to the modified text, dropping the marks of changes that are gone", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nab", "a\naX\nb", DiffLayout.SideBySide);
+    const view: DiffFixture = await DiffFixture.renderAsync("a\na b", "a\na X\nb", DiffLayout.SideBySide);
 
     expect(view.kinds(1)).toEqual([RowKind.Plain, RowKind.Added, RowKind.Added]);
     expect(view.all(view.pane(1), DiffSelectors.change).length).toBe(1);
     expect(view.all(view.pane(0), DiffSelectors.change).length).toBe(0);
-    view.diff.modified.apply(new List<TextEdit>([new TextEdit(TextRange.of(1, 1, 2, 0), "")]));
+    view.diff.modified.apply(new List<TextEdit>([new TextEdit(TextRange.of(1, 2, 2, 0), "")]));
     await view.diff.settledAsync();
     await view.stableAsync();
 
@@ -519,7 +519,7 @@ describe(DiffEditorComponent.name, () => {
     expect(open.kinds(0)).toEqual([RowKind.Plain, RowKind.Removed]);
   });
 
-  it("folds with the context and the fewest hidden lines the settings give, and compares by character only within their limit, following a change", async () => {
+  it("folds with the context and the fewest hidden lines the settings give, and compares by word only within their limit, following a change", async () => {
     const before: readonly string[] = DiffFixture.lines(20);
     const changed: string = before.map((t, i) => i === 10 ? "line 10!" : t).join("\n");
     DiffFixture.useSettings({ [DiffEditorSettings.contextLines.id]: 1, [DiffEditorSettings.minimumHiddenLines.id]: 8, [DiffEditorSettings.characterDiffLimit.id]: 4 });

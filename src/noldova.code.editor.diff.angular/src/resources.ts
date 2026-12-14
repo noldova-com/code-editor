@@ -37,7 +37,7 @@ export class Resources {
     + "Give the app its own diff worker with DiffWorker.provide, as @noldova/code.editor.diff.angular's README says.";
   public static readonly contextLinesDescription: string = "The unchanged lines a diff view keeps next to each change.";
   public static readonly minimumHiddenLinesDescription: string = "The fewest unchanged lines a diff view folds away.";
-  public static readonly characterDiffLimitDescription: string = "The most characters on both sides of a change that a diff compares character by character.";
+  public static readonly characterDiffLimitDescription: string = "The most characters on both sides of a change that a diff compares word by word.";
   public static readonly inlineBreakpointDescription: string = "The width in rem below which a diff view in the automatic layout shows the change inline.";
   public static readonly showWhitespaceChangesDescription: string = "Whether a diff view shows changes of whitespace at the start or the end of a line.";
   public static readonly defaultContextLines: number = 3;
