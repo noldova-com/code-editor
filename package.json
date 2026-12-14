@@ -31,7 +31,7 @@
     "@noldova/context.testing": "0.0.20",
     "@noldova/context.text": "0.0.20",
     "@noldova/context.threading": "0.0.20",
-    "@noldova/diff": "0.0.2",
+    "@noldova/diff": "0.0.3",
     "@noldova/ui.components.angular": "0.0.86",
     "@shikijs/engine-javascript": "4.5.0",
     "@shikijs/langs": "4.5.0",
