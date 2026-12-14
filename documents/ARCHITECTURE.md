@@ -169,6 +169,7 @@ The code view's owner draws on it through a public API of marks over its lines a
 - A host whose text exists on one side only, such as an added or a deleted file, names the missing side in the `DocumentDiff`'s `missingSide`, its document being the empty text; the diff throws `MissingSideNotEmptyException`, naming the side, when that document has text.
   The diff then runs no algorithm: it has one change holding every line of the other side but a last empty one, and no line of the missing side, so a blank line inside the file is marked like any other, and it follows edits the same way. A diff of two texts would match the missing side's one empty line to a blank line of the file.
   The view then shows only the other side, in any layout, as side by side shows that side alone: one pane with that side's own line numbers, every line of the change marked, no row from the missing side, and the action strip and the change actions there; with `headers`, its one header names that side with its count only, and a change is announced by that count.
+  While either text is empty, as for such a file, no line and no character has an added or removed background: the lines read as the code view's own, and the edge stripe, the number's color and the header's count say what the file is. A file that gets its first lines or loses its last one follows the same rule.
 
 ## The merge view
 
