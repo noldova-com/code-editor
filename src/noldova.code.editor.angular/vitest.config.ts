@@ -11,10 +11,13 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 import { ClassMetadataCoverage } from "./scripts/class-metadata-coverage.ts";
+import { NodeDelays } from "./scripts/node-delays.ts";
+import { RunningTests } from "./scripts/running-tests.ts";
 
 const cacheDir = fileURLToPath(new URL("../../node_modules/.vite", import.meta.url));
 const ciTimingLimitFactor = 2;
 const workerFile = /^(?:\/[^?]*)?(\/worker-[\w-]+\.js)\?worker_file&type=module$/u;
+const runningTests = new RunningTests(new NodeDelays());
 
 export default defineConfig({
   plugins: [
@@ -39,6 +42,12 @@ export default defineConfig({
     }
   },
   test: {
+    browser: {
+      commands: {
+        noldovaTestStarted: runningTests.started,
+        noldovaTestEnded: runningTests.ended
+      }
+    },
     provide: {
       perfResultsFolder: fileURLToPath(new URL("../../_build/perf", import.meta.url)),
       timingLimitFactor: Number(process.env["NOLDOVA_TIMING_LIMIT_FACTOR"] ?? ciTimingLimitFactor)
