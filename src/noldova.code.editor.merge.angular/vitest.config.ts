@@ -11,9 +11,12 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 import { ClassMetadataCoverage } from "../noldova.code.editor.angular/scripts/class-metadata-coverage.ts";
+import { NodeDelays } from "../noldova.code.editor.angular/scripts/node-delays.ts";
+import { RunningTests } from "../noldova.code.editor.angular/scripts/running-tests.ts";
 
 const cacheDir = fileURLToPath(new URL("../../node_modules/.vite", import.meta.url));
 const workerFile = /^(?:\/[^?]*)?(\/worker-[\w-]+\.js)\?worker_file&type=module$/u;
+const runningTests = new RunningTests(new NodeDelays());
 
 export default defineConfig({
   plugins: [
@@ -38,6 +41,12 @@ export default defineConfig({
     }
   },
   test: {
+    browser: {
+      commands: {
+        noldovaTestStarted: runningTests.started,
+        noldovaTestEnded: runningTests.ended
+      }
+    },
     attachmentsDir: fileURLToPath(new URL("../../_build/code-editor-merge-angular/attachments", import.meta.url)),
     coverage: {
       reportsDirectory: fileURLToPath(new URL("../../_build/code-editor-merge-angular-coverage", import.meta.url))
