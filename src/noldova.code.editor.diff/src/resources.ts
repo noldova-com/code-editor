@@ -11,7 +11,12 @@ export class Resources {
   public static readonly defaultAlgorithmId: string = "noldova.diff";
   public static readonly diffContribution: string = "noldova.code.editor.diff";
   public static readonly lineDiffJobPrefix: string = "code.editor.diff.lines:";
-  public static readonly tokenPattern: RegExp = /[\p{L}\p{M}\p{N}_$]+|\S/gu;
+  public static readonly tokenPattern: RegExp = /[\p{L}\p{N}_$][\p{L}\p{M}\p{N}_$]*|[^\p{L}\p{N}_$\s]+/gu;
+  public static readonly plainPattern: RegExp = /^[!-~]+$/u;
+  public static readonly wordStartPattern: RegExp = /^[\p{L}\p{N}_$]/u;
+  public static readonly unspacedPattern: RegExp = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  public static readonly wordSegmenter: Intl.Segmenter = new Intl.Segmenter("en", { granularity: "word" });
+  public static readonly signSegmenter: Intl.Segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
   public static readonly joiningGapPattern: RegExp = /^[^\p{L}\p{M}\p{N}_$]?$/u;
   public static readonly wordPattern: RegExp = /[\p{L}\p{M}\p{N}_$]+/gu;
   public static readonly matchedCellLimit: number = 40000;

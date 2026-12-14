@@ -31,8 +31,9 @@ export declare enum DiffSide {
  *
  * @remarks
  * {@link DocumentDiff} produces it for a {@link LineChange}. Both lists are
- * empty when either side of the block has no lines or the block is too large
- * for a comparison by word.
+ * empty when either side of the block has no lines, when the block is too large
+ * for a comparison by word, and when only its whitespace changed. A line with
+ * more than half of its words and signs changed has no range either.
  */
 export declare class ChangeRanges {
   /**
@@ -557,14 +558,18 @@ export declare class DocumentDiff implements Disposable {
    *
    * @remarks
    * A range holds whole words, runs of letters, digits, `_` and `$`, or single
-   * signs, on one line, and starts and ends on one, never on whitespace. Two
-   * changed ones with nothing, one space or one sign between them share a
-   * range. A line with more than half of its words and signs changed gets none.
+   * signs, on one line, and starts and ends on one, never on whitespace. A run
+   * in a script that writes no spaces between words, such as Japanese, Chinese
+   * or Thai, counts as the words in it, and an emoji of several characters as
+   * one sign. Two changed ones with nothing, one space or one sign between them
+   * share a range. A line with more than half of its words and signs changed
+   * gets none.
    *
    * @param change A change from {@link DocumentDiff.changes}.
    * @returns The changed ranges on each side, cached until the
    * diff next changes. Both lists are empty when either side of the
-   * change has no lines or the two sides together exceed {@link DocumentDiff.characterDiffLimit}.
+   * change has no lines, the two sides together exceed {@link DocumentDiff.characterDiffLimit},
+   * only whitespace changed, or every changed line has more than half of its words and signs changed.
    * @example
    * ```ts
    * import { TextDocument } from "@noldova/code.editor";
