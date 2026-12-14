@@ -680,8 +680,8 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * Whether the view shows the two texts inline now. It is false for a diff
    * whose `missingSide` names a side: the view then shows only the other
    * side, in any layout, as one pane with that side's own line numbers, every
-   * line of its one change marked, no row from the missing side, the action
-   * strip where {@link actions} gives actions, and one header and
+   * line of its one change marked in the gutter and drawn with no background,
+   * no row from the missing side, the action strip where {@link actions} gives actions, and one header and
    * announcement with that side's count only.
    */
   readonly inline: Signal<boolean>;
