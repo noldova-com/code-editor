@@ -59,7 +59,7 @@ export class TokenDiff {
     let start: number = tokens.first().start;
     let end: number = start;
     for (const token of tokens) {
-      if (!Resources.joiningGapPattern.test(text.slice(end, token.start))) {
+      if (!TokenDiff.isJoining(text.slice(end, token.start))) {
         ranges.add(TextRange.of(line, start, line, end));
         start = token.start;
       }
@@ -68,5 +68,9 @@ export class TokenDiff {
     ranges.add(TextRange.of(line, start, line, end));
 
     return ranges;
+  }
+
+  private static isJoining(gap: string): boolean {
+    return Resources.joiningGapPattern.test(gap) || Resources.signsPattern.test(gap) && [...Resources.signSegmenter.segment(gap)].length === 1;
   }
 }

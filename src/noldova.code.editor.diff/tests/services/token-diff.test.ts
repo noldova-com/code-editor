@@ -49,9 +49,17 @@ export class TokenDiffTests {
   @TestMethod
   public async marksAnEmojiOfSeveralCharactersWhole(): Promise<void> {
     Expect.same(["\u{1F44D}\u{1F3FB} > \u{1F44D}\u{1F3FD}"], await TokenDiffTests.changedAsync("send(a, \u{1F44D}\u{1F3FB});", "send(a, \u{1F44D}\u{1F3FD});"));
-    Expect.same(["❤ > ❤️"], await TokenDiffTests.changedAsync("send(a, ❤);", "send(a, ❤️);"));
-    Expect.same(["\u{1F469}‍\u{1F4BB} > \u{1F469}‍\u{1F52C}"],
-      await TokenDiffTests.changedAsync("send(a, \u{1F469}‍\u{1F4BB});", "send(a, \u{1F469}‍\u{1F52C});"));
+    Expect.same(["\u2764 > \u2764\uFE0F"], await TokenDiffTests.changedAsync("send(a, \u2764);", "send(a, \u2764\uFE0F);"));
+    Expect.same(["\u{1F469}\u200D\u{1F4BB} > \u{1F469}\u200D\u{1F52C}"],
+      await TokenDiffTests.changedAsync("send(a, \u{1F469}\u200D\u{1F4BB});", "send(a, \u{1F469}\u200D\u{1F52C});"));
+  }
+
+  @TestMethod
+  public async joinsTwoChangedWordsAcrossOneEmojiOfSeveralCharactersAndNotAcrossTwo(): Promise<void> {
+    for (const emoji of ["\u{1F44D}", "\u{1F44D}\u{1F3FD}", "\u2764\uFE0F", "\u{1F1EB}\u{1F1F7}", "\u{1F469}\u200D\u{1F4BB}"]) {
+      Expect.same([`ab${emoji}cd > ef${emoji}gh`], await TokenDiffTests.changedAsync(`send(ab${emoji}cd);`, `send(ef${emoji}gh);`));
+      Expect.same(["ab | cd > ef | gh"], await TokenDiffTests.changedAsync(`send(ab${emoji}${emoji}cd);`, `send(ef${emoji}${emoji}gh);`));
+    }
   }
 
   @TestMethod
