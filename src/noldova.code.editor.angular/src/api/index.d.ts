@@ -1465,6 +1465,12 @@ export declare class CodeEditorComponent {
   readonly actionStrip: InputSignal<boolean>;
 
   /**
+   * How far the view scrolls sideways at the least, in pixels, showing empty space past its own lines; 0 when not bound.
+   * A side-by-side diff binds each side's to the other's {@link ownSidewaysRange}, so either side scrolls as far as the wider one.
+   */
+  readonly sidewaysRange: InputSignal<number>;
+
+  /**
    * Emits the selections, primary first, after every change to the text or
    * the selections.
    */
@@ -1522,6 +1528,11 @@ export declare class CodeEditorComponent {
    * diff's removed lines, can bound its work to the rows in view.
    */
   readonly viewEndRows: Signal<number>;
+
+  /**
+   * How far the lines the view draws reach past its width, in pixels: how far it scrolls sideways for them, whatever {@link sidewaysRange} adds; 0 when they all fit.
+   */
+  readonly ownSidewaysRange: Signal<number>;
 
   /**
    * Creates the view, which Angular does for each `noldova-code-editor`
@@ -1640,7 +1651,7 @@ export declare class CodeEditorComponent {
   scrollTo(top: number): void;
 
   /**
-   * Scrolls the view sideways, widening its scroll range when its own lines are too short to reach that far, so that it shows empty space there.
+   * Scrolls the view sideways, as far as its own lines or {@link sidewaysRange} reach, and on to the position when that range grows to it.
    * A side-by-side diff calls it on each side with the other side's `sidewaysScroll`, so a line and its counterpart show the same columns.
    *
    * @param left The scroll position, in pixels from the line start; below 0 is 0.

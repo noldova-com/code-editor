@@ -101,7 +101,6 @@ export class Resources {
   public static readonly codeRowClass: string = "nol-code-editor-row";
   public static readonly rowSpacerClass: string = "nol-code-editor-row-spacer";
   public static readonly rowFoldClass: string = "nol-code-editor-row-fold";
-  public static readonly reachProperty: string = "--nol-code-editor-reach";
   public static readonly textStartProperty: string = "--nol-code-editor-text-start";
   public static readonly lineFoldClass: string = "nol-code-editor-line-fold";
   public static readonly foldToggleClass: string = "nol-code-editor-fold-toggle";

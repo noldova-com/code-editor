@@ -19,6 +19,7 @@ export class DiffSelectors {
   public static readonly input: string = `.${CodeEditorClasses.input}`;
   public static readonly line: string = `.${CodeEditorClasses.line}`;
   public static readonly lineFold: string = `.${CodeEditorClasses.lineFold}`;
+  public static readonly foldLabel: string = `.${CodeEditorClasses.lineFold} > span`;
   public static readonly lineNumber: string = `.${CodeEditorClasses.lineNumber}`;
   public static readonly match: string = `.${CodeEditorClasses.match}`;
   public static readonly number: string = `.${CodeEditorClasses.number}`;

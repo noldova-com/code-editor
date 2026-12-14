@@ -191,7 +191,7 @@ describe(DiffEditorComponent.name, () => {
     const view: DiffFixture = await DiffFixture.renderAsync(original.join("\n"), modified.join("\n"), DiffLayout.SideBySide);
     const left: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
     const right: HTMLElement = view.one(view.pane(1), DiffSelectors.scroller);
-    const labelOf: (pane: number) => number = (pane: number): number => view.one(view.pane(pane), DiffSelectors.lineFold).getBoundingClientRect().left;
+    const labelOf: (pane: number) => number = (pane: number): number => view.one(view.pane(pane), DiffSelectors.foldLabel).getBoundingClientRect().left;
     const leftLabel: number = labelOf(0);
     const rightLabel: number = labelOf(1);
     const together: (moved: HTMLElement, other: HTMLElement, what: string) => Promise<readonly number[]> = async (moved: HTMLElement, other: HTMLElement, what: string): Promise<readonly number[]> => {
@@ -232,6 +232,45 @@ describe(DiffEditorComponent.name, () => {
     moves.push(await together(left, right, "the right side follows the left's caret past its edge"));
 
     expect(moves).toEqual([[0, 0], true, [0, 0], [0, 0], true, [0, 0], [0, 0], [0, 0]]);
+  });
+
+  it("gives both sides the wider one's sideways range, so a wheel over a side whose lines all fit scrolls both, keeps them there when the diff widens, and takes them back once the long line is gone", async () => {
+    const before: readonly string[] = DiffFixture.lines(6);
+    const modified: readonly string[] = before.map((t, i) => i === 3 ? `${t} ${"b".repeat(400)}` : t);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), modified.join("\n"), DiffLayout.SideBySide);
+    const left: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
+    const right: HTMLElement = view.one(view.pane(1), DiffSelectors.scroller);
+    const ranges: () => readonly number[] = (): readonly number[] => [left, right].map(t => t.scrollWidth - t.clientWidth);
+    const first: readonly number[] = ranges();
+
+    await userEvent.wheel(left, { delta: { x: 500 } });
+    await DomWait.untilEventAsync("the long side follows a first wheel over the side that fits", right, DiffValues.scroll, () => left.scrollLeft === 500 && right.scrollLeft === 500);
+    view.host.style.width = "60rem";
+    await DomWait.untilAsync("the diff widens and both ranges shrink", () => ranges().every((t, i) => t < (first[i] ?? 0) - 100));
+    await view.stableAsync();
+    await NextTask.waitAsync();
+    const widened: readonly number[] = [left.scrollLeft, right.scrollLeft];
+    const wide: readonly number[] = ranges();
+    view.diff.modified.apply(new List<TextEdit>([new TextEdit(new TextRange(new TextPosition(3, 6), new TextPosition(3, 407)), "")]));
+    await DomWait.untilAsync("both sides scroll back with the long line gone", () => left.scrollLeft === 0 && right.scrollLeft === 0 && ranges().every(t => t === 0));
+
+    expect(first[1]).toBeGreaterThan(1000);
+    expect([Math.abs((first[0] ?? 0) - (first[1] ?? 0)) <= 1, Math.abs((wide[0] ?? 0) - (wide[1] ?? 0)) <= 1, widened]).toEqual([true, true, [500, 500]]);
+  });
+
+  it("shows the pointer cursor over the whole unchanged-lines band, from the pane's start edge to its end, since a click anywhere on it shows the lines", async () => {
+    const before: readonly string[] = DiffFixture.lines(40);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), [...before.slice(0, 20), "new 0", ...before.slice(20)].join("\n"), DiffLayout.SideBySide);
+    const cursors: (pane: number) => readonly string[] = (pane: number): readonly string[] => {
+      const scroller: HTMLElement = view.one(view.pane(pane), DiffSelectors.scroller);
+      const band: DOMRect = view.lineNumber(pane, view.kinds(pane).indexOf(RowKind.Fold)).getBoundingClientRect();
+      const start: number = scroller.getBoundingClientRect().left;
+
+      return [1, band.width - 2, band.width + 2, band.width + 20, scroller.clientWidth / 2, scroller.clientWidth - 2]
+        .map(t => getComputedStyle(document.elementFromPoint(start + t, band.top + band.height / 2) ?? document.body).cursor);
+    };
+
+    expect([cursors(0), cursors(1)]).toEqual(Array.from({ length: 2 }, () => Array.from({ length: 6 }, () => "pointer")));
   });
 
   it("shows inline the removed lines, highlighted, above the lines that replace them, and puts a click on them at the next line", async () => {
