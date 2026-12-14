@@ -85,7 +85,7 @@ describe("DiffEditorComponent with a missing side", () => {
     for (const { original, modified, missing, numbers } of CASES) {
       const view: DiffFixture = await DiffFixture.renderAsync(original, modified, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true }, missing);
       const stripe: string = PageStyle.paintOf(missing === DiffSide.Original ? Resources.addedEdge : Resources.removedEdge, view.pane(0));
-      const looks = (): readonly unknown[] => [view.all(view.pane(0), DiffSelectors.paint).length, numbers.map((_, row) => view.edge(0, row)?.color ?? null)];
+      const looks = (): readonly unknown[] => [view.all(view.pane(0), DiffSelectors.paint).length + view.all(view.pane(0), DiffSelectors.change).length, numbers.map((_, row) => view.edge(0, row)?.color ?? null)];
       const before: readonly unknown[] = looks();
       view.view(0).focus();
       await userEvent.keyboard(DiffPresses.nextChange);
@@ -97,19 +97,22 @@ describe("DiffEditorComponent with a missing side", () => {
     }
   });
 
-  it("draws no background either while one of two texts is empty, and draws the backgrounds once both have text", async () => {
-    const view: DiffFixture = await DiffFixture.renderAsync("a\nb", "a\nB", DiffLayout.SideBySide);
-    const paints: number[] = [view.all(view.host, DiffSelectors.paint).length];
-    for (const edit of [new TextEdit(TextRange.of(0, 0, 1, 1), ""), new TextEdit(TextRange.of(0, 0, 0, 0), "a\nC")]) {
-      view.diff.modified.apply(new List<TextEdit>([edit]));
-      await view.diff.settledAsync();
-      await view.stableAsync();
-      paints.push(view.all(view.host, DiffSelectors.paint).length);
-    }
-    const filled: DiffFixture = await DiffFixture.renderAsync("", "a\nb", DiffLayout.Inline);
+  it.each([DiffLayout.SideBySide, DiffLayout.Inline].flatMap(layout => ["a\nb", "a\nb\n"].flatMap(text => [DiffSide.Original, DiffSide.Modified].map(side => ({ layout, text, side })))))(
+    "draws no background on lines or characters while the $side one of two texts is empty, the other being $text, and draws both once it has text, in the $layout layout", async ({ layout, text, side }) => {
+      const view: DiffFixture = await DiffFixture.renderAsync(side === DiffSide.Original ? "" : text, side === DiffSide.Modified ? "" : text, layout);
+      const document: TextDocument = side === DiffSide.Original ? view.diff.original : view.diff.modified;
+      const backgrounds = (): readonly boolean[] => [DiffSelectors.paint, DiffSelectors.change].map(t => view.all(view.host, t).length > 0);
+      const shown: (readonly boolean[])[] = [backgrounds()];
+      const edits: readonly TextEdit[] = [new TextEdit(TextRange.of(0, 0, 0, 0), "a\nc"), new TextEdit(TextRange.of(0, 0, 1, 1), "")];
+      for (const edit of edits) {
+        document.apply(new List<TextEdit>([edit]));
+        await view.diff.settledAsync();
+        await view.stableAsync();
+        shown.push(backgrounds());
+      }
 
-    expect([paints[0], paints[1], paints[2] === paints[0], filled.all(filled.host, DiffSelectors.paint).length, filled.edge(0, 1) === null]).toEqual([4, 0, true, 0, false]);
-  });
+      expect([shown, view.diff.changes.any()]).toEqual([[[false, false], [true, true], [false, false]], true]);
+    });
 
   it("shows both sides again for a diff of two texts given in place of one with a missing side, and one header per side with its own count", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("", "a\nb", DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true }, DiffSide.Original);
