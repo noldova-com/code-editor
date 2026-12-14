@@ -87,7 +87,7 @@ npm test -- --skip-test-details --skip-coverage-details
 
 The suite has one hang limit, 60 seconds, which `scripts/suite-script.ts` sets for every run of it; no test carries a limit of its own.
 Each Angular package gives each spec 60 seconds, through its `tests/test-timeout.setup.ts`, rather than Vitest's 15, since a spec that clicks and types can take several times as long on a slow runner.
-A spec still running after 45 seconds is named in the log, with whether its page still answers, through each package's `tests/running-tests.setup.ts` and `RunningTests`: Vitest prints a spec file only once the whole file has ended, so a hung one would otherwise leave no trace (#182). It ends no spec and changes no limit. A hang that prints no such line happened outside a spec, as while a file's coverage is taken.
+A spec still running after 45 seconds is named in the log, with whether its page still answers, through each package's `tests/running-tests.setup.ts` and `RunningTests`, and one that ends while its page is asked is named as slow, not stuck: Vitest prints a spec file only once the whole file has ended, so a hung one would otherwise leave no trace (#182). It ends no spec and changes no limit. A hang that prints no such line happened outside a spec, as while a file's coverage is taken.
 
 ## Checks
 

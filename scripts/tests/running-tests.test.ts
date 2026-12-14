@@ -37,6 +37,7 @@ export class RunningTestsTests {
   private static readonly ANSWERED: string = "its page answered, so the test waits on something that hasn't come";
   private static readonly LIMIT: number = 60_000;
   private static readonly NAME: string = "tests/diff-editor.component.spec.ts > DiffEditorComponent > scrolls the two sides together";
+  private static readonly NAMED: string = `The test "${RunningTestsTests.NAME}" has run for 45 s and not ended.`;
   private static readonly NODE_DELAYS_URL: string = RunningTestsTests.urlOf("node-delays.ts");
   private static readonly OTHER: string = "tests/find-bar.component.spec.ts > FindBarComponent > opens";
   private static readonly REPORTED_AFTER: number = 45_000;
@@ -77,7 +78,7 @@ export class RunningTestsTests {
     (await RunningTestsTests.createAsync(delays)).started(context, RunningTestsTests.NAME);
     await delays.advanceAsync(RunningTestsTests.REPORTED_AFTER);
     await delays.advanceAsync(RunningTestsTests.ANSWER_WAIT - 1);
-    Assert.areEqual(0, context.logger.logged.length);
+    Assert.areEqual(RunningTestsTests.NAMED, context.logger.logged.join("\n"));
     await delays.advanceAsync(1);
 
     Assert.areEqual(RunningTestsTests.lineOf("its page didn't answer within 10 s, so the page's main thread is busy or frozen"), context.logger.logged.join("\n"));
@@ -98,6 +99,28 @@ export class RunningTestsTests {
   }
 
   @TestMethod
+  public async saysATestThatEndedWhileItsPageWasAskedIsNotStuckWhateverThePageAnsweredAsync(): Promise<void> {
+    for (const isPageLost of [true, false]) {
+      const delays = new ManualDelays();
+      const answer = Promise.withResolvers<unknown>();
+      const context = new CommandContext(() => answer.promise);
+      const tests = await RunningTestsTests.createAsync(delays);
+
+      tests.started(context, RunningTestsTests.NAME);
+      await delays.advanceAsync(RunningTestsTests.REPORTED_AFTER);
+      tests.ended(context, RunningTestsTests.NAME);
+      if (isPageLost)
+        answer.reject(new Error("Target page has been closed"));
+      else
+        answer.resolve(true);
+      await delays.advanceAsync(0);
+
+      Assert.areEqual(`${RunningTestsTests.NAMED}\nThe test "${RunningTestsTests.NAME}" ended while its page was asked, so it's slow, not stuck.`,
+        context.logger.logged.join("\n"));
+    }
+  }
+
+  @TestMethod
   public async countsATestStartedAgainFromItsNewStartAsync(): Promise<void> {
     const delays = new ManualDelays();
     const context = new CommandContext(() => Promise.resolve(true));
@@ -110,7 +133,7 @@ export class RunningTestsTests {
     Assert.areEqual(0, context.logger.logged.length);
     await delays.advanceAsync(1);
 
-    Assert.areEqual(1, context.logger.logged.length);
+    Assert.areEqual(RunningTestsTests.lineOf(RunningTestsTests.ANSWERED), context.logger.logged.join("\n"));
   }
 
   @TestMethod
@@ -147,7 +170,7 @@ export class RunningTestsTests {
   }
 
   private static lineOf(answer: string): string {
-    return `The test "${RunningTestsTests.NAME}" has run for 45 s and not ended: ${answer}.`;
+    return `${RunningTestsTests.NAMED}\nThe test "${RunningTestsTests.NAME}" is still running: ${answer}.`;
   }
 
   private static urlOf(file: string): string {
