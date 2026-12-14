@@ -179,6 +179,22 @@ describe("CodeEditorComponent's decorations", () => {
       .toEqual([[[], ["1"], [], []], [[], ["0"], [], []], [[], ["1"], [], []], [[], ["1"], [], []], [[], ["0"], [], []]]);
   });
 
+  it("takes every row of a spacer into its marker's actions or group, so the pointer on any of them shows the run's actions", async () => {
+    const actions: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("a\nb", [
+      new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>([new CodeGutterMarker(1, "+", RED, null, false, null, actions)]),
+        new List<CodeInsertedRows>([new CodeSpacer(1, 2, null, null, null, new CodeGutterMarker(1, "", RED, null, false, actions)),
+          new CodeSpacer(2, 2, null, null, null, new CodeGutterMarker(1, "", RED, null, false, null, actions))]))
+    ]);
+    view.fixture.componentRef.setInput("actionStrip", true);
+    await view.fixture.whenStable();
+    const shown: string[] = [];
+    for (const row of [0, 1, 2, 3, 4, 5])
+      shown.push((await view.hoverAsync(".nol-code-editor-line-number", row)).flat().join());
+
+    expect([shown, view.signs()]).toEqual([["0", "1", "1", "1", "1", "1"], ["", "", "", "+", "", ""]]);
+  });
+
   it("shows the actions of the run under a still pointer once the view scrolls, and no longer those of the run that was there", async () => {
     const first: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("stage", "add", "Stage change")]));
     const second: CodeGutterActions = new CodeGutterActions(new List<CodeGutterAction>([new CodeGutterAction("revert", "undo", "Revert change")]));

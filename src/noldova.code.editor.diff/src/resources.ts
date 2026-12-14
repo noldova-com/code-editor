@@ -15,6 +15,8 @@ export class Resources {
   public static readonly joiningGapPattern: RegExp = /^[^\p{L}\p{M}\p{N}_$]?$/u;
   public static readonly wordPattern: RegExp = /[\p{L}\p{M}\p{N}_$]+/gu;
   public static readonly matchedCellLimit: number = 40000;
+  public static readonly matchedWordLimit: number = 20000000;
+  public static readonly matchSliceLength: number = 65536;
   public static readonly leastLikeness: number = 0.5;
   public static readonly encodeSliceLength: number = 4096;
   public static readonly defaultContextLines: number = 3;

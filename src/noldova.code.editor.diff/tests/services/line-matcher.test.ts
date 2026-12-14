@@ -52,8 +52,31 @@ export class LineMatcherTests {
     const small: DrivenSteps = new DrivenSteps(new LineDiffJob(new DefaultDiffAlgorithm()).steps(new LineDiffInput(lines(200, ""), lines(200, "x"))));
     const large: DrivenSteps = new DrivenSteps(new LineDiffJob(new DefaultDiffAlgorithm()).steps(new LineDiffInput(lines(200, ""), lines(201, "x"))));
 
-    Expect.same([202, 800], [small.count, small.output.length]);
+    Expect.same([205, 800], [small.count, small.output.length]);
     Expect.same([2, 4], [large.count, large.output.length]);
+  }
+
+  @TestMethod
+  public comparesNoWordsOfTwoLinesWhoseWordCountsRuleOutAMatch(): void {
+    const words = (count: number): string => Array.from({ length: count }, (_, i) => `w${i}`).join(" ");
+    const short: readonly string[] = Array.from({ length: 10000 }, (_, i) => `w${i} w${i + 1} w${i + 2}`);
+    const steps = (original: readonly string[], modified: readonly string[]): DrivenSteps =>
+      new DrivenSteps(new LineDiffJob(new DefaultDiffAlgorithm()).steps(new LineDiffInput(original, modified)));
+    const minified: DrivenSteps = steps([words(9000)], short);
+    const formatted: DrivenSteps = steps(short, [words(9000)]);
+
+    Expect.same([[5, 4], [10004, 4]], [minified, formatted].map(t => [t.count, t.output.length]));
+  }
+
+  @TestMethod
+  public pausesByTheWordsItComparesAndLeavesAChangeOfTooManyWholeByThem(): void {
+    const lines = (count: number, words: number, suffix: string): readonly string[] => Array.from({ length: count }, () => `${"w ".repeat(words)}${suffix}`);
+    const steps = (count: number, words: number): DrivenSteps =>
+      new DrivenSteps(new LineDiffJob(new DefaultDiffAlgorithm()).steps(new LineDiffInput(lines(count, words, "a"), lines(count, words, "b"))));
+    const compared: DrivenSteps = steps(2, 16383);
+    const whole: DrivenSteps = steps(40, 6399);
+
+    Expect.same([[6, 8], [14, 4]], [compared, whole].map(t => [t.count, t.output.length]));
   }
 
   @TestMethod

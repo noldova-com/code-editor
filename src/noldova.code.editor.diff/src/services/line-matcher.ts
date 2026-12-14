@@ -30,18 +30,29 @@ export class LineMatcher {
   }
 
   private static *sections(input: LineDiffInput, change: DiffSpan, rows: number, columns: number): Generator<void, IReadOnlyList<DiffSpan>, void> {
-    const original: readonly (readonly string[])[] = LineMatcher.wordsOf(input.original, change.originalStart, change.originalEnd);
-    const modified: readonly (readonly string[])[] = LineMatcher.wordsOf(input.modified, change.modifiedStart, change.modifiedEnd);
+    const original: readonly (readonly string[])[] = yield* LineMatcher.wordsOf(input.original, change.originalStart, change.originalEnd);
+    const modified: readonly (readonly string[])[] = yield* LineMatcher.wordsOf(input.modified, change.modifiedStart, change.modifiedEnd);
+    if (LineMatcher.comparisons(original, modified) > Resources.matchedWordLimit)
+      return new List<DiffSpan>([change]);
     const width: number = columns + 1;
     const alike: number[] = new Array<number>(rows * width).fill(0);
     const best: number[] = new Array<number>((rows + 1) * width).fill(0);
+    let compared: number = 0;
     for (const row of Enumerable.range(0, rows).reverse()) {
       yield;
       for (const column of Enumerable.range(0, columns).reverse()) {
         const at: number = row * width + column;
-        const likeness: number = LineMatcher.likeness(Required.at(original, row), Required.at(modified, column));
+        const left: readonly string[] = Required.at(original, row);
+        const right: readonly string[] = Required.at(modified, column);
+        const comparable: boolean = LineMatcher.isComparable(left.length, right.length);
+        const likeness: number = comparable ? LineMatcher.likeness(left, right) : 0;
         alike[at] = likeness;
         best[at] = Math.max(Required.at(best, at + width), Required.at(best, at + 1), likeness > 0 ? likeness + Required.at(best, at + width + 1) : 0);
+        compared += comparable ? left.length + right.length : 0;
+        if (compared >= Resources.matchSliceLength) {
+          compared = 0;
+          yield;
+        }
       }
     }
 
@@ -77,8 +88,33 @@ export class LineMatcher {
     return sections;
   }
 
-  private static wordsOf(lines: readonly string[], start: number, end: number): readonly (readonly string[])[] {
-    return lines.slice(start, end).map(t => (t.match(Resources.wordPattern) ?? []).toSorted());
+  private static *wordsOf(lines: readonly string[], start: number, end: number): Generator<void, readonly (readonly string[])[], void> {
+    const words: (readonly string[])[] = [];
+    let read: number = 0;
+    for (const line of lines.slice(start, end)) {
+      words.push((line.match(Resources.wordPattern) ?? []).toSorted());
+      read += line.length;
+      if (read >= Resources.matchSliceLength) {
+        read = 0;
+        yield;
+      }
+    }
+
+    return words;
+  }
+
+  private static comparisons(original: readonly (readonly string[])[], modified: readonly (readonly string[])[]): number {
+    let count: number = 0;
+    for (const left of original) {
+      for (const right of modified)
+        count += LineMatcher.isComparable(left.length, right.length) ? left.length + right.length : 0;
+    }
+
+    return count;
+  }
+
+  private static isComparable(original: number, modified: number): boolean {
+    return 2 * Math.min(original, modified) > Resources.leastLikeness * (original + modified);
   }
 
   private static likeness(original: readonly string[], modified: readonly string[]): number {
@@ -95,7 +131,7 @@ export class LineMatcher {
       if (b <= a)
         right++;
     }
-    const likeness: number = 2 * shared / Math.max(1, original.length + modified.length);
+    const likeness: number = 2 * shared / (original.length + modified.length);
 
     return likeness > Resources.leastLikeness ? likeness : 0;
   }

@@ -19,6 +19,7 @@ import type { CodeBar } from "../decorations/code-bar.ts";
 import type { CodeBlock } from "../folding/code-block.ts";
 import type { CodeEmbeddedLines } from "./code-embedded-lines.ts";
 import type { CodeFold } from "../folding/code-fold.ts";
+import type { CodeGutterActions } from "../decorations/code-gutter-actions.ts";
 import { CodeGutterMarker } from "../decorations/code-gutter-marker.ts";
 import type { CodeInsertedRows } from "./code-inserted-rows.ts";
 import { CodeRow } from "./code-row.ts";
@@ -76,8 +77,10 @@ export class RowBuilder {
   }
 
   public spacerRow(spacer: CodeSpacer, line: number, index: number): CodeRow {
+    const group: CodeGutterActions | null = spacer.marker?.actions ?? spacer.marker?.group ?? null;
     const marker: CodeGutterMarker | null = index === 0 && !Object.isNull(spacer.marker) ? spacer.marker
-      : Object.isNull(spacer.sign) ? null : new CodeGutterMarker(line, spacer.sign, spacer.signColor ?? Resources.inherit);
+      : Object.isNull(spacer.sign) && Object.isNull(group) ? null
+        : new CodeGutterMarker(line, spacer.sign ?? Resources.empty, spacer.signColor ?? Resources.inherit, null, false, null, group);
 
     return Object.isNull(spacer.background)
       ? new CodeRow(null, null, Resources.empty, RowBuilder.NO_SEGMENTS, CodeRowKind.Spacer, [], marker, [], null, null)

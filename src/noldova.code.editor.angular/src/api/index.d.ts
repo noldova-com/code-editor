@@ -819,7 +819,8 @@ export declare class CodeSpacer {
 
   /**
    * The marker of the spacer's first row, in place of its sign there, or
-   * `null` for none; it carries that row's action strip buttons.
+   * `null` for none; it carries that row's action strip buttons, and the
+   * spacer's other rows belong to the same actions.
    */
   readonly marker: CodeGutterMarker | null;
 
