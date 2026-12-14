@@ -70,9 +70,14 @@ export declare class DiffEditorSettings {
    */
   static readonly inlineBreakpoint: Setting<number>;
   /**
+   * `diff.showWhitespaceChanges`, false: whether whitespace at the start or
+   * the end of a line counts as a change.
+   */
+  static readonly showWhitespaceChanges: Setting<boolean>;
+  /**
    * Every diff view setting.
    */
-  static readonly all: IReadOnlyList<Setting<number>>;
+  static readonly all: IReadOnlyList<Setting<number> | Setting<boolean>>;
 }
 
 /**

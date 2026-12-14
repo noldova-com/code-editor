@@ -106,6 +106,12 @@ export class DiffEditorComponent implements IDiffNavigator {
     return `${Resources.addedPrefix}${this.diff().changes.sum(t => t.modifiedLength)}`;
   });
 
+  protected readonly whitespaceOnly: Signal<boolean> = computed(() => {
+    this.version();
+
+    return this.diff().hidesOnlyWhitespaceChanges;
+  });
+
   protected readonly resources: typeof Resources = Resources;
   protected readonly hasActions: Signal<boolean> = computed(() => !Object.isNull(this.actions()));
   protected readonly originalSide: DiffSide = DiffSide.Original;
@@ -166,6 +172,9 @@ export class DiffEditorComponent implements IDiffNavigator {
     effect(onCleanup => onCleanup(this.diff().onChange(() => this.version.update(t => t + 1))));
     effect(() => {
       this.diff().characterDiffLimit = this.setting(DiffEditorSettings.characterDiffLimit);
+    });
+    effect(() => {
+      this.diff().showsWhitespaceChanges = this.setting(DiffEditorSettings.showWhitespaceChanges);
     });
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.inline() ? this.tokenizer() : null;
@@ -247,7 +256,7 @@ export class DiffEditorComponent implements IDiffNavigator {
       this.modifiedView().refreshTokens();
   }
 
-  private setting(setting: Setting<number>): number {
+  private setting<T>(setting: Setting<T>): T {
     this.settingsVersion();
 
     return this.registries.settings.get(setting);
@@ -275,7 +284,7 @@ export class DiffEditorComponent implements IDiffNavigator {
     const line: number = view.caret().line;
     const change: LineChange | null = next ? diff.changeAfter(line, side) : diff.changeBefore(line, side);
     if (Object.isNull(change)) {
-      this.announcement.set(Resources.noChanges);
+      this.announcement.set(diff.hidesOnlyWhitespaceChanges ? Resources.whitespaceOnlyNote : Resources.noChanges);
 
       return false;
     }

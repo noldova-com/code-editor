@@ -20,7 +20,8 @@ export class DiffEditorSettings {
     Resources.characterDiffLimitDescription, Resources.characterDiffLimitMinimum);
   public static readonly inlineBreakpoint: Setting<number> = Setting.number(Resources.inlineBreakpointSetting, Resources.defaultInlineBreakpoint, Resources.inlineBreakpointDescription,
     Resources.inlineBreakpointMinimum);
+  public static readonly showWhitespaceChanges: Setting<boolean> = Setting.boolean(Resources.showWhitespaceChangesSetting, false, Resources.showWhitespaceChangesDescription);
 
-  public static readonly all: IReadOnlyList<Setting<number>> = new List<Setting<number>>([DiffEditorSettings.contextLines, DiffEditorSettings.minimumHiddenLines,
-    DiffEditorSettings.characterDiffLimit, DiffEditorSettings.inlineBreakpoint]);
+  public static readonly all: IReadOnlyList<Setting<number> | Setting<boolean>> = new List<Setting<number> | Setting<boolean>>([DiffEditorSettings.contextLines, DiffEditorSettings.minimumHiddenLines,
+    DiffEditorSettings.characterDiffLimit, DiffEditorSettings.inlineBreakpoint, DiffEditorSettings.showWhitespaceChanges]);
 }

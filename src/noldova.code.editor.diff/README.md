@@ -19,4 +19,4 @@ Every comparison goes through an `IBackgroundRunner` from `@noldova/code.editor`
 
 ## Settings
 
-The diff editor reads three settings for the diff and passes them in: `diff.contextLines`, the unchanged lines kept next to a change (3); `diff.minimumHiddenLines`, the fewest lines a fold hides (3); and `diff.characterDiffLimit`, the most characters of a change compared by character (20,000), which is `DocumentDiff.characterDiffLimit`.
+The diff editor reads four settings for the diff and passes them in: `diff.contextLines`, the unchanged lines kept next to a change (3); `diff.minimumHiddenLines`, the fewest lines a fold hides (3); `diff.characterDiffLimit`, the most characters of a change compared by character (20,000), which is `DocumentDiff.characterDiffLimit`; and `diff.showWhitespaceChanges`, whether whitespace at the start or end of a line counts as a change (false), which is `DocumentDiff.showsWhitespaceChanges`.

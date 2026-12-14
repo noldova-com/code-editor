@@ -16,7 +16,7 @@
   display: grid;
   position: relative;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
@@ -25,7 +25,7 @@
 }
 
 .nol-diff-editor-pane {
-  grid-row: 2;
+  grid-row: 3;
 }
 
 :host(.nol-diff-editor-inline) {
@@ -68,6 +68,15 @@
 
 .nol-diff-editor-header-added {
   color: var(--nol-added-number, var(--nol-added));
+}
+
+.nol-diff-editor-whitespace {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding: var(--nol-space-1) var(--nol-space-3) var(--nol-space-1) var(--nol-code-editor-gutter-width);
+  border-block-end: var(--nol-border-width) solid var(--nol-card-border);
+  color: var(--nol-text-muted);
+  font-size: var(--nol-text-small);
 }
 
 @media (forced-colors: active) {

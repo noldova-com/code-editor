@@ -40,6 +40,8 @@ export class DocumentDiff implements Disposable {
   private running: CancellationTokenSource | null = null;
   private waiting: boolean = false;
   private lastFailed: boolean = false;
+  private whitespaceShown: boolean = false;
+  private whitespaceOnly: boolean = false;
   private disposed: boolean = false;
 
   public constructor(original: TextDocument, modified: TextDocument, algorithm: IDiffAlgorithm = new DefaultDiffAlgorithm(),
@@ -77,6 +79,22 @@ export class DocumentDiff implements Disposable {
       return;
     this.limit = value;
     this.notify();
+  }
+
+  public get showsWhitespaceChanges(): boolean {
+    return this.whitespaceShown;
+  }
+
+  public set showsWhitespaceChanges(value: boolean) {
+    if (value === this.whitespaceShown || this.disposed)
+      return;
+    this.whitespaceShown = value;
+    this.request();
+    this.notify();
+  }
+
+  public get hidesOnlyWhitespaceChanges(): boolean {
+    return this.whitespaceOnly;
   }
 
   public async settledAsync(): Promise<void> {
@@ -178,7 +196,7 @@ export class DocumentDiff implements Disposable {
     }
     const running: CancellationTokenSource = new CancellationTokenSource();
     this.running = running;
-    const input: LineDiffInput = new LineDiffInput(DocumentDiff.allLines(this.original), DocumentDiff.allLines(this.modified));
+    const input: LineDiffInput = new LineDiffInput(this.comparedLines(this.original), this.comparedLines(this.modified));
     this.runner.runAsync(this.job, input, running.token)
       .then(t => this.land(generation, LineChangeCodec.decode(t)), () => this.land(generation, null));
   }
@@ -195,9 +213,19 @@ export class DocumentDiff implements Disposable {
     }
     this.waiting = false;
     this.lastFailed = Object.isNull(changes);
-    if (!Object.isNull(changes))
+    if (!Object.isNull(changes)) {
       this.changeList = changes;
+      this.whitespaceOnly = !this.whitespaceShown && !changes.any() && this.anyLineDiffers();
+    }
     this.notify();
+  }
+
+  private comparedLines(document: TextDocument): readonly string[] {
+    return Enumerable.range(0, document.lineCount).select(t => this.whitespaceShown ? document.lineText(t) : document.lineText(t).trim()).toArray();
+  }
+
+  private anyLineDiffers(): boolean {
+    return Enumerable.range(0, this.original.lineCount).any(t => this.original.lineText(t) !== this.modified.lineText(t));
   }
 
   private wholeChange(missing: DiffSide): IReadOnlyList<LineChange> {
@@ -235,10 +263,6 @@ export class DocumentDiff implements Disposable {
     const hidden: number = length - before - after;
     if (hidden >= minimum)
       regions.add(new UnchangedRegion(original + before, modified + before, hidden));
-  }
-
-  private static allLines(document: TextDocument): readonly string[] {
-    return Enumerable.range(0, document.lineCount).select(t => document.lineText(t)).toArray();
   }
 
   private static linesOf(document: TextDocument, start: number, end: number): IReadOnlyList<string> {

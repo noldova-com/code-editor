@@ -25,8 +25,8 @@ describe("the package's API", () => {
     expect(DiffEditorCommands.all.toArray()).toEqual([DiffEditorCommands.nextChange, DiffEditorCommands.previousChange]);
     expect(Object.values(DiffLayout)).toEqual([DiffLayout.Automatic, DiffLayout.SideBySide, DiffLayout.Inline]);
     expect(DiffEditorSettings.all.toArray()).toEqual([DiffEditorSettings.contextLines, DiffEditorSettings.minimumHiddenLines, DiffEditorSettings.characterDiffLimit,
-      DiffEditorSettings.inlineBreakpoint]);
-    expect(DiffEditorSettings.all.select(t => t.defaultValue).toArray()).toEqual([3, 3, 20000, 50]);
+      DiffEditorSettings.inlineBreakpoint, DiffEditorSettings.showWhitespaceChanges]);
+    expect(DiffEditorSettings.all.select(t => t.defaultValue).toArray()).toEqual([3, 3, 20000, 50, false]);
   });
 
   it("exports a change's bar, with its own colors or none, and the click on its action", () => {
