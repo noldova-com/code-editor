@@ -28,7 +28,19 @@ export class TokenDiff {
   }
 
   private static tokensOf(lines: IReadOnlyList<string>): readonly LineToken[] {
-    return lines.selectMany((text, line) => [...text.matchAll(Resources.tokenPattern)].map(t => new LineToken(t[0], line, t.index))).toArray();
+    return lines.selectMany((text, line) => [...text.matchAll(Resources.tokenPattern)].flatMap(t => TokenDiff.split(t[0], line, t.index))).toArray();
+  }
+
+  private static split(run: string, line: number, start: number): readonly LineToken[] {
+    if (Resources.wordStartPattern.test(run))
+      return Resources.unspacedPattern.test(run) ? TokenDiff.segmentsOf(Resources.wordSegmenter, run, line, start) : [new LineToken(run, line, start)];
+
+    return Resources.plainPattern.test(run) ? [...run].map((t, index) => new LineToken(t, line, start + index))
+      : TokenDiff.segmentsOf(Resources.signSegmenter, run, line, start);
+  }
+
+  private static segmentsOf(segmenter: Intl.Segmenter, run: string, line: number, start: number): readonly LineToken[] {
+    return [...segmenter.segment(run)].map(t => new LineToken(t.segment, line, start + t.index));
   }
 
   private static rangesIn(lines: IReadOnlyList<string>, firstLine: number, tokens: readonly LineToken[], changed: ReadonlySet<LineToken>): IReadOnlyList<TextRange> {

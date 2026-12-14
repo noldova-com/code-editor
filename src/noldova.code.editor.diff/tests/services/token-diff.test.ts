@@ -46,6 +46,21 @@ export class TokenDiffTests {
     Expect.same(["b > c"], await TokenDiffTests.changedAsync("return b;", "return c;\nthrow new Error(name)"));
   }
 
+  @TestMethod
+  public async marksAnEmojiOfSeveralCharactersWhole(): Promise<void> {
+    Expect.same(["\u{1F44D}\u{1F3FB} > \u{1F44D}\u{1F3FD}"], await TokenDiffTests.changedAsync("send(a, \u{1F44D}\u{1F3FB});", "send(a, \u{1F44D}\u{1F3FD});"));
+    Expect.same(["❤ > ❤️"], await TokenDiffTests.changedAsync("send(a, ❤);", "send(a, ❤️);"));
+    Expect.same(["\u{1F469}‍\u{1F4BB} > \u{1F469}‍\u{1F52C}"],
+      await TokenDiffTests.changedAsync("send(a, \u{1F469}‍\u{1F4BB});", "send(a, \u{1F469}‍\u{1F52C});"));
+  }
+
+  @TestMethod
+  public async marksOnlyTheChangedWordOfATextWithoutSpacesBetweenItsWords(): Promise<void> {
+    Expect.same(["保存 > 削除"], await TokenDiffTests.changedAsync("ファイルを保存する", "ファイルを削除する"));
+    Expect.same(["保存 > 删除"], await TokenDiffTests.changedAsync("无法保存这个文件", "无法删除这个文件"));
+    Expect.same(["แมว > หมา"], await TokenDiffTests.changedAsync("ฉันรักแมวมาก", "ฉันรักหมามาก"));
+  }
+
   private static async changedAsync(original: string, modified: string): Promise<readonly string[]> {
     using diff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified));
     diff.showsWhitespaceChanges = true;
