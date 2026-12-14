@@ -232,7 +232,7 @@ describe("MergeEditorComponent", () => {
       const gutter: DOMRect = view.box(view.one(pane, ".nol-code-editor-gutter"));
       const number: HTMLElement = view.one(pane, ".nol-code-editor-line-number");
       const line: HTMLElement = view.one(pane, ".nol-code-editor-line");
-      expect([PageStyle.rem(gutter.width), PageStyle.rem(gutter.right - view.box(number).right), PageStyle.rem(view.box(number).height), PageStyle.rem(view.box(line).height)]).toEqual([2.75, 0.75, 1.25, 1.25]);
+      expect([PageStyle.rem(gutter.width), PageStyle.rem(gutter.right - view.box(view.one(number, ".nol-code-editor-gutter-text")).right), PageStyle.rem(view.box(number).height), PageStyle.rem(view.box(line).height)]).toEqual([2.75, 0.75, 1.25, 1.25]);
       expect(PageStyle.rem(view.box(line).left - gutter.right)).toBe(0);
       expect([getComputedStyle(number).textAlign, getComputedStyle(line).fontSize]).toEqual(["end", "13px"]);
       expect(view.all(pane, ".nol-code-editor-sign").map(t => getComputedStyle(t).display)).toEqual(view.all(pane, ".nol-code-editor-sign").map(() => "none"));

@@ -200,6 +200,47 @@ describe("CodeEditorComponent", () => {
     expect(view.columnLeft(0, 2) - view.columnLeft(0, 0)).toBeGreaterThan(before);
   });
 
+  it("scrolls sideways to where it is told, as far as the range its owner gives past short lines and on once that grows, and tells its owner of a scroll it didn't take that way", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    const told: number[] = [];
+    view.editor.sidewaysScroll.subscribe(t => told.push(t));
+    const reached: () => readonly number[] = (): readonly number[] => [view.scroller.scrollLeft, view.scroller.scrollWidth - view.scroller.clientWidth];
+    const narrow: readonly number[] = reached();
+
+    view.fixture.componentRef.setInput("sidewaysRange", 200);
+    await view.stableAsync();
+    view.editor.scrollSidewaysTo(300);
+    const bounded: readonly number[] = reached();
+    view.fixture.componentRef.setInput("sidewaysRange", 400);
+    await view.stableAsync();
+    const grown: readonly number[] = reached();
+    const scrolled: Promise<Event> = new Promise<Event>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+    view.scroller.scrollLeft = 120;
+    await scrolled;
+    view.fixture.componentRef.setInput("sidewaysRange", 500);
+    await view.stableAsync();
+    const kept: readonly number[] = reached();
+    view.editor.scrollSidewaysTo(-5);
+
+    expect([narrow, bounded, grown, kept, view.scroller.scrollLeft, told]).toEqual([[0, 0], [200, 200], [300, 400], [120, 500], 0, [120]]);
+  });
+
+  it("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`abc\n${"d".repeat(200)}\n`);
+    const reach: number = view.scroller.scrollWidth - view.scroller.clientWidth;
+
+    const own: number = view.editor.ownSidewaysRange();
+    view.fixture.componentRef.setInput("sidewaysRange", 5000);
+    await view.stableAsync();
+    const widened: number = view.editor.ownSidewaysRange();
+    view.fixture.nativeElement.style.width = "300rem";
+    await vi.waitFor(() => expect(view.editor.ownSidewaysRange()).toBe(0));
+
+    expect(reach).toBeGreaterThan(0);
+    expect(Math.abs(own - reach)).toBeLessThanOrEqual(1);
+    expect(widened).toBe(own);
+  });
+
   it("keeps its lines and its font's measure while hidden, and draws the same lines once shown again", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
     const probe: HTMLElement = view.one(".nol-code-editor-probe");

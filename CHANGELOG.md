@@ -17,7 +17,7 @@ The seven packages over CONTEXT 0.0.20 and the kit 0.0.83.
 - `@noldova/code.editor.diff.angular`: while either text is empty, as for a new or a deleted file, no line and no character has an added or removed background. The edge stripe, the line number's color and the header's count stay. A file that gets its first lines or loses its last one follows the same rule, and a diff of two texts that both have lines draws as before (#173).
 - `@noldova/code.editor.diff.angular`: the two sides of a side-by-side diff scroll sideways together, by wheel, trackpad, scrollbar or a caret moved past the edge. A shorter side shows empty space rather than stopping the other, and a fold's "Show n unchanged lines" label stays in view (#163).
 - `@noldova/code.editor.diff.angular`: the unchanged-lines band and the hatched filler run unbroken across the gutter, and the filler's stripes also draw in forced colors (#163).
-- `@noldova/code.editor.angular`: the editor's new `sidewaysScroll` output gives the sideways scroll position after a scroll that moves it, and its new `scrollSidewaysTo(left)` method scrolls the view there, widening its scroll range when its own lines are too short (#163).
+- `@noldova/code.editor.angular`: the editor's new `sidewaysScroll` output gives the sideways scroll position after a scroll that moves it, and its new `scrollSidewaysTo(left)` method scrolls the view there. Its new `ownSidewaysRange` says how far its own lines scroll, and the new `sidewaysRange` input sets how far it scrolls at the least, over empty space (#163).
 
 ## 0.0.8
 

@@ -15,6 +15,8 @@ export class DiffValues {
   public static readonly macPlatform: string = "Mac";
   public static readonly mutedText: string = "var(--nol-text-muted)";
   public static readonly foldBackground: string = "var(--nol-code-header)";
+  public static readonly before: string = "::before";
+  public static readonly stripes: string = "repeating-linear-gradient";
   public static readonly addedNumberToken: string = "--nol-added-number";
   public static readonly addedNumberValue: string = "var(--nol-added-number)";
   public static readonly noValue: string = "initial";
