@@ -74,6 +74,7 @@ export class CodeEditorComponent {
   private readonly textInput: Signal<ElementRef<HTMLTextAreaElement>> = viewChild.required<ElementRef<HTMLTextAreaElement>>("input");
   private readonly probe: Signal<ElementRef<HTMLSpanElement>> = viewChild.required<ElementRef<HTMLSpanElement>>("probe");
   private readonly sizer: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("sizer");
+  private readonly lines: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("lines");
   private readonly findBar: Signal<FindBarComponent | undefined> = viewChild(FindBarComponent);
   private readonly registries: EditorRegistries = new EditorRegistries(inject(CodeEditorRegistries).registries);
   private readonly conditions: ConditionValues = new ConditionValues(this.registries.conditions);
@@ -91,6 +92,8 @@ export class CodeEditorComponent {
   private readonly viewportHeight: WritableSignal<number> = signal<number>(0);
   private readonly scrollLeft: WritableSignal<number> = signal<number>(0);
   private readonly viewportWidth: WritableSignal<number> = signal<number>(0);
+  private readonly ownRange: WritableSignal<number> = signal<number>(0);
+  private followed: number | null = null;
   private stopDrag: (() => void) | null = null;
   private blockInset: number = 0;
   private readonly keys: KeyScope = inject(KeyScope);
@@ -105,8 +108,10 @@ export class CodeEditorComponent {
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
   public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
+  public readonly sidewaysRange: InputSignal<number> = input<number>(0);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
+  public readonly sidewaysScroll: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
   public readonly barAction: OutputEmitterRef<CodeBarActionEvent> = output<CodeBarActionEvent>();
   public readonly gutterAction: OutputEmitterRef<CodeGutterActionEvent> = output<CodeGutterActionEvent>();
@@ -182,6 +187,7 @@ export class CodeEditorComponent {
 
     return Object.isNull(row) ? 0 : row.line + (this.viewEndRows() === 0 ? 1 : 0);
   });
+  public readonly ownSidewaysRange: Signal<number> = this.ownRange.asReadonly();
   private readonly highlightEnd: Signal<number> = computed(() => this.viewEnd() + Resources.highlightAheadLines);
   protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
@@ -298,6 +304,23 @@ export class CodeEditorComponent {
       untracked(() => this.resync());
     });
     afterRenderEffect(() => {
+      const measure: TextMeasure | null = this.measure();
+      this.digits();
+      this.marked();
+      this.paired();
+      this.foldable();
+      this.actionStrip();
+      this.rows();
+      const width: number = this.viewportWidth();
+      if (Object.isNull(measure) || width === 0)
+        return;
+      untracked(() => this.measureText(measure.inset, width));
+    });
+    afterRenderEffect(() => {
+      this.sidewaysRange();
+      untracked(() => this.follow());
+    });
+    afterRenderEffect(() => {
       if (!this.textOnly())
         return;
       this.rows();
@@ -358,6 +381,11 @@ export class CodeEditorComponent {
     this.top.set(shown);
   }
 
+  public scrollSidewaysTo(left: number): void {
+    this.followed = Math.max(0, left);
+    this.follow();
+  }
+
   protected onAction(bar: CodeBar, action: CodeBarAction): void {
     this.barAction.emit(new CodeBarActionEvent(bar, action));
   }
@@ -390,8 +418,12 @@ export class CodeEditorComponent {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
-    this.scrollLeft.set(scroller.scrollLeft);
     this.scrollChange.emit(this.top());
+    if (scroller.scrollLeft !== this.scrollLeft()) {
+      this.followed = null;
+      this.scrollLeft.set(scroller.scrollLeft);
+      this.sidewaysScroll.emit(scroller.scrollLeft);
+    }
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
@@ -821,6 +853,32 @@ export class CodeEditorComponent {
 
   private measureWidth(scroller: HTMLDivElement): void {
     this.wide.set(scroller.scrollWidth > scroller.clientWidth);
+  }
+
+  private measureText(inset: number, width: number): void {
+    const sizer: HTMLDivElement = this.sizer().nativeElement;
+    const content: HTMLDivElement = this.content().nativeElement;
+    const start: number = content.getBoundingClientRect().left - sizer.getBoundingClientRect().left + inset;
+    sizer.style.setProperty(Resources.textStartProperty, `${start}px`);
+    const end: number = Number.parseFloat(getComputedStyle(content).paddingInlineEnd);
+    this.ownRange.set(Math.max(0, start + this.longestLine() + end - width));
+  }
+
+  private longestLine(): number {
+    let longest: number = 0;
+    for (const { firstElementChild: first, lastElementChild: last } of this.lines().nativeElement.children)
+      if (!Object.isNull(first) && !Object.isNull(last))
+        longest = Math.max(longest, last.getBoundingClientRect().right - first.getBoundingClientRect().left);
+
+    return longest;
+  }
+
+  private follow(): void {
+    if (Object.isNull(this.followed))
+      return;
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    scroller.scrollLeft = this.followed;
+    this.scrollLeft.set(scroller.scrollLeft);
   }
 
   private measureViewport(scroller: HTMLDivElement): void {

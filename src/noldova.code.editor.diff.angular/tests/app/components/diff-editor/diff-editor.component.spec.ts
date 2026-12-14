@@ -14,7 +14,7 @@ import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, Edi
 import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { DiffSide } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
-import { describe, expect, it, type MockInstance, vi } from "vitest";
+import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
 import { DiffEditorComponent } from "../../../../src/app/components/diff-editor/diff-editor.component.ts";
@@ -28,6 +28,7 @@ import { DiffEditorRegistries } from "../../../../src/app/services/diff-editor-r
 import { DiffEditorSettings } from "../../../../src/app/services/diff-editor-settings.ts";
 import { DiffWorker } from "../../../../src/app/services/diff-worker.ts";
 import { Resources } from "../../../../src/resources.ts";
+import { BandReach } from "../../../fixtures/band-reach.fixture.ts";
 import { BarPlace } from "../../../fixtures/bar-place.fixture.ts";
 import { ChangeBars } from "../../../fixtures/change-bars.fixture.ts";
 import { CommentTokenizer } from "../../../fixtures/comment-tokenizer.fixture.ts";
@@ -43,6 +44,7 @@ import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RemovedChainTokenizer } from "../../../fixtures/removed-chain-tokenizer.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
+import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 
 describe(DiffEditorComponent.name, () => {
@@ -69,7 +71,7 @@ describe(DiffEditorComponent.name, () => {
     expect(getComputedStyle(view.one(addedRow, DiffSelectors.paint)).backgroundColor).toBe(PageStyle.paintOf(Resources.addedBackground, right));
     expect(PageStyle.rem(view.one(removedRow, DiffSelectors.paint).getBoundingClientRect().height - removedRow.getBoundingClientRect().height)).toBe(0);
     expect(PageStyle.rem(view.one(removedRow, DiffSelectors.paint).getBoundingClientRect().width - removedRow.getBoundingClientRect().width)).toBe(0);
-    expect(getComputedStyle(view.all(left, DiffSelectors.row)[2] ?? left).backgroundImage).toContain("repeating-linear-gradient");
+    expect(getComputedStyle(view.all(left, DiffSelectors.row)[2] ?? left, DiffValues.before).backgroundImage).toContain(DiffValues.stripes);
     const removedGutter: HTMLElement = view.all(left, DiffSelectors.lineNumber)[1] ?? left;
     const addedGutter: HTMLElement = view.all(right, DiffSelectors.lineNumber)[1] ?? right;
     expect(getComputedStyle(view.one(removedGutter, DiffSelectors.sign)).color).toBe(PageStyle.colorOf(StyleColor.Text, Resources.removedColor, left));
@@ -100,6 +102,40 @@ describe(DiffEditorComponent.name, () => {
     expect([view.numberColor(0, 1), view.numberColor(1, 1), view.numberColor(1, 2), view.numberColor(0, 0) === removed, view.numberColor(1, 0) === added])
       .toEqual([removed, added, added, false, false]);
     expect(view.all(view.host, DiffSelectors.sign).map(t => getComputedStyle(t).display)).toEqual(view.all(view.host, DiffSelectors.sign).map(() => "none"));
+  });
+
+  it("draws the unchanged-lines band and the hatched filler unbroken from the pane's start edge to its end, across the gutter's padding, in Light, Dark and forced colors", async () => {
+    const root: HTMLElement = document.documentElement;
+    onTestFinished(() => root.removeAttribute(ThemeMode.attribute));
+    const before: readonly string[] = DiffFixture.lines(40);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), [...before.slice(0, 20), "new 0", "new 1", ...before.slice(20)].join("\n"), DiffLayout.SideBySide);
+    const fold: number = view.kinds(0).indexOf(RowKind.Fold);
+    const spacer: number = view.kinds(0).indexOf(RowKind.Spacer);
+    const reaches: () => readonly BandReach[] = (): readonly BandReach[] => [view.bandReach(0, fold), view.bandReach(1, fold), view.bandReach(0, spacer)];
+    const expected: () => readonly BandReach[] = (): readonly BandReach[] => {
+      const band: string = PageStyle.paintOf(DiffValues.foldBackground, view.pane(0));
+      const clear: string = PageStyle.paintOf("transparent", view.pane(0));
+
+      return [new BandReach(0, 0, 0, [band, band], false), new BandReach(0, 0, 0, [band, band], false), new BandReach(0, 0, 0, [clear, clear], true)];
+    };
+    const drawn: unknown[] = [];
+    const wanted: unknown[] = [];
+    for (const mode of [ThemeMode.light, ThemeMode.dark]) {
+      root.setAttribute(ThemeMode.attribute, mode);
+      drawn.push(reaches());
+      wanted.push(expected());
+    }
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    try {
+      await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
+      drawn.push(reaches());
+      wanted.push(expected());
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
+
+    expect([fold, spacer > fold]).toEqual([0, true]);
+    expect(drawn).toEqual(wanted);
   });
 
   it("numbers an added line in the theme's added number color, the kit's by default, and in the added color where a theme gives none", async () => {
@@ -146,6 +182,95 @@ describe(DiffEditorComponent.name, () => {
     left.scrollTop = 20 * lineHeight;
     await DomWait.untilEventAsync("the right pane follows the left", right, DiffValues.scroll, () => right.scrollTop === left.scrollTop);
     expect(right.scrollTop).toBe(left.scrollTop);
+  });
+
+  it("scrolls the two sides sideways together, by scrollbar, wheel, trackpad or a caret moved past the edge, either way, widens a shorter side with empty space and keeps the unchanged-lines labels in view", async () => {
+    const before: readonly string[] = DiffFixture.lines(30);
+    const original: readonly string[] = before.map((t, i) => i === 3 ? `${t} ${"a".repeat(300)}` : t);
+    const modified: readonly string[] = before.map((t, i) => i === 5 ? `${t} ${"b".repeat(400)}` : t);
+    const view: DiffFixture = await DiffFixture.renderAsync(original.join("\n"), modified.join("\n"), DiffLayout.SideBySide);
+    const left: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
+    const right: HTMLElement = view.one(view.pane(1), DiffSelectors.scroller);
+    const labelOf: (pane: number) => number = (pane: number): number => view.one(view.pane(pane), DiffSelectors.foldLabel).getBoundingClientRect().left;
+    const leftLabel: number = labelOf(0);
+    const rightLabel: number = labelOf(1);
+    const together: (moved: HTMLElement, other: HTMLElement, what: string) => Promise<readonly number[]> = async (moved: HTMLElement, other: HTMLElement, what: string): Promise<readonly number[]> => {
+      await DomWait.untilEventAsync(what, other, DiffValues.scroll, () => moved.scrollLeft > 0 && other.scrollLeft === moved.scrollLeft);
+      await view.stableAsync();
+
+      return [PageStyle.rem(labelOf(0) - leftLabel), PageStyle.rem(labelOf(1) - rightLabel)];
+    };
+    const back: () => Promise<void> = async (): Promise<void> => {
+      right.scrollLeft = 0;
+      await DomWait.untilEventAsync("both sides scroll back", left, DiffValues.scroll, () => left.scrollLeft === 0 && right.scrollLeft === 0);
+    };
+    const moves: unknown[] = [];
+
+    right.scrollLeft = right.scrollWidth;
+    moves.push(await together(right, left, "the shorter left side follows the right's scrollbar to its end"), right.scrollLeft > left.scrollWidth - left.clientWidth - 1);
+    await back();
+    left.scrollLeft = 120;
+    moves.push(await together(left, right, "the right side follows the left's scrollbar"));
+    await back();
+    await userEvent.wheel(right, { delta: { x: 120 } });
+    moves.push(await together(right, left, "the left side follows a wheel on the right"));
+    await userEvent.wheel(left, { delta: { x: -60 } });
+    await DomWait.untilEventAsync("the right side follows a wheel back on the left", right, DiffValues.scroll, () => right.scrollLeft === left.scrollLeft && left.scrollLeft < 120);
+    moves.push(right.scrollLeft === left.scrollLeft);
+    await back();
+    for (const step of [8, 16, 24, 32])
+      await userEvent.wheel(left, { delta: { x: step } });
+    moves.push(await together(left, right, "the right side follows a trackpad's pan on the left"));
+    await back();
+    view.click(1, 5);
+    await userEvent.keyboard(DiffPresses.lineEnd);
+    moves.push(await together(right, left, "the left side follows the right's caret past its edge"));
+    await userEvent.keyboard(DiffPresses.lineStart);
+    await DomWait.untilEventAsync("both sides follow the caret back", left, DiffValues.scroll, () => left.scrollLeft === 0 && right.scrollLeft === 0);
+    view.click(0, 3);
+    await userEvent.keyboard(DiffPresses.lineEnd);
+    moves.push(await together(left, right, "the right side follows the left's caret past its edge"));
+
+    expect(moves).toEqual([[0, 0], true, [0, 0], [0, 0], true, [0, 0], [0, 0], [0, 0]]);
+  });
+
+  it("gives both sides the wider one's sideways range, so a wheel over a side whose lines all fit scrolls both, keeps them there when the diff widens, and takes them back once the long line is gone", async () => {
+    const before: readonly string[] = DiffFixture.lines(6);
+    const modified: readonly string[] = before.map((t, i) => i === 3 ? `${t} ${"b".repeat(400)}` : t);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), modified.join("\n"), DiffLayout.SideBySide);
+    const left: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
+    const right: HTMLElement = view.one(view.pane(1), DiffSelectors.scroller);
+    const ranges: () => readonly number[] = (): readonly number[] => [left, right].map(t => t.scrollWidth - t.clientWidth);
+    const first: readonly number[] = ranges();
+
+    await userEvent.wheel(left, { delta: { x: 500 } });
+    await DomWait.untilEventAsync("the long side follows a first wheel over the side that fits", right, DiffValues.scroll, () => left.scrollLeft === 500 && right.scrollLeft === 500);
+    view.host.style.width = "60rem";
+    await DomWait.untilAsync("the diff widens and both ranges shrink", () => ranges().every((t, i) => t < (first[i] ?? 0) - 100));
+    await view.stableAsync();
+    await NextTask.waitAsync();
+    const widened: readonly number[] = [left.scrollLeft, right.scrollLeft];
+    const wide: readonly number[] = ranges();
+    view.diff.modified.apply(new List<TextEdit>([new TextEdit(new TextRange(new TextPosition(3, 6), new TextPosition(3, 407)), "")]));
+    await DomWait.untilAsync("both sides scroll back with the long line gone", () => left.scrollLeft === 0 && right.scrollLeft === 0 && ranges().every(t => t === 0));
+
+    expect(first[1]).toBeGreaterThan(1000);
+    expect([Math.abs((first[0] ?? 0) - (first[1] ?? 0)) <= 1, Math.abs((wide[0] ?? 0) - (wide[1] ?? 0)) <= 1, widened]).toEqual([true, true, [500, 500]]);
+  });
+
+  it("shows the pointer cursor over the whole unchanged-lines band, from the pane's start edge to its end, since a click anywhere on it shows the lines", async () => {
+    const before: readonly string[] = DiffFixture.lines(40);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), [...before.slice(0, 20), "new 0", ...before.slice(20)].join("\n"), DiffLayout.SideBySide);
+    const cursors: (pane: number) => readonly string[] = (pane: number): readonly string[] => {
+      const scroller: HTMLElement = view.one(view.pane(pane), DiffSelectors.scroller);
+      const band: DOMRect = view.lineNumber(pane, view.kinds(pane).indexOf(RowKind.Fold)).getBoundingClientRect();
+      const start: number = scroller.getBoundingClientRect().left;
+
+      return [1, band.width - 2, band.width + 2, band.width + 20, scroller.clientWidth / 2, scroller.clientWidth - 2]
+        .map(t => getComputedStyle(document.elementFromPoint(start + t, band.top + band.height / 2) ?? document.body).cursor);
+    };
+
+    expect([cursors(0), cursors(1)]).toEqual(Array.from({ length: 2 }, () => Array.from({ length: 6 }, () => "pointer")));
   });
 
   it("shows inline the removed lines, highlighted, above the lines that replace them, and puts a click on them at the next line", async () => {

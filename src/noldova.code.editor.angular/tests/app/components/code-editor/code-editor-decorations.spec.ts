@@ -260,7 +260,11 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.rowGeometry()).toEqual(DecoratedFixture.stacked(6));
     expect(view.sizerHeight()).toBe(6 * ROW);
     expect(view.paints(".nol-code-editor-row", 2)).toEqual([RED]);
-    expect(getComputedStyle(view.at(".nol-code-editor-row", 0)).backgroundImage).toContain("repeating-linear-gradient");
+    expect(getComputedStyle(view.at(".nol-code-editor-row", 0), "::before").backgroundImage).toContain("repeating-linear-gradient");
+    expect(view.at(".nol-code-editor-row", 0).getBoundingClientRect().left + Number.parseFloat(getComputedStyle(view.at(".nol-code-editor-row", 0), "::before").left))
+      .toBeLessThan(view.at(".nol-code-editor-scroller", 0).getBoundingClientRect().left);
+    expect([getComputedStyle(view.at(".nol-code-editor-line-number", 0)).backgroundColor, getComputedStyle(view.at(".nol-code-editor-gutter", 0)).backgroundColor])
+      .toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
     expect(getComputedStyle(view.one(view.at(".nol-code-editor-line-number", 2), ".nol-code-editor-sign")).color).toBe(BLUE);
     expect(getComputedStyle(view.one(view.at(".nol-code-editor-line-number", 4), ".nol-code-editor-sign")).color)
       .toBe(getComputedStyle(view.at(".nol-code-editor-line-number", 4)).color);

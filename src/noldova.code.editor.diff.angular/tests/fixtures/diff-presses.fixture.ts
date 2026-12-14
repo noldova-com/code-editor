@@ -19,4 +19,6 @@ export class DiffPresses {
   public static readonly sequenceKey: string = "ctrl+k ctrl+n";
   public static readonly sequencePress: string = "{Control>}k{/Control}{Control>}n{/Control}";
   public static readonly arrowDown: string = "ArrowDown";
+  public static readonly lineEnd: string = "{End}";
+  public static readonly lineStart: string = "{Home}";
 }
