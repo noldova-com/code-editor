@@ -4,6 +4,19 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.11
+
+The seven packages over CONTEXT 0.0.20, the kit 0.0.86 and `@noldova/diff` 0.0.3.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.86 or later as their peer, in place of 0.0.85 (#188).
+
+**Changed:**
+
+- `@noldova/code.editor.diff`: the rule that pairs a reworked block's alike lines is now `LineMatcher` of `@noldova/diff` 0.0.3, so another package can pair lines as the diff view does. The pairs are the same as in 0.0.10 (#194).
+- `@noldova/code.editor.diff` and `@noldova/code.editor.merge` depend on `@noldova/diff` 0.0.3, in place of 0.0.2 (#194).
+
 ## 0.0.10
 
 The seven packages over CONTEXT 0.0.20 and the kit 0.0.85.
