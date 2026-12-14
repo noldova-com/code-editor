@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@noldova/code.editor": "__VERSION__",
-    "@noldova/diff": "0.0.3"
+    "@noldova/diff": "0.0.4"
   },
   "peerDependencies": {
     "@noldova/context.collections": ">=0.0.20 <0.1.0",
