@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { TextRange } from "@noldova/code.editor";
+import type { DiffSpan, TextRange } from "@noldova/code.editor";
 import { type CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, type ICodeDecorations,
   type ICodeNumbering, LineIndex } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
@@ -29,6 +29,7 @@ export class DiffLayer implements ICodeDecorations {
   private readonly sign: string;
   private readonly number: string;
   private readonly edge: string;
+  private readonly spaced: boolean;
 
   public constructor(diff: DocumentDiff, side: DiffSide, rows: IReadOnlyList<CodeInsertedRows> | null = null, numbering: ICodeNumbering | null = null,
     marks: DiffMarks = DiffMarks.none) {
@@ -45,6 +46,7 @@ export class DiffLayer implements ICodeDecorations {
     this.sign = original ? Resources.removedSign : Resources.addedSign;
     this.number = original ? Resources.removedColor : Resources.addedNumber;
     this.edge = original ? Resources.removedEdge : Resources.addedEdge;
+    this.spaced = Object.isNull(rows);
     this.rows = rows ?? this.spacers();
   }
 
@@ -86,24 +88,35 @@ export class DiffLayer implements ICodeDecorations {
   }
 
   private markerOf(change: LineChange, line: number): CodeGutterMarker {
-    const actions: CodeGutterActions | null = line === change.startOf(this.side) ? this.marks.actionsAt(change, this.side) : null;
+    const actions: CodeGutterActions | null = line === change.startOf(this.side) && !this.startsBlank(change) ? this.marks.actionsAt(change, this.side) : null;
     return new CodeGutterMarker(line, this.sign, this.number, this.edge, true, actions, Object.isNull(actions) ? this.marks.groupOf(change) : null);
   }
 
   private spacers(): IReadOnlyList<CodeInsertedRows> {
-    const side: DiffSide = this.side;
-    const other: DiffSide = side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
+    const original: boolean = this.side === DiffSide.Original;
 
     return this.diff.changes
-      .where(t => t.endOf(other) - t.startOf(other) > t.endOf(side) - t.startOf(side))
-      .select((t): CodeInsertedRows => new CodeSpacer(t.endOf(side), t.endOf(other) - t.startOf(other) - (t.endOf(side) - t.startOf(side)), null, null, null,
-        t.endOf(side) === t.startOf(side) ? this.spacerMarkerOf(t) : null))
+      .selectMany(change => change.sections.selectMany(t => {
+        const start: number = original ? t.originalStart : t.modifiedStart;
+        const end: number = original ? t.originalEnd : t.modifiedEnd;
+        const missing: number = (t.originalEnd - t.originalStart - (t.modifiedEnd - t.modifiedStart)) * (original ? -1 : 1);
+
+        return missing > 0 ? [new CodeSpacer(end, missing, null, null, null, this.spacerMarkerOf(change, start === end))] : [];
+      }))
       .toList();
   }
 
-  private spacerMarkerOf(change: LineChange): CodeGutterMarker | null {
-    const actions: CodeGutterActions | null = this.marks.actionsAt(change, this.side);
+  private startsBlank(change: LineChange): boolean {
+    const first: DiffSpan = change.sections.first();
 
-    return Object.isNull(actions) ? null : new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.number, null, false, actions);
+    return this.spaced && (this.side === DiffSide.Original ? first.originalStart === first.originalEnd : first.modifiedStart === first.modifiedEnd);
+  }
+
+  private spacerMarkerOf(change: LineChange, first: boolean): CodeGutterMarker | null {
+    const actions: CodeGutterActions | null = first ? this.marks.actionsAt(change, this.side) : null;
+    const group: CodeGutterActions | null = this.marks.groupOf(change);
+
+    return Object.isNull(group) ? null
+      : new CodeGutterMarker(change.startOf(this.side), Resources.empty, this.number, null, false, actions, Object.isNull(actions) ? group : null);
   }
 }

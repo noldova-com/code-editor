@@ -7,8 +7,9 @@
  */
 
 import { type DiffSpan, Required } from "@noldova/code.editor";
-import { Enumerable, type IReadOnlyList } from "@noldova/context.collections";
+import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
 
+import { LineAnchor } from "../models/line-anchor.js";
 import { LineChange } from "../models/line-change.js";
 import { Resources } from "../resources.js";
 
@@ -31,10 +32,20 @@ export class LineChangeCodec {
   }
 
   public static decode(values: Int32Array): IReadOnlyList<LineChange> {
-    return Enumerable.from(values)
-      .chunk(LineChangeCodec.width)
-      .select((t, i) => new LineChange(i, Required.at(t, Resources.originalStartOffset), Required.at(t, Resources.originalEndOffset),
-        Required.at(t, Resources.modifiedStartOffset), Required.at(t, Resources.modifiedEndOffset)))
-      .toList();
+    const changes: List<LineChange> = new List<LineChange>();
+    for (const value of Enumerable.from(values).chunk(LineChangeCodec.width).where(t => t.length === LineChangeCodec.width)) {
+      const originalStart: number = Required.at(value, Resources.originalStartOffset);
+      const originalEnd: number = Required.at(value, Resources.originalEndOffset);
+      const modifiedStart: number = Required.at(value, Resources.modifiedStartOffset);
+      const modifiedEnd: number = Required.at(value, Resources.modifiedEndOffset);
+      const last: LineChange | undefined = changes.lastOrDefault();
+      if (last?.originalEnd === originalStart && last.modifiedEnd === modifiedStart)
+        changes.set(last.index, new LineChange(last.index, last.originalStart, originalEnd, last.modifiedStart, modifiedEnd,
+          last.anchors.append(new LineAnchor(originalStart, modifiedStart)).toList()));
+      else
+        changes.add(new LineChange(changes.count(), originalStart, originalEnd, modifiedStart, modifiedEnd));
+    }
+
+    return changes;
   }
 }

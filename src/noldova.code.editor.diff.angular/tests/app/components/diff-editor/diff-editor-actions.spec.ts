@@ -152,6 +152,24 @@ describe("DiffEditorComponent's actions", () => {
       .toEqual(["1", "0", "1", "0", "1", "1", "0", "1"]);
   });
 
+  it("takes a change's blank rows at its start, in its middle and at its end into its actions: the buttons on its first blank row, shown by the pointer on any of its rows on either side, and the strip marked without a gap", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\ngone();\nlost();\nuse(name);\nold();\nread(file);\nlast();\nleft();\nz", "a\nuse(name, 2);\nread(file, 2);\nz", DiffLayout.SideBySide, null, undefined, { [DiffInputs.actions]: ACTIONS });
+    const sections: readonly unknown[] = view.diff.changes.selectMany(t => t.sections).select(t => [t.originalStart, t.originalEnd, t.modifiedStart, t.modifiedEnd]).toArray();
+    const labels: readonly unknown[] = view.actionLabels(1);
+    const shown: string[] = [];
+    for (const row of [1, 2, 3, 4, 5, 6, 7])
+      shown.push(await view.hoverAsync(1, row), await view.hoverAsync(0, row));
+    view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]));
+    await DomWait.untilAsync("the change takes the caret", () => view.fixture.componentInstance.currentIndex() === 0);
+    await view.stableAsync();
+    const clear: string = PageStyle.paintOf("transparent", view.pane(1));
+
+    expect([sections, labels]).toEqual([[[1, 3, 1, 1], [3, 5, 1, 2], [5, 8, 2, 3]],
+      [[], ["Stage change", "Revert change"], [], [], [], [], [], [], []]]);
+    expect(shown).toEqual(shown.map(() => "1"));
+    expect(view.stripMarks(1).map(t => t.edge !== clear)).toEqual([false, true, true, true, true, true, true, true, false]);
+  });
+
   it("shows the actions inline on each change's first row, a removed line's for a change that removes any, and emits a click with its change", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.Inline, null, undefined, { [DiffInputs.actions]: ACTIONS });
     const clicks: DiffActionEvent[] = [];

@@ -12,6 +12,7 @@ import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collectio
 import type { LineDiffInput } from "../models/line-diff-input.js";
 import { Resources } from "../resources.js";
 import { LineChangeCodec } from "./line-change-codec.js";
+import { LineMatcher } from "./line-matcher.js";
 
 export class LineDiffJob implements IBackgroundJob<LineDiffInput, Int32Array> {
   public readonly name: string;
@@ -24,7 +25,8 @@ export class LineDiffJob implements IBackgroundJob<LineDiffInput, Int32Array> {
 
   public *steps(input: LineDiffInput): Generator<void, Int32Array, void> {
     yield;
-    const ranges: IReadOnlyList<DiffSpan> = this.algorithm.lines(new List<string>(input.original), new List<string>(input.modified));
+    const ranges: IReadOnlyList<DiffSpan> = yield* LineMatcher.steps(input,
+      this.algorithm.lines(new List<string>(input.original), new List<string>(input.modified)));
     const count: number = ranges.count();
     const values: Int32Array = new Int32Array(count * LineChangeCodec.width);
     for (const start of Enumerable.range(0, Math.ceil(count / Resources.encodeSliceLength)).select(t => t * Resources.encodeSliceLength)) {

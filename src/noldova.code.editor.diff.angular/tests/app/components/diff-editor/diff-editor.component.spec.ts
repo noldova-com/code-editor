@@ -184,6 +184,21 @@ describe(DiffEditorComponent.name, () => {
     expect(right.scrollTop).toBe(left.scrollTop);
   });
 
+  it("lines up side by side the lines of a change that share most of their words, with filler rows where one side has more lines, and shows them inline as one block", async () => {
+    const original: string = "a\nconst name = read(b);\ngone();\nuse(name, size);\nz";
+    const modified: string = "a\nlog();\nflush();\nconst name = await read(b);\nuse(name, size, 2);\nz";
+    const view: DiffFixture = await DiffFixture.renderAsync(original, modified, DiffLayout.SideBySide);
+
+    expect(view.texts(0, DiffSelectors.line)).toEqual(["a", "", "", "const name = read(b);", "gone();", "use(name, size);", "z"]);
+    expect(view.texts(1, DiffSelectors.line)).toEqual(["a", "log();", "flush();", "const name = await read(b);", "", "use(name, size, 2);", "z"]);
+    expect(PageStyle.rem(view.box(0, DiffSelectors.line, 3).top - view.box(1, DiffSelectors.line, 3).top)).toBe(0);
+    expect(PageStyle.rem(view.box(0, DiffSelectors.line, 5).top - view.box(1, DiffSelectors.line, 5).top)).toBe(0);
+    expect(PageStyle.rem(view.box(0, DiffSelectors.line, 6).top - view.box(1, DiffSelectors.line, 6).top)).toBe(0);
+    const inline: DiffFixture = await DiffFixture.renderAsync(original, modified, DiffLayout.Inline);
+
+    expect(inline.texts(0, DiffSelectors.line)).toEqual(["a", "const name = read(b);", "gone();", "use(name, size);", "log();", "flush();", "const name = await read(b);", "use(name, size, 2);", "z"]);
+  });
+
   it("scrolls the two sides sideways together, by scrollbar, wheel, trackpad or a caret moved past the edge, either way, widens a shorter side with empty space and keeps the unchanged-lines labels in view", async () => {
     const before: readonly string[] = DiffFixture.lines(30);
     const original: readonly string[] = before.map((t, i) => i === 3 ? `${t} ${"a".repeat(300)}` : t);
