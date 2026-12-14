@@ -7,6 +7,7 @@ It edits nothing, has no DOM, and runs in a page, a worker or Node.
 
 ## The algorithm
 
+Lines of a change that share more than half of their words are its `anchors`, and its `sections` are the parts to line up beside each other.
 The diffs of lines and of words come from an `IDiffAlgorithm`, whose one call, `lines`, compares two sequences of texts. `DefaultDiffAlgorithm`, over `@noldova/diff`, is the default. A host can give its own algorithm to `DocumentDiff`.
 
 ## Where the diff runs

@@ -13,6 +13,6 @@ export class ManyAlgorithm implements IDiffAlgorithm {
   public readonly id: string = "many";
 
   public lines(): IReadOnlyList<DiffSpan> {
-    return Enumerable.range(0, 4097).select(t => new DiffSpan(t, t + 1, t, t + 1)).toList();
+    return Enumerable.range(0, 4097).select(t => new DiffSpan(2 * t, 2 * t + 1, 2 * t, 2 * t + 1)).toList();
   }
 }

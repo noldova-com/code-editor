@@ -64,6 +64,69 @@ export declare class ChangeRanges {
 }
 
 /**
+ * Two lines of a changed block that belong together, one on each side: the
+ * same line with some of its words changed. A view lines them up.
+ *
+ * @example
+ * ```ts
+ * import { LineAnchor } from "@noldova/code.editor.diff";
+ *
+ * new LineAnchor(4, 6).modified; // 6
+ * ```
+ */
+export declare class LineAnchor {
+  /**
+   * The original line, zero-based.
+   */
+  readonly original: number;
+  /**
+   * The modified line, zero-based.
+   */
+  readonly modified: number;
+  /**
+   * Creates an anchor. The values are stored as given, not checked.
+   *
+   * @param original The original line, zero-based.
+   * @param modified The modified line, zero-based.
+   * @example
+   * ```ts
+   * import { LineAnchor } from "@noldova/code.editor.diff";
+   *
+   * new LineAnchor(4, 6).original; // 4
+   * ```
+   */
+  constructor(original: number, modified: number);
+  /**
+   * Gives the anchor's line on one side.
+   *
+   * @param side The side to read.
+   * @returns The original line for {@link DiffSide.Original}, otherwise the
+   * modified line.
+   * @example
+   * ```ts
+   * import { DiffSide, LineAnchor } from "@noldova/code.editor.diff";
+   *
+   * new LineAnchor(4, 6).on(DiffSide.Modified); // 6
+   * ```
+   */
+  on(side: DiffSide): number;
+  /**
+   * Gives the anchor with its line on one side moved.
+   *
+   * @param lines The lines to move it by, negative to move it up.
+   * @param side The side whose line moves.
+   * @returns The moved anchor; this one stays as it is.
+   * @example
+   * ```ts
+   * import { DiffSide, LineAnchor } from "@noldova/code.editor.diff";
+   *
+   * new LineAnchor(4, 6).movedBy(2, DiffSide.Original).original; // 6
+   * ```
+   */
+  movedBy(lines: number, side: DiffSide): LineAnchor;
+}
+
+/**
  * One changed block of lines between an original and a modified document.
  *
  * @remarks
@@ -93,6 +156,11 @@ export declare class LineChange {
    */
   readonly modifiedEnd: number;
   /**
+   * The block's lines that belong together, in order, apart from a pair at the
+   * start of both sides; none when the block's lines simply face each other.
+   */
+  readonly anchors: IReadOnlyList<LineAnchor>;
+  /**
    * Creates a line change. The values are stored as given, not checked.
    *
    * @param index The change's zero-based position in its list.
@@ -100,6 +168,8 @@ export declare class LineChange {
    * @param originalEnd The original end line, exclusive.
    * @param modifiedStart The first modified line, zero-based.
    * @param modifiedEnd The modified end line, exclusive.
+   * @param anchors The lines that belong together, in order on both sides and
+   * inside the block; none by default.
    * @example
    * ```ts
    * import { LineChange } from "@noldova/code.editor.diff";
@@ -109,7 +179,7 @@ export declare class LineChange {
    * change.modifiedLength; // 3
    * ```
    */
-  constructor(index: number, originalStart: number, originalEnd: number, modifiedStart: number, modifiedEnd: number);
+  constructor(index: number, originalStart: number, originalEnd: number, modifiedStart: number, modifiedEnd: number, anchors?: IReadOnlyList<LineAnchor>);
   /**
    * The number of original lines in the block; zero for a pure insertion.
    */
@@ -118,6 +188,12 @@ export declare class LineChange {
    * The number of modified lines in the block; zero for a pure removal.
    */
   get modifiedLength(): number;
+  /**
+   * The block split before each of its {@link LineChange.anchors}, in order,
+   * the whole block when it has none. A view that shows the sides beside each
+   * other fills up the shorter side of each section, so the anchors line up.
+   */
+  get sections(): IReadOnlyList<DiffSpan>;
   /**
    * Gives the block's first line on one side.
    *
@@ -253,7 +329,8 @@ export declare class LineChangeCodec {
    * @param values Four values per change; trailing values short of a full
    * change are ignored.
    * @returns The changes in their packed order, each indexed by its place in
-   * the result.
+   * the result. Ranges that touch on both sides are the sections of one
+   * change, and each section after its first starts with an anchor.
    * @example
    * ```ts
    * import { LineChangeCodec } from "@noldova/code.editor.diff";
@@ -711,8 +788,12 @@ export declare class DiffContribution implements IEditorContribution {
  * copy.
  *
  * @remarks
- * Its steps yield before the diff and between slices of the packing; the
- * algorithm's `lines` call itself is one step. A worker script serves it by
+ * It then joins changes that only a few characters, such as a lone brace, keep
+ * apart, and finds the {@link LineChange.anchors} of each change of up to
+ * 40,000 pairs of lines: lines that share more than half of their words. Its
+ * steps yield before the diff, for each line of a change it matches and
+ * between slices of the packing; the algorithm's `lines` call itself is one
+ * step. A worker script serves it by
  * its name; the diff editor package's worker serves the default algorithm's.
  *
  * @example

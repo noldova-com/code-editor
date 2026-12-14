@@ -81,13 +81,15 @@ export class DiffLayer implements ICodeDecorations {
   }
 
   private spacers(): IReadOnlyList<CodeInsertedRows> {
-    const side: DiffSide = this.side;
-    const other: DiffSide = side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
+    const original: boolean = this.side === DiffSide.Original;
 
     return this.diff.changes
-      .where(t => t.endOf(other) - t.startOf(other) > t.endOf(side) - t.startOf(side))
-      .select((t): CodeInsertedRows => new CodeSpacer(t.endOf(side), t.endOf(other) - t.startOf(other) - (t.endOf(side) - t.startOf(side)), null, null, null,
-        t.endOf(side) === t.startOf(side) ? this.spacerMarkerOf(t) : null))
+      .selectMany(change => change.sections.selectMany(t => {
+        const end: number = original ? t.originalEnd : t.modifiedEnd;
+        const missing: number = (t.originalEnd - t.originalStart - (t.modifiedEnd - t.modifiedStart)) * (original ? -1 : 1);
+
+        return missing > 0 ? [new CodeSpacer(end, missing, null, null, null, change.endOf(this.side) === change.startOf(this.side) ? this.spacerMarkerOf(change) : null)] : [];
+      }))
       .toList();
   }
 

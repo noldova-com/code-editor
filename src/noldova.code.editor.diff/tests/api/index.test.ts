@@ -14,7 +14,7 @@ import * as api from "@noldova/code.editor.diff";
 export class CodeEditorDiffApiTests {
   @TestMethod
   public exportsTheCompleteCatalog(): void {
-    const exportNames: readonly string[] = ["ChangeRanges", "DefaultDiffAlgorithm", "DiffContribution", "DiffSide", "DiffWorkerHost", "DocumentDiff", "LineChange", "LineChangeCodec", "LineDiffInput",
+    const exportNames: readonly string[] = ["ChangeRanges", "DefaultDiffAlgorithm", "DiffContribution", "DiffSide", "DiffWorkerHost", "DocumentDiff", "LineAnchor", "LineChange", "LineChangeCodec", "LineDiffInput",
       "LineDiffJob", "MissingSideNotEmptyException", "UnchangedRegion"];
 
     Assert.areEqual(exportNames.join(","), Object.keys(api).sort().join(","));

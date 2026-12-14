@@ -12,6 +12,7 @@ import type { AppliedEdit, TextChange } from "@noldova/code.editor";
 import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { DiffSide } from "../enums/diff-side.js";
+import type { LineAnchor } from "../models/line-anchor.js";
 import { LineChange } from "../models/line-change.js";
 
 export class ChangeMapper {
@@ -20,7 +21,7 @@ export class ChangeMapper {
       .orderByDescending(t => t.oldRange.start, (a, b) => a.compareTo(b))
       .aggregate(changes, (total, edit) => ChangeMapper.throughEdit(total, edit, side));
 
-    return mapped.select((t, i) => new LineChange(i, t.originalStart, t.originalEnd, t.modifiedStart, t.modifiedEnd)).toList();
+    return mapped.select((t, i) => new LineChange(i, t.originalStart, t.originalEnd, t.modifiedStart, t.modifiedEnd, t.anchors)).toList();
   }
 
   private static throughEdit(changes: IReadOnlyList<LineChange>, edit: AppliedEdit, side: DiffSide): IReadOnlyList<LineChange> {
@@ -36,10 +37,12 @@ export class ChangeMapper {
       rest.removeAll(t => touching.contains(t));
       touching = ChangeMapper.overlapping(rest, merged);
     }
-    const grown: LineChange = ChangeMapper.make(side, merged.startOf(side), merged.endOf(side) + delta, merged.startOf(other), merged.endOf(other));
+    const grown: LineChange = ChangeMapper.make(side, merged.startOf(side), merged.endOf(side) + delta, merged.startOf(other), merged.endOf(other),
+      merged.anchors.where(t => delta === 0 || t.on(side) <= start || t.on(side) >= end).select(t => t.on(side) < end ? t : t.movedBy(delta, side)).toList());
 
     return rest
-      .select(t => t.startOf(side) >= end ? ChangeMapper.make(side, t.startOf(side) + delta, t.endOf(side) + delta, t.startOf(other), t.endOf(other)) : t)
+      .select(t => t.startOf(side) >= end ? ChangeMapper.make(side, t.startOf(side) + delta, t.endOf(side) + delta, t.startOf(other), t.endOf(other),
+        t.anchors.select(anchor => anchor.movedBy(delta, side)).toList()) : t)
       .append(grown)
       .orderBy(t => t.startOf(side))
       .thenBy(t => t.startOf(other))
@@ -74,10 +77,12 @@ export class ChangeMapper {
 
   private static union(a: LineChange, b: LineChange): LineChange {
     return new LineChange(0, Math.min(a.originalStart, b.originalStart), Math.max(a.originalEnd, b.originalEnd),
-      Math.min(a.modifiedStart, b.modifiedStart), Math.max(a.modifiedEnd, b.modifiedEnd));
+      Math.min(a.modifiedStart, b.modifiedStart), Math.max(a.modifiedEnd, b.modifiedEnd),
+      a.anchors.concat(b.anchors).orderBy(t => t.original).thenBy(t => t.modified).toList());
   }
 
-  private static make(side: DiffSide, start: number, end: number, otherStart: number, otherEnd: number): LineChange {
-    return side === DiffSide.Original ? new LineChange(0, start, end, otherStart, otherEnd) : new LineChange(0, otherStart, otherEnd, start, end);
+  private static make(side: DiffSide, start: number, end: number, otherStart: number, otherEnd: number,
+    anchors: IReadOnlyList<LineAnchor> = new List<LineAnchor>()): LineChange {
+    return side === DiffSide.Original ? new LineChange(0, start, end, otherStart, otherEnd, anchors) : new LineChange(0, otherStart, otherEnd, start, end, anchors);
   }
 }

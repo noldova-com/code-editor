@@ -31,7 +31,7 @@ export class LineDiffJobTests {
     const many: DrivenSteps = new DrivenSteps(new LineDiffJob(new ManyAlgorithm()).steps(new LineDiffInput([], [])));
     const empty: DrivenSteps = new DrivenSteps(new LineDiffJob(new DefaultDiffAlgorithm()).steps(new LineDiffInput(["a"], ["a"])));
 
-    Expect.same([3, 4097, 4096, 4097], [many.count, LineChangeCodec.decode(many.output).count(), many.output.at(-4), many.output.at(-1)]);
+    Expect.same([3, 4097, 8192, 8193], [many.count, LineChangeCodec.decode(many.output).count(), many.output.at(-4), many.output.at(-1)]);
     Expect.same([1, 0], [empty.count, empty.output.length]);
   }
 }
