@@ -4,6 +4,14 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.12
+
+The seven packages over CONTEXT 0.0.20, the kit 0.0.86 and `@noldova/diff` 0.0.4.
+
+**Changed:**
+
+- `@noldova/code.editor.diff` and `@noldova/code.editor.merge` depend on `@noldova/diff` 0.0.4, in place of 0.0.3. A diff view pairs a reworked block's alike lines as before, but where two ways to pair them are as good to within a billionth it can take the other one.
+
 ## 0.0.11
 
 The seven packages over CONTEXT 0.0.20, the kit 0.0.86 and `@noldova/diff` 0.0.3.
