@@ -788,13 +788,12 @@ export declare class DiffContribution implements IEditorContribution {
  * copy.
  *
  * @remarks
- * It then joins changes that only a few characters, such as a lone brace, keep
- * apart, and finds the {@link LineChange.anchors} of each change of up to
- * 40,000 pairs of lines: lines that share more than half of their words. Its
- * steps yield before the diff, for each line of a change it matches and
- * between slices of the packing; the algorithm's `lines` call itself is one
- * step. A worker script serves it by
- * its name; the diff editor package's worker serves the default algorithm's.
+ * It then finds the {@link LineChange.anchors} of each change of up to 40,000
+ * pairs of lines: lines that share more than half of their words. Its steps
+ * yield before the diff, for each line of a change it matches and between
+ * slices of the packing; the algorithm's `lines` call itself is one step. A
+ * worker script serves it by its name; the diff editor package's worker serves
+ * the default algorithm's.
  *
  * @example
  * ```ts

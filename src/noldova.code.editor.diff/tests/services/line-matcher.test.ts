@@ -42,11 +42,8 @@ export class LineMatcherTests {
   }
 
   @TestMethod
-  public async joinsTwoReplacedBlocksThatOnlyAFewCharactersKeepApart(): Promise<void> {
-    Expect.same(["0-6>0-7"], await LineMatcherTests.sectionsAsync("if (a) {\n  one();\n}\n\ntwo();\nthree();", "while (b) {\n  four();\n  five();\n}\n\nsix();\nseven();"));
-    Expect.same(["0-1>0-1", "2-3>2-3"], await LineMatcherTests.sectionsAsync("one();\n}\ntwo();", "four();\n}\nfive();"));
-    Expect.same(["0-2>0-2", "3-5>3-5"], await LineMatcherTests.sectionsAsync("one();\ntwo();\nkept();\nthree();\nfour();", "five();\nsix();\nkept();\nseven();\neight();"));
-    Expect.same(["0-0>0-4", "1-1>5-9"], await LineMatcherTests.sectionsAsync("}", "a();\nb();\nc();\nd();\n}\ne();\nf();\ng();\nh();"));
+  public async keepsAnUnchangedBraceOrBlankLineBetweenTwoReplacedBlocksUnchanged(): Promise<void> {
+    Expect.same(["0-2>0-3", "4-6>5-7"], await LineMatcherTests.sectionsAsync("if (a) {\n  one();\n}\n\ntwo();\nthree();", "while (b) {\n  four();\n  five();\n}\n\nsix();\nseven();"));
   }
 
   @TestMethod

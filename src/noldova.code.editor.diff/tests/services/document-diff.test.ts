@@ -29,7 +29,7 @@ export class DocumentDiffTests {
 
   @TestMethod
   public async findsTheChangedWordsOfAChangeOnEachSideAcrossItsLinesAndKeepsThemUntilTheNextChange(): Promise<void> {
-    using diff = await DocumentDiffTests.settledDiffAsync("x\nfoo bar\nif (baz)\nplain\na\nb\nq", "x\nfoo qux\nif (baz2)\nplain\nc\nq");
+    using diff = await DocumentDiffTests.settledDiffAsync("x\nfoo bar\nif (baz)\np\na\nb\nq", "x\nfoo qux\nif (baz2)\np\nc\nq");
     const first: LineChange = diff.changes.get(0);
     const second: LineChange = diff.changes.get(1);
     const firstRanges: ChangeRanges = diff.rangesOf(first);

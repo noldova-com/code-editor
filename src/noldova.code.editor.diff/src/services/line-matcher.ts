@@ -17,7 +17,7 @@ import { Resources } from "../resources.js";
 export class LineMatcher {
   public static *steps(input: LineDiffInput, changes: IReadOnlyList<DiffSpan>): Generator<void, IReadOnlyList<DiffSpan>, void> {
     const matched: List<DiffSpan> = new List<DiffSpan>();
-    for (const change of LineMatcher.withoutChanceMatches(input.original, changes)) {
+    for (const change of changes) {
       const rows: number = change.originalEnd - change.originalStart;
       const columns: number = change.modifiedEnd - change.modifiedStart;
       if (rows * columns <= 1 || rows * columns > Resources.matchedCellLimit)
@@ -27,35 +27,6 @@ export class LineMatcher {
     }
 
     return matched;
-  }
-
-  private static withoutChanceMatches(original: readonly string[], changes: IReadOnlyList<DiffSpan>): IReadOnlyList<DiffSpan> {
-    let joined: List<DiffSpan> = new List<DiffSpan>(changes);
-    let count: number;
-    do {
-      count = joined.count();
-      joined = joined.aggregate(new List<DiffSpan>(), (total, change) => {
-        const last: DiffSpan | undefined = total.lastOrDefault();
-        if (Object.isUndefined(last) || !LineMatcher.isChance(original, last, change))
-          total.add(change);
-        else
-          total.set(total.count() - 1, new DiffSpan(last.originalStart, change.originalEnd, last.modifiedStart, change.modifiedEnd));
-
-        return total;
-      });
-    } while (joined.count() < count);
-
-    return joined;
-  }
-
-  private static isChance(original: readonly string[], before: DiffSpan, after: DiffSpan): boolean {
-    const sizes: readonly number[] = [before.originalEnd - before.originalStart, before.modifiedEnd - before.modifiedStart,
-      after.originalEnd - after.originalStart, after.modifiedEnd - after.modifiedStart];
-    if (sizes.includes(0) || sizes.reduce((a, b) => a + b) < Resources.chanceMatchChangedLines || after.originalStart - before.originalEnd > Resources.chanceMatchLines)
-      return false;
-
-    return original.slice(before.originalEnd, after.originalStart).join(Resources.empty).replace(Resources.whitespacePattern, Resources.empty).length
-      <= Resources.chanceMatchLength;
   }
 
   private static *sections(input: LineDiffInput, change: DiffSpan, rows: number, columns: number): Generator<void, IReadOnlyList<DiffSpan>, void> {
