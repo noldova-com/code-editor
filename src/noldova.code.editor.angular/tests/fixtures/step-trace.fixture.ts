@@ -39,15 +39,11 @@ export class StepTrace {
     return trace;
   }
 
-  public static cpuOf(events: readonly TraceEvent[]): TraceCpu {
-    const thread: TraceEvent = StepTrace.markIn(events, StepTrace.MARK);
-    const start: TraceEvent = StepTrace.markIn(events, StepTrace.START);
-    const stop: TraceEvent = StepTrace.markIn(events, StepTrace.STOP);
-    const tasks: readonly TraceEvent[] = StepTrace.tasksOf(events, thread, stop);
-    const waited: readonly TraceEvent[] = tasks.filter(t => t.start <= stop.start && start.start <= t.start + StepTrace.wallOf(t));
+  public static readCpu(data: TraceData): TraceCpu {
+    const trace: StepTrace = new StepTrace();
+    trace.collect(data);
 
-    return new TraceCpu(tasks.reduce((longest, t) => Math.max(longest, StepTrace.timeOf(t)), 0) / StepTrace.MICROSECONDS,
-      waited.reduce((total, t) => total + StepTrace.timeOf(t), 0) / StepTrace.MICROSECONDS);
+    return StepTrace.cpuOf(trace.events);
   }
 
   public markStart(): void {
@@ -89,6 +85,17 @@ export class StepTrace {
         this.events.push(new TraceEvent(name, phase, Number(event["ts"]), StepTrace.numberOf(event["tdur"]), StepTrace.numberOf(event["dur"]),
           Number(event["pid"]), Number(event["tid"]), StepTrace.numberOf(event["tts"])));
     }
+  }
+
+  private static cpuOf(events: readonly TraceEvent[]): TraceCpu {
+    const thread: TraceEvent = StepTrace.markIn(events, StepTrace.MARK);
+    const start: TraceEvent = StepTrace.markIn(events, StepTrace.START);
+    const stop: TraceEvent = StepTrace.markIn(events, StepTrace.STOP);
+    const tasks: readonly TraceEvent[] = StepTrace.tasksOf(events, thread, stop);
+    const waited: readonly TraceEvent[] = tasks.filter(t => t.start <= stop.start && start.start <= t.start + StepTrace.wallOf(t));
+
+    return new TraceCpu(tasks.reduce((longest, t) => Math.max(longest, StepTrace.timeOf(t)), 0) / StepTrace.MICROSECONDS,
+      waited.reduce((total, t) => total + StepTrace.timeOf(t), 0) / StepTrace.MICROSECONDS);
   }
 
   private static tasksOf(events: readonly TraceEvent[], thread: TraceEvent, stop: TraceEvent): readonly TraceEvent[] {
