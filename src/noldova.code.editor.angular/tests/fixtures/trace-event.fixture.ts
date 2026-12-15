@@ -14,8 +14,9 @@ export class TraceEvent {
   public readonly wall: number | null;
   public readonly pid: number;
   public readonly tid: number;
+  public readonly threadTime: number | null;
 
-  public constructor(name: string, phase: string, start: number, cpu: number | null, wall: number | null, pid: number, tid: number) {
+  public constructor(name: string, phase: string, start: number, cpu: number | null, wall: number | null, pid: number, tid: number, threadTime: number | null = null) {
     this.name = name;
     this.phase = phase;
     this.start = start;
@@ -23,5 +24,6 @@ export class TraceEvent {
     this.wall = wall;
     this.pid = pid;
     this.tid = tid;
+    this.threadTime = threadTime;
   }
 }
