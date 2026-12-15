@@ -103,7 +103,11 @@ The plain first screen is held to its total time, not its longest task, since a 
 `code-text.budgets.ts` fails when the text view, at a height limit, takes over 100 ms times the factor to show the first screen of a 64 MiB text, or the screen a scroll to its end or back to its start reaches, when a scroll frame's work takes over 16 ms times the factor, or when a scroll blocks the page with a task over 50 ms times the factor, the code editor's limits.
 A task or a total time over its limit fails a budget only when the page's main thread also spent more than that limit on the CPU in it, as Chromium's trace reports, and a failure names both numbers: on GitHub's hosted runner a task can take hundreds of milliseconds while the page's main thread spends a few of them on the CPU (#86), a stall of the runner, not work of the editor.
 A total time's CPU time counts the tasks that ran while the step was timed, not the frame after it.
-A task the trace gives no CPU time, as it does for tasks of about a microsecond, counts its wall time, which its CPU time can't exceed, and a task that began after the step's end isn't the step's.
+A task the trace gives no CPU time, as it does for tasks of about a microsecond, counts its wall time, which its CPU time can't exceed.
+When Chromium splits a task into begin and end events, the reader pairs them on the page's main thread and uses the difference between their thread timestamps, falling back to elapsed time.
+A task that starts after the stop mark contributes nothing to the timed total, but a completed one that started by the final trace mark still counts toward the longest task.
+An unfinished task that starts after the stop mark is ignored.
+An unfinished task that starts at or before the stop mark fails the check because it could hide work in the step.
 The trace's CPU time reads wrong on GitHub's hosted macOS runners, 0.2 ms for a task that spent 120 ms on the CPU, so no budget on macOS may rely on it; `step-trace.budgets.ts` checks it only where the budgets are judged.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
 

@@ -22,6 +22,8 @@ export class StepTrace {
   private static readonly START: string = "nol-step-start";
   private static readonly STOP: string = "nol-step-stop";
   private static readonly COMPLETE: string = "X";
+  private static readonly BEGIN: string = "B";
+  private static readonly END: string = "E";
   private static readonly INSTANT: string = "I";
   private static readonly MICROSECONDS: number = 1000;
   private readonly events: TraceEvent[] = [];
@@ -35,6 +37,17 @@ export class StepTrace {
     await cdp().send("Tracing.start", { categories: StepTrace.CATEGORIES, transferMode: "ReportEvents" });
 
     return trace;
+  }
+
+  public static cpuOf(events: readonly TraceEvent[]): TraceCpu {
+    const thread: TraceEvent = StepTrace.markIn(events, StepTrace.MARK);
+    const start: TraceEvent = StepTrace.markIn(events, StepTrace.START);
+    const stop: TraceEvent = StepTrace.markIn(events, StepTrace.STOP);
+    const tasks: readonly TraceEvent[] = StepTrace.tasksOf(events, thread, stop);
+    const waited: readonly TraceEvent[] = tasks.filter(t => t.start <= stop.start && start.start <= t.start + StepTrace.wallOf(t));
+
+    return new TraceCpu(tasks.reduce((longest, t) => Math.max(longest, StepTrace.timeOf(t)), 0) / StepTrace.MICROSECONDS,
+      waited.reduce((total, t) => total + StepTrace.timeOf(t), 0) / StepTrace.MICROSECONDS);
   }
 
   public markStart(): void {
@@ -71,22 +84,35 @@ export class StepTrace {
       return;
     for (const event of data.value) {
       const name: string = String(event["name"]);
-      if (name === StepTrace.TASK || name === StepTrace.MARK || name === StepTrace.START || name === StepTrace.STOP)
-        this.events.push(new TraceEvent(name, String(event["ph"]), Number(event["ts"]), StepTrace.numberOf(event["tdur"]), StepTrace.numberOf(event["dur"]),
-          Number(event["pid"]), Number(event["tid"])));
+      const phase: string = String(event["ph"]);
+      if (phase === StepTrace.BEGIN || phase === StepTrace.END || name === StepTrace.TASK || name === StepTrace.MARK || name === StepTrace.START || name === StepTrace.STOP)
+        this.events.push(new TraceEvent(name, phase, Number(event["ts"]), StepTrace.numberOf(event["tdur"]), StepTrace.numberOf(event["dur"]),
+          Number(event["pid"]), Number(event["tid"]), StepTrace.numberOf(event["tts"])));
     }
   }
 
-  private static cpuOf(events: readonly TraceEvent[]): TraceCpu {
-    const thread: TraceEvent = StepTrace.markIn(events, StepTrace.MARK);
-    const start: TraceEvent = StepTrace.markIn(events, StepTrace.START);
-    const stop: TraceEvent = StepTrace.markIn(events, StepTrace.STOP);
-    const tasks: readonly TraceEvent[] = events.filter(t => t.name === StepTrace.TASK && t.pid === thread.pid && t.tid === thread.tid && t.phase !== StepTrace.INSTANT
-      && t.start <= thread.start);
-    const waited: readonly TraceEvent[] = tasks.filter(t => t.start <= stop.start && start.start <= t.start + StepTrace.wallOf(t));
+  private static tasksOf(events: readonly TraceEvent[], thread: TraceEvent, stop: TraceEvent): readonly TraceEvent[] {
+    const tasks: TraceEvent[] = [];
+    const pending: TraceEvent[] = [];
+    for (const event of events) {
+      if (event.pid !== thread.pid || event.tid !== thread.tid)
+        continue;
+      if (event.phase === StepTrace.BEGIN)
+        pending.push(event);
+      else if (event.phase === StepTrace.END) {
+        const begin: TraceEvent | undefined = pending.pop();
+        if (begin?.name !== StepTrace.TASK || begin.start > thread.start)
+          continue;
+        const cpu: number | null = Object.isNull(begin.threadTime) || Object.isNull(event.threadTime) ? null : event.threadTime - begin.threadTime;
+        tasks.push(new TraceEvent(begin.name, StepTrace.COMPLETE, begin.start, cpu, event.start - begin.start, begin.pid, begin.tid));
+      }
+      else if (event.name === StepTrace.TASK && event.phase !== StepTrace.INSTANT && event.start <= thread.start)
+        tasks.push(event);
+    }
+    if (pending.some(t => t.name === StepTrace.TASK && t.start <= stop.start))
+      throw new Error("A task of the page's main thread began before the step stopped but has no end in the trace.");
 
-    return new TraceCpu(tasks.reduce((longest, t) => Math.max(longest, StepTrace.timeOf(t)), 0) / StepTrace.MICROSECONDS,
-      waited.reduce((total, t) => total + StepTrace.timeOf(t), 0) / StepTrace.MICROSECONDS);
+    return tasks;
   }
 
   private static markIn(events: readonly TraceEvent[], name: string): TraceEvent {

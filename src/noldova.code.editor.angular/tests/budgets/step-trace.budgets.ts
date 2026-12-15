@@ -15,14 +15,72 @@ import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
 import type { StepMeasure } from "../fixtures/step-measure.fixture.ts";
 import { StepTrace } from "../fixtures/step-trace.fixture.ts";
 import type { TraceCpu } from "../fixtures/trace-cpu.fixture.ts";
+import { TraceEvent } from "../fixtures/trace-event.fixture.ts";
 
 const BUSY: number = 120;
 const SPIN: number = 50;
 const SPINS: number = 3;
 const LINES: number = 2000;
 const DISPATCHED: readonly string[] = ["copy", "keydown", "scroll"];
+const TASK: string = "ThreadControllerImpl::RunTask";
 
 describe("StepTrace", () => {
+  it("counts a split task once from its begin to its end", () => {
+    const cpu: TraceCpu = StepTrace.cpuOf([
+      new TraceEvent("nol-step-start", "R", 1000, null, null, 1, 2),
+      new TraceEvent(TASK, "B", 2000, null, null, 1, 2),
+      new TraceEvent(TASK, "E", 5000, null, null, 1, 2),
+      new TraceEvent("nol-step-stop", "R", 6000, null, null, 1, 2),
+      new TraceEvent("nol-step-trace", "R", 8000, null, null, 1, 2)
+    ]);
+
+    expect(cpu.longestTask).toBe(3);
+    expect(cpu.total).toBe(3);
+  });
+
+  it("leaves out a split task with no end when it began after the timed wait", () => {
+    const cpu: TraceCpu = StepTrace.cpuOf([
+      new TraceEvent("nol-step-start", "R", 1000, null, null, 1, 2),
+      new TraceEvent(TASK, "X", 2000, 2000, 3000, 1, 2),
+      new TraceEvent("nol-step-stop", "R", 6000, null, null, 1, 2),
+      new TraceEvent(TASK, "B", 7000, null, null, 1, 2),
+      new TraceEvent("nol-step-trace", "R", 8000, null, null, 1, 2)
+    ]);
+
+    expect(cpu.longestTask).toBe(2);
+    expect(cpu.total).toBe(2);
+  });
+
+  it("uses the split task's own thread clock across nested events and a stop mark", () => {
+    const cpu: TraceCpu = StepTrace.cpuOf([
+      new TraceEvent(TASK, "B", 1000, null, null, 1, 2, 300),
+      new TraceEvent("nol-step-start", "R", 2000, null, null, 1, 2),
+      new TraceEvent("nested", "B", 2500, null, null, 1, 2),
+      new TraceEvent("", "E", 3000, null, null, 1, 2),
+      new TraceEvent(TASK, "E", 3500, null, null, 1, 3),
+      new TraceEvent(TASK, "E", 4000, null, null, 2, 2),
+      new TraceEvent("nol-step-stop", "R", 4500, null, null, 1, 2),
+      new TraceEvent("", "E", 5000, null, null, 1, 2, 1800),
+      new TraceEvent(TASK, "B", 6000, null, null, 1, 2),
+      new TraceEvent("nol-step-trace", "R", 7000, null, null, 1, 2),
+      new TraceEvent(TASK, "E", 9000, null, null, 1, 2)
+    ]);
+
+    expect(cpu.longestTask).toBe(3);
+    expect(cpu.total).toBe(1.5);
+  });
+
+  it("rejects an unfinished split task that could hide work in the timed wait", () => {
+    const events: readonly TraceEvent[] = [
+      new TraceEvent("nol-step-start", "R", 1000, null, null, 1, 2),
+      new TraceEvent(TASK, "B", 2000, null, null, 1, 2),
+      new TraceEvent("nol-step-stop", "R", 3000, null, null, 1, 2),
+      new TraceEvent("nol-step-trace", "R", 4000, null, null, 1, 2)
+    ];
+
+    expect(() => StepTrace.cpuOf(events)).toThrow("has no end in the trace");
+  });
+
   it("measures the CPU time of the page's busiest main-thread task and the total of its tasks in the timed wait", async () => {
     const spinTask: BusyTask = await BusyTask.calibrateAsync(SPIN);
     const idle: StepTrace = await StepTrace.startAsync();
