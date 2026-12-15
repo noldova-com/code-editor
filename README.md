@@ -108,6 +108,7 @@ When Chromium splits a task into begin and end events, the reader pairs them on 
 A task that starts after the stop mark contributes nothing to the timed total, but a completed one that started by the final trace mark still counts toward the longest task.
 An unfinished task that starts after the stop mark is ignored.
 An unfinished task that starts at or before the stop mark fails the check because it could hide work in the step.
+After the final trace mark, a `MessageChannel` event lets the task that set the stop mark finish before the reader asks Chromium to end the trace.
 The trace's CPU time reads wrong on GitHub's hosted macOS runners, 0.2 ms for a task that spent 120 ms on the CPU, so no budget on macOS may rely on it; `step-trace.budgets.ts` checks it only where the budgets are judged.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
 

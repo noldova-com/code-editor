@@ -67,6 +67,15 @@ export class StepTrace {
     const complete: Promise<void> = new Promise<void>(resolve => {
       this.completed = resolve;
     });
+    await new Promise<void>(resolve => {
+      const channel: MessageChannel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
     await cdp().send("Tracing.end");
     await complete;
     this.collecting = false;

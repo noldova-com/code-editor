@@ -8,7 +8,8 @@
 
 import "@noldova/context.core";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { cdp } from "vitest/browser";
 
 import { BusyTask } from "../fixtures/busy-task.fixture.ts";
 import { LargeFileRun } from "../fixtures/large-file-run.fixture.ts";
@@ -24,6 +25,24 @@ const DISPATCHED: readonly string[] = ["copy", "keydown", "scroll"];
 const TASK: string = "ThreadControllerImpl::RunTask";
 
 describe("StepTrace", () => {
+  it("lets the stop mark's task finish before ending a trace that may split its tasks", async () => {
+    const trace: StepTrace = await StepTrace.startAsync();
+    const sent = vi.spyOn(cdp(), "send");
+    try {
+      trace.markStart();
+      trace.markStop();
+      const ending: Promise<TraceCpu> = trace.endAsync();
+      const duringStop: Promise<boolean> = new Promise(resolve => queueMicrotask(() => resolve(sent.mock.calls.some(t => t[0] === "Tracing.end"))));
+      await ending;
+
+      expect(await duringStop).toBe(false);
+      expect(sent).toHaveBeenCalledWith("Tracing.end");
+    }
+    finally {
+      sent.mockRestore();
+    }
+  });
+
   it("counts a split task once from its begin to its end", () => {
     const cpu: TraceCpu = StepTrace.readCpu({ value: [
       { name: "nol-step-start", ph: "R", ts: 1000, pid: 1, tid: 2 },
