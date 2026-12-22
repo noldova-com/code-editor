@@ -22,6 +22,8 @@ export class Resources {
   public static readonly wideLetter: string = "W";
   public static readonly measureTolerance: number = 0.01;
   public static readonly cellTextPattern: RegExp = /^[\x20-\x7e]*$/u;
+  public static readonly letterTextPattern: RegExp =
+    /^[\t\x20-\x7e\xa0-\u02ff\u0370-\u0482\u048a-\u052f\u2010-\u2027\u2190-\u25ff\u3000-\u3029\u3030-\u3098\u309b-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef]*$/u;
   public static readonly breakAfterPattern: RegExp = /\s/u;
   public static readonly lowSurrogatePattern: RegExp = /[\udc00-\udfff]/;
   public static readonly breakReachCells: number = 4;

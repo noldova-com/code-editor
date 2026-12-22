@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import type { DiffSpan, TextRange } from "@noldova/code.editor";
+import { type DiffSpan, Required, type TextRange } from "@noldova/code.editor";
 import { type CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, type ICodeDecorations,
   type ICodeNumbering, LineIndex } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
@@ -112,12 +112,10 @@ export class DiffLayer implements ICodeDecorations {
   }
 
   private rowsBeside(section: DiffSpan, missing: number): number {
-    if (Object.isNull(this.paired))
-      return missing;
     const original: boolean = this.side === DiffSide.Original;
     const end: number = original ? section.modifiedEnd : section.originalEnd;
 
-    return this.paired.rowsOf(original ? DiffSide.Modified : DiffSide.Original, end - missing, end);
+    return Required.value(this.paired).rowsOf(original ? DiffSide.Modified : DiffSide.Original, end - missing, end);
   }
 
   private startsBlank(change: LineChange): boolean {

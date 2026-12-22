@@ -15,8 +15,9 @@ export class TextMeasure {
   public readonly spaceWidth: number;
   public readonly inset: number;
   public readonly cellWidth: number | null;
+  public readonly tabSize: number;
   private readonly context: OffscreenCanvasRenderingContext2D;
-  private readonly tabSize: number;
+  private readonly letters: Map<string, number> = new Map<string, number>();
 
   public constructor(probe: HTMLElement, content: HTMLElement) {
     const style: CSSStyleDeclaration = getComputedStyle(probe);
@@ -32,6 +33,16 @@ export class TextMeasure {
 
   public x(text: string, column: number): number {
     return this.context.measureText(this.expand(text.slice(0, column))).width;
+  }
+
+  public letterWidth(letter: string): number {
+    const known: number | undefined = this.letters.get(letter);
+    if (!Object.isUndefined(known))
+      return known;
+    const width: number = this.context.measureText(letter).width;
+    this.letters.set(letter, width);
+
+    return width;
   }
 
   public columnAt(text: string, x: number): number {

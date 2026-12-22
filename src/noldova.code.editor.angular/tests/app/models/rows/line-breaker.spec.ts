@@ -48,6 +48,25 @@ describe("LineBreaker", () => {
     }
   });
 
+  it("breaks accents, Cyrillic, Chinese, Japanese, Korean and tabs where measuring the whole row would, though it adds up each letter's width", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const width: number = measure.spaceWidth * 24;
+    const breaker: LineBreaker = new LineBreaker(measure, width);
+    for (const text of ["é accented café words, again and again, over the whole line", "Длинная строка из многих слов, снова и снова, до самого конца", "漢字かな交じり文、".repeat(12), "한국어 문장입니다 ".repeat(10),
+      "\tif (first && second)\t{ return third.fourth(fifth); }\t// tail"]) {
+      const starts: readonly number[] = breaker.startsOf(text);
+
+      expect(starts.length, text).toBeGreaterThan(1);
+      starts.forEach((start, i) => {
+        const end: number = starts[i + 1] ?? text.length;
+        const fits: number = start + measure.columnWithin(text.slice(start), width);
+
+        expect(end, text).toBeLessThanOrEqual(fits);
+        expect(end === text.length || end === fits || /\s/u.test(text.charAt(end - 1)), `${text} at ${end} of ${fits}`).toBe(true);
+      });
+    }
+  });
+
   it("puts at least one whole character on each row of a view narrower than it", () => {
     const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
     const breaker: LineBreaker = new LineBreaker(measure, 1);

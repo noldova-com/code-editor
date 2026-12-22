@@ -8,6 +8,8 @@
 
 import "@noldova/context.core";
 
+import { Required } from "@noldova/code.editor";
+
 import { Resources } from "../../../resources.ts";
 import type { TextMeasure } from "../text-measure.ts";
 
@@ -27,32 +29,55 @@ export class LineBreaker {
   }
 
   public startsOf(text: string): readonly number[] {
-    const plain: boolean = this.cells > 0 && Resources.cellTextPattern.test(text);
-    let end: number = this.endOf(text, 0, plain);
+    const endOf: (start: number) => number = this.endFinderOf(text);
+    let end: number = endOf(0);
     if (end === text.length)
       return LineBreaker.unbroken;
     const indent: number = text.length - text.trimStart().length;
     const starts: number[] = [0];
+    let start: number = 0;
     while (end < text.length) {
-      const start: number = LineBreaker.breakBefore(text, starts.at(-1) ?? 0, end, indent);
+      start = LineBreaker.breakBefore(text, start, end, indent);
       starts.push(start);
-      end = this.endOf(text, start, plain);
+      end = endOf(start);
     }
 
     return starts;
   }
 
-  private endOf(text: string, start: number, plain: boolean): number {
-    if (plain)
-      return Math.min(text.length, start + this.cells);
+  private endFinderOf(text: string): (start: number) => number {
+    if (this.cells > 0 && Resources.cellTextPattern.test(text))
+      return t => Math.min(text.length, t + this.cells);
+    if (this.cells > 0 && Resources.letterTextPattern.test(text))
+      return t => this.letterEndOf(text, t);
+
+    return t => this.measuredEndOf(text, t);
+  }
+
+  private letterEndOf(text: string, start: number): number {
+    let width: number = 0;
+    let column: number = 0;
+    for (let at: number = start; at < text.length; at++) {
+      const letter: string = text.charAt(at);
+      const isTab: boolean = letter === Resources.tab;
+      const columns: number = isTab ? this.measure.tabSize - column % this.measure.tabSize : 1;
+      width += columns * this.measure.letterWidth(isTab ? Resources.space : letter);
+      if (width > this.width + Resources.measureTolerance)
+        return Math.max(at, start + 1);
+      column += columns;
+    }
+
+    return text.length;
+  }
+
+  private measuredEndOf(text: string, start: number): number {
     const slice: string = text.slice(start, start + this.reach);
     const fitting: number = this.measure.columnWithin(slice, this.width);
     if (fitting === slice.length)
       return start + fitting;
-    const cut: Intl.SegmentData | undefined = LineBreaker.graphemes.segment(slice).containing(fitting);
-    const index: number = cut?.index ?? fitting;
+    const cut: Intl.SegmentData = Required.value(LineBreaker.graphemes.segment(slice).containing(fitting));
 
-    return start + (index > 0 ? index : cut?.segment.length ?? 1);
+    return start + (cut.index > 0 ? cut.index : cut.segment.length);
   }
 
   private static breakBefore(text: string, start: number, end: number, indent: number): number {
