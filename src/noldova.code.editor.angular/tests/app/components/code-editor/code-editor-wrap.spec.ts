@@ -306,13 +306,14 @@ describe("CodeEditorComponent with wrapped lines", () => {
     expect([before, wrapped.topText].map(t => t.split(" ")[0])).toEqual(["150", "150"]);
   });
 
-  it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere", async () => {
+  it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere, also in small steps", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
     const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
     const lineHeight: number = view.lineBox(0).height;
     await view.scrollToAsync(300 * lineHeight);
     const releases: readonly (() => void)[] = [() => view.editor.scrollTo(view.scroller.scrollTop), () => view.editor.releaseTop(),
-      () => view.editor.document().apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), "typed ")])), () => view.editor.scrollTo(view.scroller.scrollTop + 10 * lineHeight)];
+      () => view.editor.document().apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), "typed ")])), () => view.editor.scrollTo(view.scroller.scrollTop + 10 * lineHeight),
+      () => Array.from({ length: 20 }, () => 2).forEach(t => view.editor.scrollTo(view.scroller.scrollTop + t))];
     const moved: number[] = [];
     for (const [index, release] of releases.entries()) {
       await wrapped.resizeAsync(index % 2 === 0 ? "14rem" : "18rem");
@@ -323,6 +324,6 @@ describe("CodeEditorComponent with wrapped lines", () => {
       moved.push(Math.sign(Math.round(view.scroller.scrollTop - shown)));
     }
 
-    expect(moved).toEqual([1, 0, 0, 0]);
+    expect(moved).toEqual([1, 0, 0, 0, 0]);
   });
 });

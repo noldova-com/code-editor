@@ -105,6 +105,7 @@ export class CodeEditorComponent {
   private readonly wraps: WritableSignal<LineWraps | null> = signal<LineWraps | null>(null);
   private wrappedDocument: TextDocument | null = null;
   private keptTop: TopRow | null = null;
+  private keptAt: number = 0;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -408,7 +409,7 @@ export class CodeEditorComponent {
   }
 
   public scrollTo(top: number): void {
-    if (Math.abs(this.clampedTop(top) - this.top()) > Resources.scrollStepPixels)
+    if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
       this.releaseTop();
     this.showFrom(top);
   }
@@ -861,8 +862,10 @@ export class CodeEditorComponent {
     if (this.wraps() === wraps)
       return;
     const row: number = kept && this.lineHeight() > 0 ? Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance) : 0;
-    if (Object.isNull(this.keptTop) && row > 0)
+    if (Object.isNull(this.keptTop) && row > 0) {
       this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
+      this.keptAt = this.top();
+    }
     this.wraps.set(wraps);
   }
 
@@ -872,8 +875,10 @@ export class CodeEditorComponent {
       return;
     if (this.hasScrolled() && !this.isClamped(this.scroller().nativeElement))
       this.onScroll();
-    else
+    else {
       this.showFrom(row * this.lineHeight());
+      this.keptAt = this.top();
+    }
   }
 
   private pieceOf(item: LayoutRow, text: string): RowPiece {
