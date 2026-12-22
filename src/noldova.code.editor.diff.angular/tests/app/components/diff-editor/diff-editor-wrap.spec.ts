@@ -181,7 +181,7 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(tops.map(t => t.split(" ")[0])).toEqual(["only4", "only4", "only4"]);
   });
 
-  it("keeps the words at the top of both sides through several widths while the top is inside one line of many rows", async () => {
+  it("keeps the words at the top of the original side through several widths while the top is inside one line of many rows, with the other side at the same row", async () => {
     const words: string = Array.from({ length: 3000 }, (_, i) => `w${i}.`).join(" ");
     const view: DiffFixture = await DiffFixture.renderAsync(`${words} old`, `${words} new`, DiffLayout.SideBySide);
     view.host.style.width = "50rem";
@@ -191,7 +191,9 @@ describe("DiffEditorComponent with wrapped lines", () => {
     const held: boolean[] = [];
     for (const width of ["31rem", "47rem", "29rem", "43rem", "27rem", "39rem"]) {
       await WrappedSides.resizeAsync(view, width);
-      held.push(WrappedSides.topTexts(view).every(t => t.split(" ").includes(first)));
+      held.push((WrappedSides.topTexts(view)[0] ?? "").split(" ").includes(first));
+
+      expect(new Set(WrappedSides.scrollers(view).map(t => t.scrollTop)).size).toBe(1);
     }
 
     expect(first).toMatch(/^w\d{3,}\.$/u);
