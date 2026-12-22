@@ -18,6 +18,7 @@ export { SearchPatternException } from "../exceptions/search-pattern.exception.j
 export { ValueMissingException } from "../exceptions/value-missing.exception.js";
 export type { IBackgroundJob } from "../interfaces/background/i-background-job.js";
 export type { IBackgroundRunner } from "../interfaces/background/i-background-runner.js";
+export type { ICaretRows } from "../interfaces/i-caret-rows.js";
 export type { ICommand } from "../interfaces/i-command.js";
 export type { IDiffAlgorithm } from "../interfaces/i-diff-algorithm.js";
 export type { IEditorContribution } from "../interfaces/i-editor-contribution.js";

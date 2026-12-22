@@ -12,6 +12,9 @@ import { type SearchQuery, type SearchResults, type TextDocument, TextRange, Tex
 
 import { Resources } from "../../resources.ts";
 import type { LayoutRow } from "./rows/layout-row.ts";
+import { LineBreaker } from "./rows/line-breaker.ts";
+import type { LineWraps } from "./rows/line-wraps.ts";
+import { RowPiece } from "./rows/row-piece.ts";
 import { MatchShape } from "./shapes/match-shape.ts";
 import type { RowLayout } from "./rows/row-layout.ts";
 import type { TextMeasure } from "./text-measure.ts";
@@ -54,16 +57,22 @@ export class CodeSearch {
   }
 
   public static shapesOf(results: SearchResults, document: TextDocument, layout: RowLayout, rows: readonly number[], measure: TextMeasure,
-    current: TextRange, shift: number): readonly MatchShape[] {
+    current: TextRange, shift: number, wraps: LineWraps | null = null): readonly MatchShape[] {
     const shapes: MatchShape[] = [];
     for (const row of rows) {
       const item: LayoutRow = layout.rowAt(row);
       if (!Object.isNull(item.block))
         continue;
-      const text: string = document.lineText(item.line);
+      const line: string = document.lineText(item.line);
+      const piece: RowPiece = RowPiece.at(wraps?.startsOf(item.line) ?? LineBreaker.unbroken, item.piece, line.length);
+      const text: string = line.slice(piece.start, piece.end);
       for (const match of results.matchesIn(item.line, item.line + 1)) {
-        const left: number = measure.x(text, match.start.column);
-        shapes.push(new MatchShape(row * measure.lineHeight - shift, left, measure.x(text, match.end.column) - left, match.equals(current)));
+        const start: number = Math.max(match.start.column, piece.start);
+        const end: number = Math.min(match.end.column, piece.end);
+        if (end <= start)
+          continue;
+        const left: number = measure.x(text, start - piece.start);
+        shapes.push(new MatchShape(row * measure.lineHeight - shift, left, measure.x(text, end - piece.start) - left, match.equals(current)));
       }
     }
 

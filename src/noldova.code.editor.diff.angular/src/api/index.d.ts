@@ -669,6 +669,12 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly headers: InputSignal<boolean>;
 
   /**
+   * Whether long lines wrap at each side's width instead of scrolling sideways; false when not bound.
+   * Side by side, each pair of lines takes the rows of its taller side, so the two sides stay level.
+   */
+  readonly wrap: InputSignal<boolean>;
+
+  /**
    * The number of changes, for a "Change n of m" an app shows.
    */
   readonly changeCount: Signal<number>;

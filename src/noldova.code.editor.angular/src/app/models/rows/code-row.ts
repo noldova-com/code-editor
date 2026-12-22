@@ -26,9 +26,10 @@ export class CodeRow {
   public readonly spans: readonly RowSpan[];
   public readonly bar: CodeBar | null;
   public readonly fold: CodeFold | null;
+  public readonly line: number | null;
 
   public constructor(number: number | null, otherNumber: number | null, text: string, segments: IReadOnlyList<LineSegment>, kind: CodeRowKind,
-    paints: readonly string[], marker: CodeGutterMarker | null, spans: readonly RowSpan[], bar: CodeBar | null, fold: CodeFold | null) {
+    paints: readonly string[], marker: CodeGutterMarker | null, spans: readonly RowSpan[], bar: CodeBar | null, fold: CodeFold | null, line: number | null = null) {
     this.number = number;
     this.otherNumber = otherNumber;
     this.text = text;
@@ -39,5 +40,6 @@ export class CodeRow {
     this.spans = spans;
     this.bar = bar;
     this.fold = fold;
+    this.line = line;
   }
 }

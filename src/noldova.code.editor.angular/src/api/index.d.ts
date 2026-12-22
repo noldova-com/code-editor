@@ -1472,6 +1472,18 @@ export declare class CodeEditorComponent {
   readonly sidewaysRange: InputSignal<number>;
 
   /**
+   * Whether a line wider than the view wraps, so it takes several rows and the view doesn't scroll sideways; false when not bound.
+   * A line breaks after a space where it can. Its number, marker and buttons stay on its first row, its colors cover all of them, and Up, Down, Page Up and Page Down move by rows.
+   */
+  readonly wrap: InputSignal<boolean>;
+
+  /**
+   * How many rows a line takes at the least, by its index from 0; a line it doesn't name takes as many as its text needs. The rows past its text are blank, in the line's own colors.
+   * A side-by-side diff binds it so both sides stay level.
+   */
+  readonly leastRows: InputSignal<ReadonlyMap<number, number>>;
+
+  /**
    * Emits the selections, primary first, after every change to the text or
    * the selections.
    */
@@ -1534,6 +1546,11 @@ export declare class CodeEditorComponent {
    * How far the lines the view draws reach past its width, in pixels: how far it scrolls sideways for them, whatever {@link sidewaysRange} adds; 0 when they all fit.
    */
   readonly ownSidewaysRange: Signal<number>;
+
+  /**
+   * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted.
+   */
+  readonly wrappedLines: Signal<ReadonlyMap<number, number>>;
 
   /**
    * Creates the view, which Angular does for each `noldova-code-editor`
@@ -1636,7 +1653,7 @@ export declare class CodeEditorComponent {
   refreshTokens(): void;
 
   /**
-   * Scrolls the view vertically.
+   * Scrolls the view vertically. The text kept at the top through a change of {@link wrap} or of the width stays kept when the view is there already.
    *
    * @param top The scroll position, in pixels from the first line; the view
    * clamps it to its scroll range.
@@ -1650,6 +1667,22 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Lets go of the text the view keeps at its top through a change of {@link wrap} or of the width, so rows added above it don't scroll the view.
+   * An edit of the view's own document does the same; a host that lays two views side by side calls it for the other one.
+   *
+   * @example
+   * ```ts
+   * import type { TextDocument } from "@noldova/code.editor";
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function releaseOnEdit(document: TextDocument, other: CodeEditorComponent): () => void {
+   *   return document.onChange(() => other.releaseTop());
+   * }
+   * ```
+   */
+  releaseTop(): void;
 
   /**
    * Scrolls the view sideways, as far as its own lines or {@link sidewaysRange} reach, and on to the position when that range grows to it.
