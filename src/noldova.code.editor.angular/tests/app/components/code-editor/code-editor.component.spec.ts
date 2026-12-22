@@ -17,7 +17,7 @@ import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
@@ -26,6 +26,7 @@ import { Resources } from "../../../../src/resources.ts";
 import { ChainTokenizer } from "../../../fixtures/chain-tokenizer.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
+import { EmulatedMediaFixture } from "../../../fixtures/emulated-media.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
 import { LineReads } from "../../../fixtures/line-reads.fixture.ts";
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
@@ -600,13 +601,13 @@ describe("CodeEditorComponent", () => {
     view.editor.focus();
     await view.stableAsync();
     const plain: string = getComputedStyle(view.host).outlineStyle;
-    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await EmulatedMediaFixture.emulateAsync("forced-colors", "active");
     try {
       await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
 
       expect([plain, getComputedStyle(view.host).outlineStyle]).toEqual(["none", "solid"]);
     } finally {
-      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+      await EmulatedMediaFixture.resetAsync();
     }
   });
 
@@ -651,7 +652,7 @@ describe("CodeEditorComponent", () => {
   });
 
   it("keeps its caret solid when the system asks for reduced motion", async () => {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await EmulatedMediaFixture.emulateAsync("prefers-reduced-motion", "reduce");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const view: EditorFixture = await EditorFixture.renderAsync("abc");
@@ -661,7 +662,7 @@ describe("CodeEditorComponent", () => {
       expect([await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(500), await view.caretShownAfterAsync(1000)]).toEqual([true, true, true]);
     } finally {
       vi.useRealTimers();
-      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+      await EmulatedMediaFixture.resetAsync();
     }
   });
 
