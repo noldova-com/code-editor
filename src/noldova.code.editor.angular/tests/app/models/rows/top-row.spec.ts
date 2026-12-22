@@ -59,6 +59,7 @@ describe("TopRow", () => {
     expect(movedTo(wideRows, wide, narrowRows, narrow)).toEqual([0, 1, 2, 3, 5, 7, 8, 10, 12, null, null, 15, 16, null, null, 19]);
     expect(movedTo(narrowRows, narrow, wideRows, wide)).toEqual([0, 1, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 8, null, null, 11, 12, null, null, 15]);
     expect(movedTo(wideRows, wide, unwrapped, null)).toEqual([0, 1, 2, 3, 3, 4, 5, 5, 6, null, null, 9, 10, null, null, 13]);
+    expect(movedTo(unwrapped, null, wideRows, wide)).toEqual([0, 1, 2, 3, 5, 6, 8, null, null, 11, 12, null, null, 15]);
     expect([TopRow.of(wideRows, wide, 9).isBlank, TopRow.of(wideRows, wide, 8).isBlank, TopRow.of(wideRows, wide, 13).isBlank]).toEqual([true, false, true]);
   });
 

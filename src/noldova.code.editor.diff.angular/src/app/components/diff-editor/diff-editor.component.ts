@@ -179,6 +179,8 @@ export class DiffEditorComponent implements IDiffNavigator {
     this.keys.listen(t => this.keySequencePending.emit(t));
     const settingsChange: Disposable = this.registries.settings.onChange(() => this.settingsVersion.update(t => t + 1));
     effect(onCleanup => onCleanup(this.diff().onChange(() => this.version.update(t => t + 1))));
+    effect(onCleanup => onCleanup(this.diff().original.onChange(() => this.modifiedView().releaseTop())));
+    effect(onCleanup => onCleanup(this.diff().modified.onChange(() => this.originalView()?.releaseTop())));
     effect(() => {
       this.diff().characterDiffLimit = this.setting(DiffEditorSettings.characterDiffLimit);
     });

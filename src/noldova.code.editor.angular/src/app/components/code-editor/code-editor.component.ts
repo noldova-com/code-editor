@@ -256,12 +256,9 @@ export class CodeEditorComponent {
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
     effect(onCleanup => onCleanup(this.document().onChange(() => {
-      const kept: boolean = !Object.isNull(this.keptTop);
-      this.keptTop = null;
+      this.releaseTop();
       this.version.update(t => t + 1);
       this.textVersion.update(t => t + 1);
-      if (kept)
-        this.scrollChange.emit(this.top());
     })));
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
@@ -411,8 +408,13 @@ export class CodeEditorComponent {
   }
 
   public scrollTo(top: number): void {
-    this.keptTop = null;
+    if (Math.abs(this.clampedTop(top) - this.top()) > Resources.scrollStepPixels)
+      this.releaseTop();
     this.showFrom(top);
+  }
+
+  public releaseTop(): void {
+    this.keptTop = null;
   }
 
   public scrollSidewaysTo(left: number): void {
@@ -892,7 +894,7 @@ export class CodeEditorComponent {
   private isClamped(scroller: HTMLDivElement): boolean {
     const largest: number = this.scale().height - this.visibleHeight(scroller);
 
-    return this.scrollTop() > largest && scroller.scrollTop >= largest;
+    return this.scrollTop() > largest && scroller.scrollTop >= largest - Resources.scrollStepPixels;
   }
 
   private clampedTop(top: number): number {

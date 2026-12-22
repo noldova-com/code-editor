@@ -19,7 +19,9 @@ import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { FirstRowCase } from "../../../fixtures/first-row-case.fixture.ts";
 import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
+import { KeptRowCase } from "../../../fixtures/kept-row-case.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { WrappedSides } from "../../../fixtures/wrapped-sides.fixture.ts";
@@ -27,6 +29,16 @@ import { WrappedSides } from "../../../fixtures/wrapped-sides.fixture.ts";
 const LONG: string = WrappedSides.words;
 const BEFORE: string = ["a", LONG, `old ${LONG} ${LONG} ${LONG}`, "same", `gone ${LONG}`, "tail", LONG].join("\n");
 const AFTER: string = ["a", LONG, "new", `added ${LONG}`, "same", "tail", LONG].join("\n");
+const FIRST_ROWS: readonly FirstRowCase[] = [
+  new FirstRowCase("lines are added there", DiffLayout.SideBySide, "", `one ${LONG}\ntwo ${LONG}\n`, 1, "one "),
+  new FirstRowCase("lines are removed there", DiffLayout.SideBySide, `gone ${LONG}\n`, "", 0, "gone "),
+  new FirstRowCase("a line is replaced there, in one column", DiffLayout.Inline, `gone ${LONG}\n`, `one ${LONG}\n`, 0, "gone ")
+];
+const KEPT_ROWS: readonly KeptRowCase[] = [
+  new KeptRowCase("removed lines", DiffLayout.SideBySide, true, 0),
+  new KeptRowCase("added lines beside a blank", DiffLayout.SideBySide, false, 1),
+  new KeptRowCase("removed lines in one column", DiffLayout.Inline, true, 0)
+];
 
 describe("DiffEditorComponent with wrapped lines", () => {
   it("keeps the two sides level row by row, in Light and Dark, where a change's sides wrap to different heights and where lines stand beside a blank", async () => {
@@ -129,11 +141,7 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect([...uneven, ...WrappedSides.uneven(view)]).toEqual([]);
   });
 
-  it.each([
-    ["lines are added there", DiffLayout.SideBySide, "", `one ${LONG}\ntwo ${LONG}\n`, 1, "one "],
-    ["lines are removed there", DiffLayout.SideBySide, `gone ${LONG}\n`, "", 0, "gone "],
-    ["a line is replaced there, in one column", DiffLayout.Inline, `gone ${LONG}\n`, `one ${LONG}\n`, 0, "gone "]
-  ] as const)("opens at the document's first row with wrapping on when the diff lands after the view got its width and %s", async (_name, layout, original, modified, pane, first) => {
+  it.each(FIRST_ROWS)("opens at the document's first row with wrapping on when the diff lands after the view got its width and $name", async ({ layout, original, modified, pane, first }) => {
     DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
     const rest: string = [LONG, ...DiffFixture.lines(80)].join("\n");
     const runner: HeldRunner = new HeldRunner();
@@ -151,10 +159,7 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect((WrappedSides.topTexts(view)[pane] ?? "").startsWith(first)).toBe(true);
   });
 
-  it.each([
-    ["removed lines", DiffLayout.SideBySide, true, 0], ["added lines beside a blank", DiffLayout.SideBySide, false, 1],
-    ["removed lines in one column", DiffLayout.Inline, true, 0]
-  ] as const)("keeps the row at the top there when wrapping goes on and off among %s", async (_name, layout, isRemoved, pane) => {
+  it.each(KEPT_ROWS)("keeps the row at the top there when wrapping goes on and off among $name", async ({ layout, isRemoved, pane }) => {
     DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
     const start: readonly string[] = DiffFixture.lines(5).map(t => `${t} ${LONG}`);
     const changed: readonly string[] = Array.from({ length: 10 }, (_, i) => `only${i} ${LONG}`);
@@ -174,6 +179,24 @@ describe("DiffEditorComponent with wrapped lines", () => {
     }
 
     expect(tops.map(t => t.split(" ")[0])).toEqual(["only4", "only4", "only4"]);
+  });
+
+  it("keeps the words at the top of both sides through several widths while the top is inside one line of many rows", async () => {
+    const words: string = Array.from({ length: 3000 }, (_, i) => `w${i}.`).join(" ");
+    const view: DiffFixture = await DiffFixture.renderAsync(`${words} old`, `${words} new`, DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    await WrappedSides.wrapAsync(view);
+    await WrappedSides.scrollToRowAsync(view, 80);
+    const first: string = WrappedSides.topTexts(view)[0]?.split(" ")[0] ?? "";
+    const held: boolean[] = [];
+    for (const width of ["31rem", "47rem", "29rem", "43rem", "27rem", "39rem"]) {
+      await WrappedSides.resizeAsync(view, width);
+      held.push(WrappedSides.topTexts(view).every(t => t.split(" ").includes(first)));
+    }
+
+    expect(first).toMatch(/^w\d{3,}\.$/u);
+    expect(held).toEqual([true, true, true, true, true, true]);
+    expect(WrappedSides.uneven(view)).toEqual([]);
   });
 
   it("stays where it is when lines are typed at the top of the view, though the other side gets a blank there", async () => {

@@ -1653,7 +1653,7 @@ export declare class CodeEditorComponent {
   refreshTokens(): void;
 
   /**
-   * Scrolls the view vertically.
+   * Scrolls the view vertically. The text kept at the top through a change of {@link wrap} or of the width stays kept when the view is there already.
    *
    * @param top The scroll position, in pixels from the first line; the view
    * clamps it to its scroll range.
@@ -1667,6 +1667,22 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Lets go of the text the view keeps at its top through a change of {@link wrap} or of the width, so rows added above it don't scroll the view.
+   * An edit of the view's own document does the same; a host that lays two views side by side calls it for the other one.
+   *
+   * @example
+   * ```ts
+   * import type { TextDocument } from "@noldova/code.editor";
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function releaseOnEdit(document: TextDocument, other: CodeEditorComponent): () => void {
+   *   return document.onChange(() => other.releaseTop());
+   * }
+   * ```
+   */
+  releaseTop(): void;
 
   /**
    * Scrolls the view sideways, as far as its own lines or {@link sidewaysRange} reach, and on to the position when that range grows to it.

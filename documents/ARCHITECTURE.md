@@ -90,7 +90,7 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   `LineWraps` keeps only the lines that wrap and measures again only the lines an edit reaches; in a font of one cell width a line of printable ASCII is counted, and one of Latin, Greek, Cyrillic, Chinese, Japanese or Korean letters and tabs adds up the widths it has measured once per letter.
   Any other line, such as one with an emoji, is measured row by row, which takes about 40 times as long.
   Its number, sign, fold toggle and buttons are on its first row, and its tints and edge on all of them; Up, Down, Page Up and Page Down move by rows, through the session's `caretRows`, and Home and End go to the whole line's ends.
-  A change of `wrap` or of the width keeps the line at the top of the view.
+  A change of `wrap` or of the width keeps the text at the top of the view, until a scroll or an edit; the diff view lets go of it on both sides when either document is edited.
 - The gutter shows line numbers, and the markers and fold toggles its owner gives it; it scrolls vertically with the lines and stays in place sideways.
   Each gutter cell is as wide as the gutter, its padding included, and carries the gutter's background, so a folded region's band runs unbroken from the view's start edge into its row; a filler row's cell is clear, and the row draws its stripes from the view's start edge, as one pattern under both, in `GrayText` in forced colors, which would otherwise drop them.
   A folded region's label stays at the text's start edge while the text scrolls sideways.

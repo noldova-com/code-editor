@@ -10,8 +10,8 @@ import "@noldova/context.core";
 
 import { TextPosition } from "@noldova/code.editor";
 
-import { LineBreaker } from "./line-breaker.ts";
 import type { LayoutRow } from "./layout-row.ts";
+import { LineBreaker } from "./line-breaker.ts";
 import type { LineWraps } from "./line-wraps.ts";
 import type { RowLayout } from "./row-layout.ts";
 

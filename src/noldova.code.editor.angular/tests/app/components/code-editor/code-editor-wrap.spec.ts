@@ -292,4 +292,37 @@ describe("CodeEditorComponent with wrapped lines", () => {
 
     expect(view.scroller.scrollTop).toBe(shown);
   });
+
+  it("keeps the line at the top when wrapping goes off and the browser stops a fraction of a pixel before the last scroll position", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 201 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
+    view.host.style.setProperty("--nol-code-editor-line-height", "18.25px");
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const above: number = [...view.editor.wrappedLines()].filter(([line]) => line < 150).reduce((sum, [, rows]) => sum + rows, 0);
+    await view.scrollToAsync(above * 18.25);
+    const before: string = wrapped.topText;
+    await wrapped.wrapAsync(false);
+
+    expect(above).toBeGreaterThan(300);
+    expect([before, wrapped.topText].map(t => t.split(" ")[0])).toEqual(["150", "150"]);
+  });
+
+  it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const lineHeight: number = view.lineBox(0).height;
+    await view.scrollToAsync(300 * lineHeight);
+    const releases: readonly (() => void)[] = [() => view.editor.scrollTo(view.scroller.scrollTop), () => view.editor.releaseTop(),
+      () => view.editor.document().apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), "typed ")])), () => view.editor.scrollTo(view.scroller.scrollTop + 10 * lineHeight)];
+    const moved: number[] = [];
+    for (const [index, release] of releases.entries()) {
+      await wrapped.resizeAsync(index % 2 === 0 ? "14rem" : "18rem");
+      release();
+      const shown: number = view.scroller.scrollTop;
+      view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, 40 + index * 10]]));
+      await wrapped.settledAsync();
+      moved.push(Math.sign(Math.round(view.scroller.scrollTop - shown)));
+    }
+
+    expect(moved).toEqual([1, 0, 0, 0]);
+  });
 });
