@@ -9,7 +9,7 @@
 import "@noldova/context.core";
 
 import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
-import { DocumentDiff } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -199,6 +199,25 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(first).toMatch(/^w\d{3,}\.$/u);
     expect(held).toEqual([true, true, true, true, true, true]);
     expect(WrappedSides.uneven(view)).toEqual([]);
+  });
+
+  it.each([DiffSide.Original, DiffSide.Modified])("stays at the text scrolled to in small steps on side %s when the width changes again", async side => {
+    const words: string = Array.from({ length: 3000 }, (_, i) => `w${i}.`).join(" ");
+    const view: DiffFixture = await DiffFixture.renderAsync(`${words} old`, `${words} new`, DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    await WrappedSides.wrapAsync(view);
+    await WrappedSides.scrollToRowAsync(view, 80);
+    await WrappedSides.resizeAsync(view, "47rem");
+    const kept: string = WrappedSides.topTexts(view)[0] ?? "";
+    WrappedSides.scrollInSteps(view, side === DiffSide.Original ? 0 : 1, 30, 2);
+    await WrappedSides.settledAsync(view);
+    const shown: string = WrappedSides.topTexts(view)[0]?.split(" ")[0] ?? "";
+    await WrappedSides.resizeAsync(view, "31rem");
+
+    expect(shown).toMatch(/^w\d{3,}\.$/u);
+    expect(kept.split(" ")).not.toContain(shown);
+    expect((WrappedSides.topTexts(view)[0] ?? "").split(" ")).toContain(shown);
+    expect(new Set(WrappedSides.scrollers(view).map(t => t.scrollTop)).size).toBe(1);
   });
 
   it("stays where it is when lines are typed at the top of the view, though the other side gets a blank there", async () => {

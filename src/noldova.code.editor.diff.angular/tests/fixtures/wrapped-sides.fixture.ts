@@ -67,6 +67,15 @@ export class WrappedSides {
     await WrappedSides.settledAsync(view);
   }
 
+  public static scrollInSteps(view: DiffFixture, pane: number, rows: number, step: number): void {
+    const scroller: HTMLElement = view.one(view.pane(pane), DiffSelectors.scroller);
+    const steps: number = Math.round(rows * view.box(0, DiffSelectors.line, 0).height / step);
+    for (let count: number = 0; count < steps; count++) {
+      scroller.scrollTop += step;
+      scroller.dispatchEvent(new Event("scroll"));
+    }
+  }
+
   public static async settledAsync(view: DiffFixture): Promise<void> {
     for (let frame: number = 0; frame < 3; frame++) {
       await view.stableAsync();
