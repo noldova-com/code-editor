@@ -9,9 +9,9 @@
 import "@noldova/context.core";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cdp } from "vitest/browser";
 
 import { CaretBlink } from "../../../src/app/models/caret-blink.ts";
+import { EmulatedMediaFixture } from "../../fixtures/emulated-media.fixture.ts";
 
 describe("CaretBlink", () => {
   beforeEach(() => {
@@ -57,7 +57,7 @@ describe("CaretBlink", () => {
   });
 
   it("keeps the caret shown when the system asks for reduced motion", async () => {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await EmulatedMediaFixture.emulateAsync("prefers-reduced-motion", "reduce");
     try {
       const blink: CaretBlink = new CaretBlink(window);
       blink.restart();
@@ -69,7 +69,7 @@ describe("CaretBlink", () => {
 
       expect(seen).toEqual([true, true, true, true]);
     } finally {
-      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+      await EmulatedMediaFixture.resetAsync();
     }
   });
 });

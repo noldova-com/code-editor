@@ -15,7 +15,7 @@ import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEdit
 import { DiffSide } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { DiffEditorComponent } from "../../../../src/app/components/diff-editor/diff-editor.component.ts";
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
@@ -38,6 +38,7 @@ import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { EmulatedMediaFixture } from "../../../fixtures/emulated-media.fixture.ts";
 import { GutterEdge } from "../../../fixtures/gutter-edge.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
@@ -125,13 +126,13 @@ describe(DiffEditorComponent.name, () => {
       drawn.push(reaches());
       wanted.push(expected());
     }
-    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await EmulatedMediaFixture.emulateAsync("forced-colors", "active");
     try {
       await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
       drawn.push(reaches());
       wanted.push(expected());
     } finally {
-      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+      await EmulatedMediaFixture.resetAsync();
     }
 
     expect([fold, spacer > fold]).toEqual([0, true]);
@@ -156,13 +157,13 @@ describe(DiffEditorComponent.name, () => {
   it("shows a changed line's sign when the system forces its colors", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync("a\nb\nc", "a\nB\nc", DiffLayout.SideBySide);
     const plain: readonly string[] = [view.sign(0, 1), view.sign(1, 1)];
-    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await EmulatedMediaFixture.emulateAsync("forced-colors", "active");
     try {
       await DomWait.untilAsync("the system forces its colors", () => matchMedia("(forced-colors: active)").matches);
 
       expect([plain, [view.sign(0, 1), view.sign(1, 1)]]).toEqual([["none -", "none +"], ["inline-block -", "inline-block +"]]);
     } finally {
-      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+      await EmulatedMediaFixture.resetAsync();
     }
   });
 
