@@ -4,6 +4,23 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.13
+
+The seven packages over CONTEXT 0.0.20, the kit 0.0.103 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.103 or later as their peer, in place of 0.0.86 (#206, #209, #211, #213, #217, #221), and Angular 22.3.4 or later, in place of 22.3.3 (#217).
+
+**Added and changed:**
+
+- `@noldova/code.editor.angular`: the editor's new `wrap` input, off by default, gives a line wider than the view several rows in place of a sideways scroll. A line breaks after a space where it can, its number, sign and buttons stay on its first row, and its colors cover all of its rows. Up, Down, Page Up and Page Down move by rows, Home and End go to the whole line's ends, and copied text gets no added line breaks. Turning it on or off, or another width, keeps the text at the top of the view (#224).
+- `@noldova/code.editor.diff.angular`: the diff view's new `wrap` input, off by default, wraps both sides, or the one column of an inline diff. Side by side, each pair of lines takes the rows of its taller side, so the sides stay level (#224).
+- `@noldova/code.editor.angular`: for a host that lays two editors side by side, the new `wrappedLines` says how many rows each wrapped line's text takes, the new `leastRows` input sets how many rows a line takes at the least, and the new `releaseTop()` method lets go of the text the view keeps at its top (#224).
+- `@noldova/code.editor`: the new `EditorSession.caretRows`, null by default, takes an `ICaretRows`, a new interface, by which `moveLines` moves the carets by a view's rows in place of the document's lines (#224).
+
+Turning `wrap` on, or another width with it on, reads the whole document. Lines with characters outside the common alphabets, such as emoji, are measured row by row, which took 1.9 seconds for 10,000 long lines on a test machine.
+
 ## 0.0.12
 
 The seven packages over CONTEXT 0.0.20, the kit 0.0.86 and `@noldova/diff` 0.0.4.
