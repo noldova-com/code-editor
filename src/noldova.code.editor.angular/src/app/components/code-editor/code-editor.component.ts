@@ -39,11 +39,15 @@ import { CodeSearch } from "../../models/code-search.ts";
 import { MatchRequest } from "../../models/match-request.ts";
 import { CodeShape } from "../../models/shapes/code-shape.ts";
 import type { LayoutRow } from "../../models/rows/layout-row.ts";
+import { LineBreaker } from "../../models/rows/line-breaker.ts";
+import { LineWraps } from "../../models/rows/line-wraps.ts";
 import type { MatchShape } from "../../models/shapes/match-shape.ts";
 import { RowBuilder } from "../../models/rows/row-builder.ts";
 import { RowLayout } from "../../models/rows/row-layout.ts";
+import { RowPiece } from "../../models/rows/row-piece.ts";
 import { ScrollScale } from "../../models/scroll-scale.ts";
 import { TextMeasure } from "../../models/text-measure.ts";
+import { TopRow } from "../../models/rows/top-row.ts";
 import { CaretBlink } from "../../models/caret-blink.ts";
 import { CodeEditorView } from "../../models/code-editor-view.ts";
 import { BackgroundTicker } from "../../services/background-ticker.ts";
@@ -62,7 +66,8 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
   host: {
     "class": Resources.codeEditorClass,
     [Resources.focusedClassBinding]: "focused()",
-    [Resources.textOnlyClassBinding]: "textOnly()"
+    [Resources.textOnlyClassBinding]: "textOnly()",
+    [Resources.wrapClassBinding]: "wrap()"
   }
 })
 export class CodeEditorComponent {
@@ -96,6 +101,11 @@ export class CodeEditorComponent {
   private followed: number | null = null;
   private stopDrag: (() => void) | null = null;
   private blockInset: number = 0;
+  private readonly textWidth: WritableSignal<number> = signal<number>(0);
+  private readonly wraps: WritableSignal<LineWraps | null> = signal<LineWraps | null>(null);
+  private wrappedDocument: TextDocument | null = null;
+  private keptTop: TopRow | null = null;
+  private keptAt: number = 0;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -109,6 +119,8 @@ export class CodeEditorComponent {
   public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly sidewaysRange: InputSignal<number> = input<number>(0);
+  public readonly wrap: InputSignal<boolean> = input<boolean>(false);
+  public readonly leastRows: InputSignal<ReadonlyMap<number, number>> = input<ReadonlyMap<number, number>>(CodeBlocks.noRows);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly sidewaysScroll: OutputEmitterRef<number> = output<number>();
@@ -134,7 +146,7 @@ export class CodeEditorComponent {
   protected readonly plan: Signal<CodeBlocks> = computed(() => {
     this.version();
 
-    return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds());
+    return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds(), this.wraps(), this.leastRows());
   });
   protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks));
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
@@ -188,6 +200,12 @@ export class CodeEditorComponent {
     return Object.isNull(row) ? 0 : row.line + (this.viewEndRows() === 0 ? 1 : 0);
   });
   public readonly ownSidewaysRange: Signal<number> = this.ownRange.asReadonly();
+  public readonly wrappedLines: Signal<ReadonlyMap<number, number>> = computed(() => {
+    this.version();
+
+    return this.wraps()?.counts ?? CodeBlocks.noRows;
+  });
+  protected readonly reach: Signal<number> = computed(() => this.wrap() ? 0 : this.sidewaysRange());
   private readonly highlightEnd: Signal<number> = computed(() => this.viewEnd() + Resources.highlightAheadLines);
   protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
@@ -239,6 +257,7 @@ export class CodeEditorComponent {
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
     effect(onCleanup => onCleanup(this.document().onChange(() => {
+      this.releaseTop();
       this.version.update(t => t + 1);
       this.textVersion.update(t => t + 1);
     })));
@@ -282,6 +301,17 @@ export class CodeEditorComponent {
     effect(() => {
       this.session().readOnly = this.readOnly();
     });
+    effect(onCleanup => {
+      const document: TextDocument = this.document();
+      const measure: TextMeasure | null = this.measure();
+      const width: number = this.wrap() ? this.textWidth() : 0;
+      const wraps: LineWraps | null = Object.isNull(measure) || width === 0 ? null : new LineWraps(document, new LineBreaker(measure, width));
+      untracked(() => this.wrapWith(document, wraps));
+      onCleanup(() => wraps?.[Symbol.dispose]());
+    });
+    effect(() => {
+      this.session().caretRows = this.wraps();
+    });
     effect(() => {
       const history: UndoHistory = this.history();
       history.limit = this.registries.settings.get(CoreSettings.undoLimit);
@@ -311,10 +341,15 @@ export class CodeEditorComponent {
       this.foldable();
       this.actionStrip();
       this.rows();
+      this.wrap();
       const width: number = this.viewportWidth();
       if (Object.isNull(measure) || width === 0)
         return;
       untracked(() => this.measureText(measure.inset, width));
+    });
+    afterRenderEffect(() => {
+      this.layout();
+      untracked(() => this.restoreTop());
     });
     afterRenderEffect(() => {
       this.sidewaysRange();
@@ -374,11 +409,13 @@ export class CodeEditorComponent {
   }
 
   public scrollTo(top: number): void {
-    const scroller: HTMLDivElement = this.scroller().nativeElement;
-    const shown: number = this.clampedTop(top);
-    scroller.scrollTop = this.scale().scrollTopOf(shown);
-    this.scrollTop.set(scroller.scrollTop);
-    this.top.set(shown);
+    if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
+      this.releaseTop();
+    this.showFrom(top);
+  }
+
+  public releaseTop(): void {
+    this.keptTop = null;
   }
 
   public scrollSidewaysTo(left: number): void {
@@ -413,12 +450,14 @@ export class CodeEditorComponent {
   protected onScroll(): void {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     if (this.isClamped(scroller))
-      this.scrollTo(this.top());
+      this.showFrom(this.top());
     else if (scroller.scrollTop !== this.scrollTop()) {
+      this.keptTop = null;
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
-    this.scrollChange.emit(this.top());
+    if (this.keptTop?.isBlank !== true)
+      this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
       this.followed = null;
       this.scrollLeft.set(scroller.scrollLeft);
@@ -710,7 +749,7 @@ export class CodeEditorComponent {
     this.selections();
     const rows: readonly number[] = Array.from({ length: this.lastRow() - this.firstRow() }, (_, i) => this.firstRow() + i);
 
-    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift());
+    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps());
   }
 
   private changed(): void {
@@ -730,6 +769,8 @@ export class CodeEditorComponent {
       this.scrollTo(top);
     else if (top + caret.height > this.top() + this.visibleHeight(scroller))
       this.scrollTo(top + caret.height - this.visibleHeight(scroller));
+    if (this.wrap())
+      return;
     const start: number = this.content().nativeElement.offsetLeft + measure.inset;
     if (caret.left < scroller.scrollLeft)
       scroller.scrollLeft = caret.left;
@@ -765,8 +806,12 @@ export class CodeEditorComponent {
     const document: TextDocument = this.document();
     const rect: DOMRect = this.content().nativeElement.getBoundingClientRect();
     const item: LayoutRow = this.rowAtPoint(clientY);
-    if (Object.isNull(item.block))
-      return new TextPosition(item.line, measure.columnAt(document.lineText(item.line), clientX - rect.left - measure.inset));
+    if (Object.isNull(item.block)) {
+      const text: string = document.lineText(item.line);
+      const piece: RowPiece = this.pieceOf(item, text);
+
+      return new TextPosition(item.line, piece.columnOf(text, piece.start + measure.columnAt(text.slice(piece.start, piece.end), clientX - rect.left - measure.inset)));
+    }
     const line: number = Math.min(item.line, document.lineCount - 1);
 
     return new TextPosition(line, line === item.line ? 0 : document.lineText(line).length);
@@ -791,17 +836,70 @@ export class CodeEditorComponent {
   }
 
   private resync(): void {
-    const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (Math.abs(scroller.scrollTop - this.scrollTop()) > Resources.scrollStepPixels)
+    if (this.hasScrolled())
       this.onScroll();
     else
-      this.scrollTo(this.top());
+      this.showFrom(this.top());
+  }
+
+  private hasScrolled(): boolean {
+    return Math.abs(this.scroller().nativeElement.scrollTop - this.scrollTop()) > Resources.scrollStepPixels;
+  }
+
+  private showFrom(top: number): void {
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    const shown: number = this.clampedTop(top);
+    scroller.scrollTop = this.scale().scrollTopOf(shown);
+    this.scrollTop.set(scroller.scrollTop);
+    this.top.set(shown);
+  }
+
+  private wrapWith(document: TextDocument, wraps: LineWraps | null): void {
+    const kept: boolean = this.wrappedDocument === document;
+    this.wrappedDocument = document;
+    if (!kept)
+      this.keptTop = null;
+    if (this.wraps() === wraps)
+      return;
+    const row: number = kept && this.lineHeight() > 0 ? Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance) : 0;
+    if (Object.isNull(this.keptTop) && row > 0) {
+      this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
+      this.keptAt = this.top();
+    }
+    this.wraps.set(wraps);
+  }
+
+  private restoreTop(): void {
+    const row: number | null = this.keptTop?.rowIn(this.layout(), this.wraps()) ?? null;
+    if (Object.isNull(row))
+      return;
+    if (this.hasScrolled() && !this.isClamped(this.scroller().nativeElement))
+      this.onScroll();
+    else {
+      this.showFrom(row * this.lineHeight());
+      this.keptAt = this.top();
+    }
+  }
+
+  private pieceOf(item: LayoutRow, text: string): RowPiece {
+    return RowPiece.at(this.wraps()?.startsOf(item.line) ?? LineBreaker.unbroken, item.piece, text.length);
+  }
+
+  private pieceHolding(position: TextPosition, text: string): RowPiece {
+    return RowPiece.holding(this.wraps()?.startsOf(position.line) ?? LineBreaker.unbroken, position.column, text.length);
+  }
+
+  private rowOf(position: TextPosition): number {
+    const layout: RowLayout = this.layout();
+    const row: number = layout.rowOfLine(position.line);
+
+    return Object.isNull(layout.rowAt(row).block) ? row + this.pieceHolding(position, this.document().lineText(position.line)).index : row;
   }
 
   private isClamped(scroller: HTMLDivElement): boolean {
     const largest: number = this.scale().height - this.visibleHeight(scroller);
 
-    return this.scrollTop() > largest && scroller.scrollTop >= largest;
+    return this.scrollTop() > largest && scroller.scrollTop >= largest - Resources.scrollStepPixels;
   }
 
   private clampedTop(top: number): number {
@@ -817,7 +915,7 @@ export class CodeEditorComponent {
   }
 
   private onTokens(from: number, to: number): void {
-    if (this.rows().some(t => !Object.isNull(t.number) && t.number > from && t.number <= to))
+    if (this.rows().some(t => !Object.isNull(t.line) && t.line >= from && t.line < to))
       this.refreshTokens();
   }
 
@@ -828,7 +926,7 @@ export class CodeEditorComponent {
     for (let row: number = this.firstRow(); row < this.lastRow(); row++)
       items.push(layout.rowAt(row));
 
-    return new RowBuilder(this.document(), this.cache(), this.decorations(), this.openFolds()).rowsOf(items);
+    return new RowBuilder(this.document(), this.cache(), this.decorations(), this.openFolds(), this.wraps()).rowsOf(items);
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
@@ -861,7 +959,8 @@ export class CodeEditorComponent {
     const start: number = content.getBoundingClientRect().left - sizer.getBoundingClientRect().left + inset;
     sizer.style.setProperty(Resources.textStartProperty, `${start}px`);
     const end: number = Number.parseFloat(getComputedStyle(content).paddingInlineEnd);
-    this.ownRange.set(Math.max(0, start + this.longestLine() + end - width));
+    this.textWidth.set(Math.max(0, Math.floor(width - start - end - Required.value(this.measure()).spaceWidth)));
+    this.ownRange.set(this.wrap() ? 0 : Math.max(0, start + this.longestLine() + end - width));
   }
 
   private longestLine(): number {
@@ -916,10 +1015,19 @@ export class CodeEditorComponent {
       if (!Object.isNull(item.block))
         continue;
       const line: number = item.line;
-      const text: string = document.lineText(line);
+      const full: string = document.lineText(line);
+      const piece: RowPiece = this.pieceOf(item, full);
+      if (piece.isBlank)
+        continue;
+      const text: string = full.slice(piece.start, piece.end);
       for (const range of ranges.filter(t => t.start.line <= line && t.end.line >= line)) {
-        const left: number = line === range.start.line ? measure.x(text, range.start.column) : 0;
-        const right: number = line === range.end.line ? measure.x(text, range.end.column) : measure.x(text, text.length) + measure.spaceWidth;
+        const start: number = line === range.start.line ? range.start.column : 0;
+        const end: number = line === range.end.line ? range.end.column : full.length;
+        const breaks: boolean = piece.isLast && line !== range.end.line;
+        if (start > piece.end || end < piece.start)
+          continue;
+        const left: number = measure.x(text, Math.max(0, start - piece.start));
+        const right: number = measure.x(text, Math.min(text.length, end - piece.start)) + (breaks ? measure.spaceWidth : 0);
         if (right > left)
           shapes.push(new CodeShape(this.rowTop(row), left, right - left, lineHeight));
       }
@@ -931,7 +1039,7 @@ export class CodeEditorComponent {
   private caretShapesOf(): readonly CodeShape[] {
     const shapes: CodeShape[] = [];
     for (const selection of this.selections())
-      if (this.isShown(this.layout().rowOfLine(selection.head.line)))
+      if (this.isShown(this.rowOf(selection.head)))
         shapes.push(this.caretOf(selection));
 
     return shapes;
@@ -948,9 +1056,11 @@ export class CodeEditorComponent {
 
   private caretOf(selection: TextSelection): CodeShape {
     const measure: TextMeasure | null = this.measure();
-    const left: number = Object.isNull(measure) ? 0 : measure.x(this.document().lineText(selection.head.line), selection.head.column);
+    const text: string = this.document().lineText(selection.head.line);
+    const start: number = this.pieceHolding(selection.head, text).start;
+    const left: number = Object.isNull(measure) ? 0 : measure.x(text.slice(start), selection.head.column - start);
 
-    return new CodeShape(this.rowTop(this.layout().rowOfLine(selection.head.line)), left, 0, this.lineHeight());
+    return new CodeShape(this.rowTop(this.rowOf(selection.head)), left, 0, this.lineHeight());
   }
 
   private static isText(data: DataTransfer): boolean {

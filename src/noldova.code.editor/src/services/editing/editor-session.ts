@@ -11,6 +11,7 @@ import "@noldova/context.core";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { EditKind } from "../../enums/edit-kind.js";
+import type { ICaretRows } from "../../interfaces/i-caret-rows.js";
 import type { EditTransaction } from "../../models/editing/edit-transaction.js";
 import { LineSplit } from "../../models/text/line-split.js";
 import type { TextDocument } from "../../models/text/text-document.js";
@@ -27,6 +28,7 @@ export class EditorSession {
   public readonly document: TextDocument;
   public readonly history: UndoHistory;
   public readOnly: boolean = false;
+  public caretRows: ICaretRows | null = null;
   private current: IReadOnlyList<TextSelection> = new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]);
   private goalColumns: IReadOnlyList<number> | null = null;
 
@@ -63,8 +65,11 @@ export class EditorSession {
   }
 
   public moveLines(lines: number, extend: boolean): boolean {
-    const goals: IReadOnlyList<number> = this.goalColumns ?? this.current.select(t => t.head.column).toList();
-    this.current = SelectionMoves.merge(this.current.select((t, i) => SelectionMoves.vertical(this.document, t, lines, goals.get(i), extend)).toList());
+    const rows: ICaretRows | null = this.caretRows;
+    const goals: IReadOnlyList<number> = this.goalColumns ?? this.current.select(t => rows?.goalOf(t.head) ?? t.head.column).toList();
+    this.current = SelectionMoves.merge(this.current.select((t, i) => Object.isNull(rows)
+      ? SelectionMoves.vertical(this.document, t, lines, goals.get(i), extend)
+      : this.movedTo(t, rows.moved(t.head, lines, goals.get(i)), extend)).toList());
     this.goalColumns = this.current.count() === goals.count() ? goals : null;
 
     return true;
@@ -208,6 +213,12 @@ export class EditorSession {
 
   private clamp(selection: TextSelection): TextSelection {
     return new TextSelection(this.clampPosition(selection.anchor), this.clampPosition(selection.head));
+  }
+
+  private movedTo(selection: TextSelection, head: TextPosition, extend: boolean): TextSelection {
+    const clamped: TextPosition = this.clampPosition(head);
+
+    return new TextSelection(extend ? selection.anchor : clamped, clamped);
   }
 
   private clampPosition(position: TextPosition): TextPosition {

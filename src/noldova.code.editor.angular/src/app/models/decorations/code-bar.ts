@@ -6,6 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { TextPosition } from "@noldova/code.editor";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
 import type { CodeBarAction } from "./code-bar-action.ts";
@@ -36,6 +37,11 @@ export class CodeBar extends InsertedRows {
 
   public override get rowCount(): number {
     return 1;
+  }
+
+  /** @internal */
+  public override placeOf(index: number): TextPosition {
+    return new TextPosition(index, 0);
   }
 
   /** @internal */

@@ -31,6 +31,7 @@ import { DiffFolds } from "../../models/diff-folds.ts";
 import { DiffLayer } from "../../models/diff-layer.ts";
 import { DiffMarks } from "../../models/diff-marks.ts";
 import { InlineNumbering } from "../../models/inline-numbering.ts";
+import { PairedRows } from "../../models/paired-rows.ts";
 import { DiffEditorFeatures } from "../../services/diff-editor-features.ts";
 import { DiffEditorRegistries } from "../../services/diff-editor-registries.ts";
 import { DiffEditorSettings } from "../../services/diff-editor-settings.ts";
@@ -60,6 +61,8 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly width: WritableSignal<number> = signal<number>(Number.POSITIVE_INFINITY);
   private readonly caretAt: WritableSignal<DiffCaret | null> = signal<DiffCaret | null>(null);
   private originalTicker: BackgroundTicker | null = null;
+  private readonly originalRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
+  private readonly modifiedRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
   public readonly history: InputSignal<UndoHistory> = input.required<UndoHistory>();
@@ -73,6 +76,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly bars: InputSignal<IDiffBars | null> = input<IDiffBars | null>(null);
   public readonly barAction: OutputEmitterRef<DiffBarActionEvent> = output<DiffBarActionEvent>();
   public readonly actions: InputSignal<IDiffActions | null> = input<IDiffActions | null>(null);
+  public readonly wrap: InputSignal<boolean> = input<boolean>(false);
   public readonly headers: InputSignal<boolean> = input<boolean>(false);
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
@@ -133,15 +137,20 @@ export class DiffEditorComponent implements IDiffNavigator {
 
     return new DiffBarRows(this.diff(), this.bars());
   });
+  protected readonly paired: Signal<PairedRows> = computed(() => {
+    this.version();
+
+    return new PairedRows(this.diff(), this.originalRows(), this.modifiedRows());
+  });
   protected readonly originalDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
 
-    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Original), new DiffLayer(this.diff(), DiffSide.Original, null, null, this.marks())]);
+    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Original), new DiffLayer(this.diff(), DiffSide.Original, null, null, this.marks(), this.paired())]);
   });
   protected readonly modifiedDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
 
-    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Modified), new DiffLayer(this.diff(), DiffSide.Modified, null, null, this.marks())]);
+    return new List<ICodeDecorations>([this.barRows().sideOf(DiffSide.Modified), new DiffLayer(this.diff(), DiffSide.Modified, null, null, this.marks(), this.paired())]);
   });
   protected readonly inlineDecorations: Signal<IReadOnlyList<ICodeDecorations>> = computed(() => {
     this.version();
@@ -170,6 +179,8 @@ export class DiffEditorComponent implements IDiffNavigator {
     this.keys.listen(t => this.keySequencePending.emit(t));
     const settingsChange: Disposable = this.registries.settings.onChange(() => this.settingsVersion.update(t => t + 1));
     effect(onCleanup => onCleanup(this.diff().onChange(() => this.version.update(t => t + 1))));
+    effect(onCleanup => onCleanup(this.diff().original.onChange(() => this.modifiedView().releaseTop())));
+    effect(onCleanup => onCleanup(this.diff().modified.onChange(() => this.originalView()?.releaseTop())));
     effect(() => {
       this.diff().characterDiffLimit = this.setting(DiffEditorSettings.characterDiffLimit);
     });
@@ -198,6 +209,13 @@ export class DiffEditorComponent implements IDiffNavigator {
     afterRenderEffect(() => {
       this.originalHighlightEnd();
       untracked(() => this.originalTicker?.resume());
+    });
+    afterRenderEffect(() => {
+      const original: CodeEditorComponent | undefined = this.originalView();
+      if (Object.isUndefined(original))
+        return;
+      this.originalRows.set(original.wrappedLines());
+      this.modifiedRows.set(this.modifiedView().wrappedLines());
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);

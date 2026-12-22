@@ -42,6 +42,17 @@ describe("CodeBlocks", () => {
     expect(new RowLayout(20, blocks.blocks).rowCount).toBe(17);
   });
 
+  it("gives a line its least rows when they're more than its text needs, but not a line inside a collapsed fold or past the last one", () => {
+    const least: ReadonlyMap<number, number> = new Map<number, number>([[12, 2], [1, 3], [4, 5], [6, 1], [30, 4]]);
+    const blocks: CodeBlocks = new CodeBlocks(20, new List<ICodeDecorations>(), new List<CodeFold>([new CodeFold(3, 2, true), new CodeFold(8, 2, true)]), null, least);
+    const layout: RowLayout = new RowLayout(20, blocks.blocks);
+
+    expect(blocks.blocks.map(t => [t.line, t.length, t.hidden, t.isLine])).toEqual([[1, 3, 1, true], [3, 1, 2, false], [8, 1, 2, false], [12, 2, 1, true]]);
+    expect(layout.rowCount).toBe(21);
+    expect([0, 1, 2, 3, 4].map(t => layout.rowAt(t)).map(t => [t.line, t.piece])).toEqual([[0, 0], [1, 0], [1, 1], [1, 2], [2, 0]]);
+    expect([layout.rowOfLine(1), layout.rowOfLine(2), layout.rowOfLine(12), layout.rowOfLine(13)]).toEqual([1, 4, 12, 14]);
+  });
+
   it("numbers up to the largest of the document's lines, the layers' numbering and the embedded documents' lines", () => {
     const other: TextDocument = TextDocument.fromText(Array.from({ length: 120 }, () => "x").join("\n"));
 

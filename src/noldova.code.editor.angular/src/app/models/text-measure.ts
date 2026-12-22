@@ -14,8 +14,10 @@ export class TextMeasure {
   public readonly lineHeight: number;
   public readonly spaceWidth: number;
   public readonly inset: number;
+  public readonly cellWidth: number | null;
+  public readonly tabSize: number;
   private readonly context: OffscreenCanvasRenderingContext2D;
-  private readonly tabSize: number;
+  private readonly letters: Map<string, number> = new Map<string, number>();
 
   public constructor(probe: HTMLElement, content: HTMLElement) {
     const style: CSSStyleDeclaration = getComputedStyle(probe);
@@ -24,11 +26,23 @@ export class TextMeasure {
     this.lineHeight = probe.getBoundingClientRect().height;
     this.tabSize = Number.parseInt(style.tabSize, Resources.decimalRadix);
     this.spaceWidth = this.context.measureText(Resources.space).width;
+    const wide: number = this.context.measureText(Resources.wideLetter).width;
+    this.cellWidth = Math.abs(wide - this.context.measureText(Resources.narrowLetter).width) < Resources.measureTolerance ? wide : null;
     this.inset = Number.parseFloat(getComputedStyle(content).paddingInlineStart);
   }
 
   public x(text: string, column: number): number {
     return this.context.measureText(this.expand(text.slice(0, column))).width;
+  }
+
+  public letterWidth(letter: string): number {
+    const known: number | undefined = this.letters.get(letter);
+    if (!Object.isUndefined(known))
+      return known;
+    const width: number = this.context.measureText(letter).width;
+    this.letters.set(letter, width);
+
+    return width;
   }
 
   public columnAt(text: string, x: number): number {
@@ -43,6 +57,20 @@ export class TextMeasure {
     }
     if (low < text.length && x - this.x(text, low) > this.x(text, low + 1) - x)
       return low + 1;
+
+    return low;
+  }
+
+  public columnWithin(text: string, width: number): number {
+    let low: number = 0;
+    let high: number = text.length;
+    while (low < high) {
+      const middle: number = Math.ceil((low + high) / 2);
+      if (this.x(text, middle) <= width)
+        low = middle;
+      else
+        high = middle - 1;
+    }
 
     return low;
   }

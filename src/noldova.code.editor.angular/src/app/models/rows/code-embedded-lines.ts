@@ -49,6 +49,11 @@ export class CodeEmbeddedLines extends InsertedRows {
   }
 
   /** @internal */
+  public override placeOf(index: number): TextPosition {
+    return new TextPosition(index, 0);
+  }
+
+  /** @internal */
   public override rowAt(builder: RowBuilder, _line: number, index: number): CodeRow {
     return builder.embeddedRow(this, this.startLine + index);
   }
