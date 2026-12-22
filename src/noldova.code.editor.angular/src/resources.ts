@@ -20,7 +20,7 @@ export class Resources {
   public static readonly lineFeed: string = "\n";
   public static readonly narrowLetter: string = "i";
   public static readonly wideLetter: string = "W";
-  public static readonly cellTolerance: number = 0.01;
+  public static readonly measureTolerance: number = 0.01;
   public static readonly cellTextPattern: RegExp = /^[\x20-\x7e]*$/u;
   public static readonly breakAfterPattern: RegExp = /\s/u;
   public static readonly lowSurrogatePattern: RegExp = /[\udc00-\udfff]/;

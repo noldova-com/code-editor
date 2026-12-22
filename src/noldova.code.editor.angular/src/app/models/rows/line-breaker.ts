@@ -22,7 +22,7 @@ export class LineBreaker {
   public constructor(measure: TextMeasure, width: number) {
     this.measure = measure;
     this.width = width;
-    this.cells = Object.isNull(measure.cellWidth) ? 0 : Math.max(1, Math.floor(width / measure.cellWidth + Resources.cellTolerance));
+    this.cells = Object.isNull(measure.cellWidth) ? 0 : Math.max(1, Math.floor(width / measure.cellWidth + Resources.measureTolerance));
     this.reach = Resources.breakReachCells * Math.ceil(width / measure.spaceWidth + 1);
   }
 

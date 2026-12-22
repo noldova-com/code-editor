@@ -26,7 +26,7 @@ export class TextMeasure {
     this.tabSize = Number.parseInt(style.tabSize, Resources.decimalRadix);
     this.spaceWidth = this.context.measureText(Resources.space).width;
     const wide: number = this.context.measureText(Resources.wideLetter).width;
-    this.cellWidth = Math.abs(wide - this.context.measureText(Resources.narrowLetter).width) < Resources.cellTolerance ? wide : null;
+    this.cellWidth = Math.abs(wide - this.context.measureText(Resources.narrowLetter).width) < Resources.measureTolerance ? wide : null;
     this.inset = Number.parseFloat(getComputedStyle(content).paddingInlineStart);
   }
 

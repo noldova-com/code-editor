@@ -44,22 +44,22 @@ export class LineWraps implements ICaretRows, Disposable {
   }
 
   public moved(position: TextPosition, rows: number, goal: number): TextPosition {
+    const from: number = this.pieceOf(position).index;
     let line: number = position.line;
-    let index: number = this.pieceOf(position).index + rows;
-    while (index < 0) {
-      if (line === 0)
-        return new TextPosition(0, 0);
+    let index: number = from + rows;
+    while (index < 0 && line > 0) {
       line--;
       index += this.startsOf(line).length;
     }
-    while (index >= this.startsOf(line).length) {
-      if (line === this.document.lineCount - 1)
-        return new TextPosition(line, this.document.lineText(line).length);
+    while (index >= this.startsOf(line).length && line < this.document.lineCount - 1) {
       index -= this.startsOf(line).length;
       line++;
     }
+    const shown: number = Math.min(this.startsOf(line).length - 1, Math.max(0, index));
     const text: string = this.document.lineText(line);
-    const piece: RowPiece = RowPiece.at(this.startsOf(line), index, text.length);
+    if (rows !== 0 && line === position.line && shown === from)
+      return new TextPosition(line, rows < 0 ? 0 : text.length);
+    const piece: RowPiece = RowPiece.at(this.startsOf(line), shown, text.length);
 
     return new TextPosition(line, piece.columnOf(text, piece.start + goal));
   }

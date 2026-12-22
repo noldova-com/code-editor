@@ -12,6 +12,7 @@ import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 import { CommandContext, ConditionValues, CoreCommands, CoreContribution, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, UndoHistory } from "@noldova/code.editor";
 
 import { Expect } from "../../support/expect.js";
+import { HalvedRows } from "../../support/halved-rows.js";
 
 @TestClass
 export class EditorSessionTests {
@@ -182,6 +183,25 @@ export class EditorSessionTests {
     Expect.same(["h\nxdeabfycg", ["1:7>1:9"]], [editor.document.text(), EditorSessionTests.shown(editor)]);
     Assert.areEqual(true, editor.moveText(TextRange.of(1, 1, 1, 4), EditorSessionTests.at(1, 2), 0));
     Assert.areEqual("h\nxdeabfycg", editor.document.text());
+  }
+
+  @TestMethod
+  public movesEveryCaretByTheRowsAViewDrawsKeepingItsGoalAndGoesBackToLinesWithoutThem(): void {
+    const editor = EditorSessionTests.session("abcdefgh\nab\nabcdefgh");
+    editor.caretRows = new HalvedRows();
+    editor.placeCaret(EditorSessionTests.at(0, 3), false, false);
+
+    EditorSessionTests.run(editor, CoreCommands.cursorDown.id);
+    Expect.same(["0:7>0:7"], EditorSessionTests.shown(editor));
+    EditorSessionTests.run(editor, CoreCommands.cursorDown.id);
+    Expect.same(["1:2>1:2"], EditorSessionTests.shown(editor));
+    EditorSessionTests.run(editor, CoreCommands.cursorDown.id);
+    Expect.same(["2:3>2:3"], EditorSessionTests.shown(editor));
+    EditorSessionTests.run(editor, CoreCommands.cursorDown.select.id);
+    Expect.same(["2:3>2:7"], EditorSessionTests.shown(editor));
+    editor.caretRows = null;
+    EditorSessionTests.run(editor, CoreCommands.cursorUp.id);
+    Expect.same(["1:2>1:2"], EditorSessionTests.shown(editor));
   }
 
   @TestMethod

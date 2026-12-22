@@ -1,0 +1,58 @@
+/**
+ * @license
+ * Copyright (c) Noldova.
+ *
+ * This source code is licensed under the license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { LineBreaker } from "../../../../src/app/models/rows/line-breaker.ts";
+import type { TextMeasure } from "../../../../src/app/models/text-measure.ts";
+import { TextProbe } from "../../../fixtures/text-probe.fixture.ts";
+
+describe("LineBreaker", () => {
+  it("keeps a line that fits whole, and breaks a longer one after the last space that fits, or where the width ends without one", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const breaker: LineBreaker = new LineBreaker(measure, measure.spaceWidth * 10);
+
+    expect(measure.cellWidth).toBeCloseTo(measure.spaceWidth, 3);
+    expect(breaker.startsOf("")).toBe(LineBreaker.unbroken);
+    expect(breaker.startsOf("0123456789")).toBe(LineBreaker.unbroken);
+    expect(TextProbe.pieces("one two three four", breaker.startsOf("one two three four"))).toEqual(["one two ", "three four"]);
+    expect(TextProbe.pieces("0123456789abcdefghijXY", breaker.startsOf("0123456789abcdefghijXY"))).toEqual(["0123456789", "abcdefghij", "XY"]);
+  });
+
+  it("never breaks inside the indent, so a long word after it starts on the first row", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const breaker: LineBreaker = new LineBreaker(measure, measure.spaceWidth * 10);
+
+    expect(TextProbe.pieces("    abcdefghij", breaker.startsOf("    abcdefghij"))).toEqual(["    abcdef", "ghij"]);
+  });
+
+  it("measures tabs, wide characters and a proportional font, so every row fits and none cuts a character of several code units", () => {
+    for (const font of [TextProbe.monospace, TextProbe.proportional]) {
+      const measure: TextMeasure = TextProbe.measure(font);
+      const width: number = measure.spaceWidth * 24;
+      const breaker: LineBreaker = new LineBreaker(measure, width);
+      for (const text of ["\tone\ttwo\tthree\tfour\tfive\tsix\tseven", "漢字".repeat(40), "\u{1f600}".repeat(40), "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}".repeat(20), "e\u0301".repeat(90),
+        "wide WWWW and narrow iiii words in one line, again and again"]) {
+        const pieces: readonly string[] = TextProbe.pieces(text, breaker.startsOf(text));
+
+        expect(pieces.length, text).toBeGreaterThan(1);
+        expect(pieces.join("")).toBe(text);
+        expect(pieces.filter(t => measure.x(t, t.length) > width), text).toEqual([]);
+        expect(pieces.reduce((a, t) => a + [...new Intl.Segmenter().segment(t)].length, 0), text).toBe([...new Intl.Segmenter().segment(text)].length);
+      }
+    }
+  });
+
+  it("puts at least one whole character on each row of a view narrower than it", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const breaker: LineBreaker = new LineBreaker(measure, 1);
+
+    expect(TextProbe.pieces("abc", breaker.startsOf("abc"))).toEqual(["a", "b", "c"]);
+    expect(TextProbe.pieces("\u{1f600}\u{1f600}", breaker.startsOf("\u{1f600}\u{1f600}"))).toEqual(["\u{1f600}", "\u{1f600}"]);
+  });
+});

@@ -1,0 +1,258 @@
+/**
+ * @license
+ * Copyright (c) Noldova.
+ *
+ * This source code is licensed under the license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+import "@noldova/context.core";
+
+import { TextDocument, TextEdit, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
+import { List } from "@noldova/context.collections";
+import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
+import { CodeGutterMarker } from "../../../../src/app/models/decorations/code-gutter-marker.ts";
+import { CodeLineDecoration } from "../../../../src/app/models/decorations/code-line-decoration.ts";
+import { CodeRangeDecoration } from "../../../../src/app/models/decorations/code-range-decoration.ts";
+import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
+import { CodeEmbeddedLines } from "../../../../src/app/models/rows/code-embedded-lines.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
+import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
+import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
+import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { RenderOptions } from "../../../fixtures/render-options.fixture.ts";
+import { TypedTokenizer } from "../../../fixtures/typed-tokenizer.fixture.ts";
+import { WrapFixture } from "../../../fixtures/wrap.fixture.ts";
+
+const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+const SELECTION: string = ".nol-code-editor-selection";
+const MATCH: string = ".nol-code-editor-match";
+const CARET: string = ".nol-code-editor-caret";
+
+describe("CodeEditorComponent with wrapped lines", () => {
+  it("draws a line wider than the view on several rows of one height, broken after spaces, numbered on the first, without scrolling sideways, and on one row again when off", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${WrapFixture.words}\nshort`);
+    expect(view.texts(".nol-code-editor-line")).toEqual([WrapFixture.words, "short"]);
+    const wide: number = view.scroller.scrollWidth - view.scroller.clientWidth;
+
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const rows: readonly string[] = wrapped.rowsOf(0);
+
+    expect(wide).toBeGreaterThan(0);
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.join("")).toBe(WrapFixture.words);
+    expect(rows.slice(0, -1).filter(t => !t.endsWith(" "))).toEqual([]);
+    expect(wrapped.numbers).toEqual(["1", ...rows.slice(1).map(() => ""), "2"]);
+    expect([wrapped.overflows(), wrapped.unevenRows()]).toEqual([[], []]);
+    expect(view.scroller.scrollWidth).toBe(view.scroller.clientWidth);
+    expect(view.editor.ownSidewaysRange()).toBe(0);
+    expect([...view.editor.wrappedLines()]).toEqual([[0, rows.length]]);
+
+    await wrapped.wrapAsync(false);
+    expect(wrapped.texts).toEqual([WrapFixture.words, "short"]);
+    expect(view.scroller.scrollWidth - view.scroller.clientWidth).toBe(wide);
+    expect([...view.editor.wrappedLines()]).toEqual([]);
+  });
+
+  it("keeps every row inside the view for tabs, wide characters, emoji and one long word", async () => {
+    const lines: readonly string[] = ["\tone\ttwo\tthree\tfour\tfive\tsix\tseven\teight", "漢字".repeat(40), "\u{1f600}".repeat(40), "x".repeat(150)];
+    const view: EditorFixture = await EditorFixture.renderAsync(lines.join("\n"));
+    view.host.style.height = "40rem";
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+
+    expect(lines.map((_, i) => wrapped.rowsOf(i).join(""))).toEqual(lines);
+    expect(lines.map((_, i) => wrapped.rowsOf(i).length > 1)).toEqual([true, true, true, true]);
+    expect([wrapped.overflows(), wrapped.unevenRows()]).toEqual([[], []]);
+  });
+
+  it("draws a selection over every row of a wrapped line, copies it without a line break, and puts the caret where a row is pressed, also past its end", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${WrapFixture.words}\nshort`);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const [first = "", second = ""] = wrapped.rowsOf(0);
+    const start: number = first.length;
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 5), new TextPosition(0, start + 3))]));
+    await view.stableAsync();
+
+    expect(wrapped.shapes(SELECTION)).toEqual([`0: 5-${first.length}`, "1: 0-3"]);
+    expect(wrapped.caretAt()).toBe("1: 3");
+    const copied: DataTransfer = new DataTransfer();
+    view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: copied, bubbles: true, cancelable: true }));
+    expect(copied.getData("text/plain")).toBe(WrapFixture.words.slice(5, start + 3));
+
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0), new TextPosition(1, 2))]));
+    await view.stableAsync();
+    const last: string = wrapped.rowsOf(0).at(-1) ?? "";
+    const count: number = wrapped.rowsOf(0).length;
+    expect(wrapped.shapes(SELECTION).slice(-2)).toEqual([`${count - 1}: 0-${last.length + 1}`, `${count}: 0-2`]);
+
+    expect(wrapped.press(1, view.columnLeft(1, 4) + 1)).toEqual(new TextPosition(0, start + 4));
+    await view.stableAsync();
+    expect(wrapped.caretAt()).toBe("1: 4");
+    expect(wrapped.press(1, view.scroller.getBoundingClientRect().left + view.scroller.clientWidth - 1)).toEqual(new TextPosition(0, start + second.length - 1));
+    expect(wrapped.press(count - 1, view.scroller.getBoundingClientRect().left + view.scroller.clientWidth - 1)).toEqual(new TextPosition(0, WrapFixture.words.length));
+  });
+
+  it("moves the caret by rows with Up and Down and to the whole line's ends with Home and End", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${WrapFixture.words}\nshort`);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const starts: readonly number[] = wrapped.rowsOf(0).map((_, i, all) => all.slice(0, i).join("").length);
+    view.editor.focus();
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 4))]));
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(view.editor.caret()).toEqual(new TextPosition(0, (starts[2] ?? 0) + 4));
+    await userEvent.keyboard("{ArrowUp}");
+    expect(view.editor.caret()).toEqual(new TextPosition(0, (starts[1] ?? 0) + 4));
+    await userEvent.keyboard("{ArrowDown}".repeat(starts.length - 1));
+    expect(view.editor.caret()).toEqual(new TextPosition(1, 4));
+    await userEvent.keyboard("{ArrowUp}{End}");
+    expect(view.editor.caret()).toEqual(new TextPosition(0, WrapFixture.words.length));
+    await userEvent.keyboard("{Home}");
+    expect(view.editor.caret()).toEqual(new TextPosition(0, 0));
+    await wrapped.wrapAsync(false);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(view.editor.caret()).toEqual(new TextPosition(1, 0));
+  });
+
+  it("wraps a line again as it's typed in, and shows the caret's row when it was out of view", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(["short", ...Array.from({ length: 30 }, () => WrapFixture.words)].join("\n"));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    view.editor.focus();
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 5))]));
+    await userEvent.keyboard(" and then enough words to wrap this line");
+    await wrapped.settledAsync();
+    const typed: readonly string[] = wrapped.rowsOf(0);
+
+    expect(typed.length).toBeGreaterThan(1);
+    expect(typed.join("")).toBe("short and then enough words to wrap this line");
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 5, 0, 45), "")]));
+    await wrapped.settledAsync();
+    expect(wrapped.rowsOf(0)).toEqual(["short"]);
+
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(20, WrapFixture.words.length))]));
+    await wrapped.settledAsync();
+    const caret: DOMRect = view.one(CARET).getBoundingClientRect();
+    const box: DOMRect = view.scroller.getBoundingClientRect();
+    expect([caret.top >= box.top, caret.bottom <= box.bottom + 1, view.scroller.scrollLeft]).toEqual([true, true, 0]);
+  });
+
+  it("marks a match on each row it reaches", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${"x".repeat(100)}\nshort`);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const [first = "", second = ""] = wrapped.rowsOf(0);
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, first.length - 2, 0, first.length + 3), "found")]));
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, first.length - 2), new TextPosition(0, first.length + 3))]));
+    view.editor.focus();
+    await userEvent.keyboard(`{${MOD}>}f{/${MOD}}`);
+    await DomWait.untilAsync("the match is marked", () => view.all(MATCH).length > 0);
+
+    expect(second.length).toBe(first.length);
+    expect(wrapped.shapes(MATCH)).toEqual([`0: ${first.length - 2}-${first.length}`, "1: 0-3"]);
+  });
+
+  it("colors every row of a line in the line's own colors, splits a highlighted range between rows, and keeps the sign, the fold toggle and the buttons on the first", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${WrapFixture.words}\nb\nc`, new RenderOptions(new TypedTokenizer(["keyword", "string"])));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    view.fixture.componentRef.setInput("folds", new List<CodeFold>([new CodeFold(0, 2, false)]));
+    view.fixture.componentRef.setInput("decorations", new List<CodeDecorations>([new CodeDecorations()]));
+    await wrapped.settledAsync();
+    const [first = ""] = wrapped.rowsOf(0);
+    const count: number = wrapped.rowsOf(0).length;
+    view.fixture.componentRef.setInput("decorations", new List<CodeDecorations>([new CodeDecorations(
+      new List<CodeLineDecoration>([new CodeLineDecoration(0, 1, "rgb(1, 2, 3)")]),
+      new List<CodeRangeDecoration>([new CodeRangeDecoration(TextRange.of(0, first.length - 2, 0, first.length + 3), "rgb(4, 5, 6)")]),
+      new List<CodeGutterMarker>([new CodeGutterMarker(0, "+", "rgb(7, 8, 9)", "rgb(10, 11, 12)")]))]));
+    await wrapped.settledAsync();
+
+    expect(wrapped.rowsOf(0).length).toBe(count);
+    const rows: readonly number[] = Array.from({ length: count }, (_, i) => i);
+    expect(view.all(".nol-code-editor-row").map(t => t.querySelectorAll(".nol-code-editor-paint").length)).toEqual([...rows.map(() => 1), 0, 0]);
+    expect(view.texts(".nol-code-editor-sign")).toEqual(["+", ...rows.map(() => ""), ""]);
+    expect(view.all(".nol-code-editor-line-number").map(t => t.querySelectorAll(".nol-code-editor-edge").length)).toEqual([...rows.map(() => 1), 0, 0]);
+    expect(view.all(".nol-code-editor-line-number").map(t => t.querySelectorAll(".nol-code-editor-fold-icon").length)).toEqual([1, ...rows.map(() => 0), 0]);
+    const changes: readonly DOMRect[] = view.all(".nol-code-editor-change").map(t => t.getBoundingClientRect());
+    expect(changes.map(t => PageStyle.rem(t.top - view.lineBox(0).top))).toEqual([0, 1.125]);
+    expect(PageStyle.rem((changes[1]?.left ?? Number.NaN) - view.columnLeft(1, 0))).toBe(0);
+    expect(EditorFixture.kindsAt(view, 0).slice(0, 2)).toEqual(["nol-code-editor-token-keyword", "nol-code-editor-token-string"]);
+    expect(EditorFixture.kindsAt(view, 1)).toEqual(["nol-code-editor-plain"]);
+
+    view.fixture.componentRef.setInput("folds", new List<CodeFold>([new CodeFold(0, 2, true)]));
+    await wrapped.settledAsync();
+    expect(wrapped.texts.length).toBe(2);
+    expect(wrapped.texts.at(-1)).toBe("c");
+  });
+
+  it("wraps another document's embedded lines too, numbered on their first row, and leaves blank rows as they are", async () => {
+    const other: TextDocument = TextDocument.fromText(`gone\n${WrapFixture.words}`);
+    const view: EditorFixture = await EditorFixture.renderAsync("a\nb");
+    view.fixture.componentRef.setInput("decorations", new List<CodeDecorations>([new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>(),
+      new List<CodeInsertedRows>([new CodeEmbeddedLines(1, other, 0, 2), new CodeSpacer(2, 2)]))]));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const count: number = wrapped.texts.length - 5;
+
+    expect(count).toBeGreaterThan(3);
+    expect(wrapped.texts.slice(0, 2)).toEqual(["a", "gone"]);
+    expect(wrapped.texts.slice(2, 2 + count).join("")).toBe(WrapFixture.words);
+    expect(wrapped.texts.slice(-3)).toEqual(["b", "", ""]);
+    expect(wrapped.numbers).toEqual(["1", "1", "2", ...Array.from({ length: count - 1 }, () => ""), "2", "", ""]);
+    expect([wrapped.overflows(), wrapped.unevenRows()]).toEqual([[], []]);
+  });
+
+  it("gives a line the least rows a host asks for, blank past its text, where a press puts the caret at the line's end", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("ab\ncd");
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, 3]]));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+
+    for (const wrap of [true, false]) {
+      await wrapped.wrapAsync(wrap);
+      expect(wrapped.texts).toEqual(["ab", "", "", "cd"]);
+      expect(wrapped.numbers).toEqual(["1", "", "", "2"]);
+      expect(wrapped.press(2, view.scroller.getBoundingClientRect().right - 20)).toEqual(new TextPosition(0, 2));
+      view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0), new TextPosition(1, 1))]));
+      await view.stableAsync();
+      expect(wrapped.shapes(SELECTION)).toEqual(["0: 0-3", "3: 0-1"]);
+    }
+    expect([...view.editor.wrappedLines()]).toEqual([]);
+  });
+
+  it("keeps the line at the top of the view there when wrapping goes on or off or the view gets narrower, and follows a scroll after it", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
+    const lineHeight: number = view.lineBox(0).height;
+    await view.scrollToAsync(100 * lineHeight);
+    const topOf: (line: number) => number = line => {
+      const row: number = view.texts(".nol-code-editor-number").indexOf(String(line + 1));
+
+      return PageStyle.rem(view.lineBox(row).top - view.scroller.getBoundingClientRect().top);
+    };
+    const tops: number[] = [topOf(100)];
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    tops.push(topOf(100));
+    await wrapped.resizeAsync("14rem");
+    tops.push(topOf(100));
+    await wrapped.wrapAsync(false);
+    tops.push(topOf(100));
+
+    expect(tops).toEqual([0, 0, 0, 0]);
+    await wrapped.wrapAsync(true);
+    await view.scrollToAsync(view.scroller.scrollTop + 40 * lineHeight);
+    const shown: number = view.scroller.scrollTop;
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[199, 40]]));
+    await wrapped.settledAsync();
+    expect(view.scroller.scrollTop).toBe(shown);
+  });
+
+  it("starts another document at its top, not at the line the one before it showed", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, () => WrapFixture.words).join("\n"));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    view.fixture.componentRef.setInput("document", TextDocument.fromText(`first ${WrapFixture.words}`));
+    await wrapped.settledAsync();
+
+    expect(wrapped.numbers[0]).toBe("1");
+    expect(wrapped.rowsOf(0).join("")).toBe(`first ${WrapFixture.words}`);
+    expect(wrapped.rowsOf(0).length).toBeGreaterThan(3);
+  });
+});

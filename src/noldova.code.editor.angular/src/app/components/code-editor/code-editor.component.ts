@@ -845,15 +845,16 @@ export class CodeEditorComponent {
   }
 
   private wrapWith(document: TextDocument, wraps: LineWraps | null): void {
+    const kept: boolean = this.wrappedDocument === document;
+    this.wrappedDocument = document;
     if (this.wraps() === wraps)
       return;
     const lineHeight: number = this.lineHeight();
-    if (this.wrappedDocument === document && Object.isNull(this.keptTop) && lineHeight > 0) {
-      const row: number = Math.min(this.layout().rowCount - 1, Math.floor(this.top() / lineHeight));
+    if (kept && Object.isNull(this.keptTop) && lineHeight > 0) {
+      const row: number = Math.min(this.layout().rowCount - 1, Math.floor(this.top() / lineHeight + Resources.measureTolerance));
       const item: LayoutRow = this.layout().rowAt(row);
       this.keptTop = new TopLine(item.line, this.top() - this.layout().rowOfLine(item.line) * lineHeight);
     }
-    this.wrappedDocument = document;
     this.wraps.set(wraps);
   }
 
