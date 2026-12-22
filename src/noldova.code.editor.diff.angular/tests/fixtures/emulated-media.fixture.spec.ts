@@ -6,7 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cdp } from "vitest/browser";
 
 import { EmulatedMediaFixture } from "./emulated-media.fixture.ts";
 
@@ -24,12 +25,26 @@ describe("EmulatedMediaFixture", () => {
     expect(emulated()).toEqual([true, true]);
   });
 
-  it("asks for no reduced motion and no forced colors on reset, whatever the machine prefers", async () => {
+  it("sends the browser's starting value of every setting on reset, so none falls back to what the machine prefers", async () => {
     await EmulatedMediaFixture.emulateAsync("prefers-reduced-motion", "reduce");
     await EmulatedMediaFixture.emulateAsync("forced-colors", "active");
+    const sent = vi.spyOn(cdp(), "send");
+    try {
+      await EmulatedMediaFixture.resetAsync();
 
-    await EmulatedMediaFixture.resetAsync();
-
-    expect([...emulated(), matchMedia("(prefers-reduced-motion: no-preference)").matches]).toEqual([false, false, true]);
+      expect(sent.mock.calls).toEqual([["Emulation.setEmulatedMedia", {
+        features: [
+          { name: "prefers-reduced-motion", value: "no-preference" },
+          { name: "forced-colors", value: "none" },
+          { name: "prefers-color-scheme", value: "light" },
+          { name: "prefers-contrast", value: "no-preference" },
+          { name: "prefers-reduced-transparency", value: "no-preference" }
+        ]
+      }]]);
+      expect(emulated()).toEqual([false, false]);
+    }
+    finally {
+      sent.mockRestore();
+    }
   });
 });
