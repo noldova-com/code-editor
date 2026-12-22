@@ -21,24 +21,24 @@ LICENSE file in the root directory of this source tree.
   <div class="nol-diff-editor-whitespace">{{ resources.whitespaceOnlyNote }}</div>
 }
 @if (inline()) {
-  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()"
+  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()" [wrap]="wrap()"
     [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="inlineDecorations()" [folds]="folds().modified" [actionStrip]="hasActions()"
     (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(modifiedSide, folds().modified, $event)" />
 } @else if (missingSide() === modifiedSide) {
-  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()" [language]="language()"
+  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()" [language]="language()" [wrap]="wrap()"
     [label]="originalLabel()" [readOnly]="originalReadOnly()" [decorations]="originalDecorations()" [folds]="folds().original" [actionStrip]="hasActions()"
     (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
 } @else if (missingSide() === originalSide) {
-  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()"
+  <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()" [language]="language()" [wrap]="wrap()"
     [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="modifiedDecorations()" [folds]="folds().modified" [actionStrip]="hasActions()"
     (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(modifiedSide, folds().modified, $event)" />
 } @else {
   <noldova-code-editor #original class="nol-diff-editor-pane" [document]="diff().original" [history]="originalUndo()"
-    [language]="language()" [label]="originalLabel()" [readOnly]="originalReadOnly()" [decorations]="originalDecorations()" [folds]="folds().original"
-    [sidewaysRange]="modified.ownSidewaysRange()" (scrollChange)="modified.scrollTo($event)" (sidewaysScroll)="modified.scrollSidewaysTo($event)" (mousemove)="modified.hoverAt($event.clientY)" (mouseleave)="modified.hoverAt(null)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
+    [language]="language()" [wrap]="wrap()" [label]="originalLabel()" [readOnly]="originalReadOnly()" [decorations]="originalDecorations()" [folds]="folds().original"
+    [leastRows]="paired().original" [sidewaysRange]="modified.ownSidewaysRange()" (scrollChange)="modified.scrollTo($event)" (sidewaysScroll)="modified.scrollSidewaysTo($event)" (mousemove)="modified.hoverAt($event.clientY)" (mouseleave)="modified.hoverAt(null)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)" (selectionsChange)="onSelections(originalSide, folds().original, $event)" />
   <noldova-code-editor #modified class="nol-diff-editor-pane" [document]="diff().modified" [history]="history()"
-    [language]="language()" [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="modifiedDecorations()" [folds]="folds().modified"
-    [actionStrip]="hasActions()" [sidewaysRange]="original.ownSidewaysRange()" (scrollChange)="original.scrollTo($event)" (sidewaysScroll)="original.scrollSidewaysTo($event)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)"
+    [language]="language()" [wrap]="wrap()" [label]="modifiedLabel()" [readOnly]="readOnly()" [decorations]="modifiedDecorations()" [folds]="folds().modified"
+    [actionStrip]="hasActions()" [leastRows]="paired().modified" [sidewaysRange]="original.ownSidewaysRange()" (scrollChange)="original.scrollTo($event)" (sidewaysScroll)="original.scrollSidewaysTo($event)" (foldToggle)="toggle($event)" (barAction)="onBarAction($event)"
     (gutterAction)="onGutterAction($event)" (selectionsChange)="onSelections(modifiedSide, folds().modified, $event)" />
 }
 <div class="nol-diff-editor-status" role="status">{{ announcement() }}</div>

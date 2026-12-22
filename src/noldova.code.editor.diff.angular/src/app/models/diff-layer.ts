@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import "@noldova/context.core";
+
 import type { DiffSpan, TextRange } from "@noldova/code.editor";
 import { type CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodeRangeDecoration, CodeSpacer, type ICodeDecorations,
   type ICodeNumbering, LineIndex } from "@noldova/code.editor.angular";
@@ -14,6 +16,7 @@ import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collectio
 
 import { Resources } from "../../resources.ts";
 import { DiffMarks } from "./diff-marks.ts";
+import type { PairedRows } from "./paired-rows.ts";
 
 export class DiffLayer implements ICodeDecorations {
   public readonly rows: IReadOnlyList<CodeInsertedRows>;
@@ -21,6 +24,7 @@ export class DiffLayer implements ICodeDecorations {
   private readonly diff: DocumentDiff;
   private readonly side: DiffSide;
   private readonly marks: DiffMarks;
+  private readonly paired: PairedRows | null;
   private readonly index: LineIndex<LineChange>;
   private readonly background: string;
   private readonly current: string;
@@ -32,11 +36,12 @@ export class DiffLayer implements ICodeDecorations {
   private readonly spaced: boolean;
 
   public constructor(diff: DocumentDiff, side: DiffSide, rows: IReadOnlyList<CodeInsertedRows> | null = null, numbering: ICodeNumbering | null = null,
-    marks: DiffMarks = DiffMarks.none) {
+    marks: DiffMarks = DiffMarks.none, paired: PairedRows | null = null) {
     const original: boolean = side === DiffSide.Original;
     this.diff = diff;
     this.side = side;
     this.marks = marks;
+    this.paired = paired;
     this.numbering = numbering;
     this.index = new LineIndex<LineChange>(diff.changes, t => t.startOf(side), t => t.endOf(side));
     this.background = original ? Resources.removedBackground : Resources.addedBackground;
@@ -101,9 +106,18 @@ export class DiffLayer implements ICodeDecorations {
         const end: number = original ? t.originalEnd : t.modifiedEnd;
         const missing: number = (t.originalEnd - t.originalStart - (t.modifiedEnd - t.modifiedStart)) * (original ? -1 : 1);
 
-        return missing > 0 ? [new CodeSpacer(end, missing, null, null, null, this.spacerMarkerOf(change, start === end))] : [];
+        return missing > 0 ? [new CodeSpacer(end, this.rowsBeside(t, missing), null, null, null, this.spacerMarkerOf(change, start === end))] : [];
       }))
       .toList();
+  }
+
+  private rowsBeside(section: DiffSpan, missing: number): number {
+    if (Object.isNull(this.paired))
+      return missing;
+    const original: boolean = this.side === DiffSide.Original;
+    const end: number = original ? section.modifiedEnd : section.originalEnd;
+
+    return this.paired.rowsOf(original ? DiffSide.Modified : DiffSide.Original, end - missing, end);
   }
 
   private startsBlank(change: LineChange): boolean {

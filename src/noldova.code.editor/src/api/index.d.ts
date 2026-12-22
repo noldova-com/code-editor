@@ -1835,6 +1835,13 @@ export declare class EditorSession {
   readOnly: boolean;
 
   /**
+   * The rows a view draws, which {@link EditorSession.moveLines} counts in
+   * place of the document's lines; null, the default, when each line is one
+   * row. A view that wraps its lines sets it.
+   */
+  caretRows: ICaretRows | null;
+
+  /**
    * Creates a session with one caret at the document's start.
    *
    * @param document The document to edit.
@@ -1938,8 +1945,9 @@ export declare class EditorSession {
   moveRight(extend: boolean, word: boolean): boolean;
 
   /**
-   * Moves every caret up or down by lines, keeping the column each caret
-   * aimed for across consecutive vertical moves.
+   * Moves every caret up or down by lines, or by the rows of
+   * {@link EditorSession.caretRows} when a view set them, keeping the column
+   * each caret aimed for across consecutive vertical moves.
    *
    * @param lines How many lines to move; negative moves up.
    * @param extend True to keep each anchor and extend the selection.
@@ -4368,6 +4376,44 @@ export interface ICommand {
    * the next binding; true when it handled it.
    */
   run(context: CommandContext, args: unknown): boolean;
+}
+
+/**
+ * The rows a view draws a document's lines in, for a caret that moves up and
+ * down by rows. A line that wraps takes several.
+ *
+ * @example
+ * ```ts
+ * import { type ICaretRows, TextPosition } from "@noldova/code.editor";
+ *
+ * class HalvedLines implements ICaretRows {
+ *   public goalOf(position: TextPosition): number {
+ *     return position.column % 10;
+ *   }
+ *
+ *   public moved(position: TextPosition, rows: number, goal: number): TextPosition {
+ *     return new TextPosition(position.line, Math.max(0, position.column - this.goalOf(position) + rows * 10 + goal));
+ *   }
+ * }
+ * ```
+ */
+export interface ICaretRows {
+  /**
+   * The column a caret aims for while it moves up and down.
+   *
+   * @param position Where the caret is.
+   * @returns Its column counted from its row's start, in UTF-16 code units.
+   */
+  goalOf(position: TextPosition): number;
+  /**
+   * Where a caret lands.
+   *
+   * @param position Where the caret is.
+   * @param rows How many rows to move; negative moves up.
+   * @param goal The column to aim for, counted from the row's start.
+   * @returns The position, which the session clamps into the document.
+   */
+  moved(position: TextPosition, rows: number, goal: number): TextPosition;
 }
 
 /**

@@ -38,6 +38,10 @@
   cursor: text;
 }
 
+:host(.nol-code-editor-wrap) .nol-code-editor-scroller {
+  overflow-x: hidden;
+}
+
 .nol-code-editor-sizer {
   display: flex;
   position: relative;

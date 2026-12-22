@@ -45,7 +45,7 @@ export class RowLayout {
     const block: CodeBlock | undefined = this.blocks[count - 1];
     const start: number = this.starts[count - 1] ?? 0;
     if (!Object.isUndefined(block) && row < start + block.length)
-      return new LayoutRow(block.line, block, row - start);
+      return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
 
     return new LayoutRow(row - Required.at(this.before, count), null, 0);
   }

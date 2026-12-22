@@ -14,6 +14,7 @@ export class TextMeasure {
   public readonly lineHeight: number;
   public readonly spaceWidth: number;
   public readonly inset: number;
+  public readonly cellWidth: number | null;
   private readonly context: OffscreenCanvasRenderingContext2D;
   private readonly tabSize: number;
 
@@ -24,6 +25,8 @@ export class TextMeasure {
     this.lineHeight = probe.getBoundingClientRect().height;
     this.tabSize = Number.parseInt(style.tabSize, Resources.decimalRadix);
     this.spaceWidth = this.context.measureText(Resources.space).width;
+    const wide: number = this.context.measureText(Resources.wideLetter).width;
+    this.cellWidth = Math.abs(wide - this.context.measureText(Resources.narrowLetter).width) < Resources.cellTolerance ? wide : null;
     this.inset = Number.parseFloat(getComputedStyle(content).paddingInlineStart);
   }
 
@@ -43,6 +46,20 @@ export class TextMeasure {
     }
     if (low < text.length && x - this.x(text, low) > this.x(text, low + 1) - x)
       return low + 1;
+
+    return low;
+  }
+
+  public columnWithin(text: string, width: number): number {
+    let low: number = 0;
+    let high: number = text.length;
+    while (low < high) {
+      const middle: number = Math.ceil((low + high) / 2);
+      if (this.x(text, middle) <= width)
+        low = middle;
+      else
+        high = middle - 1;
+    }
 
     return low;
   }

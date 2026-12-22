@@ -18,6 +18,13 @@ export class Resources {
   public static readonly space: string = " ";
   public static readonly tab: string = "\t";
   public static readonly lineFeed: string = "\n";
+  public static readonly narrowLetter: string = "i";
+  public static readonly wideLetter: string = "W";
+  public static readonly cellTolerance: number = 0.01;
+  public static readonly cellTextPattern: RegExp = /^[\x20-\x7e]*$/u;
+  public static readonly breakAfterPattern: RegExp = /\s/u;
+  public static readonly lowSurrogatePattern: RegExp = /[\udc00-\udfff]/;
+  public static readonly breakReachCells: number = 4;
   public static readonly viewFeature: string = "view";
   public static readonly viewContribution: string = "noldova.code.editor.angular";
   public static readonly findVisibleDescription: string = "The find panel is open.";
@@ -117,6 +124,8 @@ export class Resources {
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
   public static readonly textOnlyClass: string = "nol-code-editor-text-only";
   public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
+  public static readonly wrapClass: string = "nol-code-editor-wrap";
+  public static readonly wrapClassBinding: string = `[class.${Resources.wrapClass}]`;
   public static readonly codeTextClass: string = "nol-code-text";
   public static readonly findBarClass: string = "nol-find-bar";
   public static readonly findCommand: string = "editor.action.find";
