@@ -326,4 +326,22 @@ describe("CodeEditorComponent with wrapped lines", () => {
 
     expect(moved).toEqual([1, 0, 0, 0, 0]);
   });
+
+  it("tells of no scroll while a blank row at the top has no place to keep, and of the next one", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(["short", ...Array.from({ length: 80 }, () => WrapFixture.words)].join("\n"));
+    const lineHeight: number = view.lineBox(0).height;
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, 40]]));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await view.scrollToAsync(10 * lineHeight);
+    await wrapped.wrapAsync(false);
+    const told: number[] = [];
+    view.editor.scrollChange.subscribe(t => told.push(t));
+    view.scroller.dispatchEvent(new Event("scroll"));
+    const before: number = told.length;
+    await view.scrollToAsync(20 * lineHeight);
+
+    expect(wrapped.topText).toBe("");
+    expect(before).toBe(0);
+    expect(new Set(told)).toEqual(new Set([20 * lineHeight]));
+  });
 });
