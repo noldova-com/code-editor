@@ -8,15 +8,18 @@
 
 import "@noldova/context.core";
 
-import { TextEdit, TextRange } from "@noldova/code.editor";
+import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
+import { DocumentDiff } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
+import { DiffEditorSettings } from "../../../../src/app/services/diff-editor-settings.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { WrappedSides } from "../../../fixtures/wrapped-sides.fixture.ts";
@@ -124,5 +127,71 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(fold).toBe(0);
     expect(view.kinds(0)[0]).not.toBe(RowKind.Fold);
     expect([...uneven, ...WrappedSides.uneven(view)]).toEqual([]);
+  });
+
+  it.each([
+    ["lines are added there", DiffLayout.SideBySide, "", `one ${LONG}\ntwo ${LONG}\n`, 1, "one "],
+    ["lines are removed there", DiffLayout.SideBySide, `gone ${LONG}\n`, "", 0, "gone "],
+    ["a line is replaced there, in one column", DiffLayout.Inline, `gone ${LONG}\n`, `one ${LONG}\n`, 0, "gone "]
+  ] as const)("opens at the document's first row with wrapping on when the diff lands after the view got its width and %s", async (_name, layout, original, modified, pane, first) => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+    const rest: string = [LONG, ...DiffFixture.lines(80)].join("\n");
+    const runner: HeldRunner = new HeldRunner();
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(`${original}${rest}`), TextDocument.fromText(`${modified}${rest}`), undefined, runner);
+    const view: DiffFixture = await DiffFixture.openAsync(diff, layout, null, { wrap: true });
+    await WrappedSides.settledAsync(view);
+    await WrappedSides.resizeAsync(view, "24rem");
+    const before: number = view.fixture.componentInstance.changeCount();
+    runner.release();
+    await diff.settledAsync();
+    await WrappedSides.settledAsync(view);
+
+    expect([before, view.fixture.componentInstance.changeCount()]).toEqual([0, 1]);
+    expect(WrappedSides.scrollers(view).map(t => t.scrollTop)).toEqual(WrappedSides.scrollers(view).map(() => 0));
+    expect((WrappedSides.topTexts(view)[pane] ?? "").startsWith(first)).toBe(true);
+  });
+
+  it.each([
+    ["removed lines", DiffLayout.SideBySide, true, 0], ["added lines beside a blank", DiffLayout.SideBySide, false, 1],
+    ["removed lines in one column", DiffLayout.Inline, true, 0]
+  ] as const)("keeps the row at the top there when wrapping goes on and off among %s", async (_name, layout, isRemoved, pane) => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+    const start: readonly string[] = DiffFixture.lines(5).map(t => `${t} ${LONG}`);
+    const changed: readonly string[] = Array.from({ length: 10 }, (_, i) => `only${i} ${LONG}`);
+    const rest: readonly string[] = DiffFixture.lines(80);
+    const longer: string = [...start, ...changed, ...rest].join("\n");
+    const shorter: string = [...start, ...rest].join("\n");
+    const view: DiffFixture = await DiffFixture.renderAsync(isRemoved ? longer : shorter, isRemoved ? shorter : longer, layout);
+    view.host.style.width = "24rem";
+    await WrappedSides.settledAsync(view);
+    await WrappedSides.scrollToRowAsync(view, 9);
+    const tops: string[] = [WrappedSides.topTexts(view)[pane] ?? ""];
+    for (const wrap of [true, false]) {
+      await WrappedSides.wrapAsync(view, wrap);
+      tops.push(WrappedSides.topTexts(view)[pane] ?? "");
+
+      expect(new Set(WrappedSides.scrollers(view).map(t => t.scrollTop)).size).toBe(1);
+    }
+
+    expect(tops.map(t => t.split(" ")[0])).toEqual(["only4", "only4", "only4"]);
+  });
+
+  it("stays where it is when lines are typed at the top of the view, though the other side gets a blank there", async () => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+    const text: string = [...DiffFixture.lines(60), ...DiffFixture.lines(20).map(t => `${t} ${LONG}`)].join("\n");
+    const view: DiffFixture = await DiffFixture.renderAsync(text, text, DiffLayout.SideBySide);
+    await WrappedSides.scrollToRowAsync(view, 30);
+    await WrappedSides.wrapAsync(view);
+    const tops: readonly string[] = WrappedSides.topTexts(view);
+    const shown: readonly number[] = WrappedSides.scrollers(view).map(t => t.scrollTop);
+    view.diff.modified.apply(new List<TextEdit>([new TextEdit(TextRange.of(30, 0, 30, 0), "typed 1\ntyped 2\n")]));
+    await view.diff.settledAsync();
+    await WrappedSides.settledAsync(view);
+
+    expect(tops).toEqual(["line 30", "line 30"]);
+    expect(shown[0]).toBeGreaterThan(0);
+    expect(WrappedSides.scrollers(view).map(t => t.scrollTop)).toEqual(shown);
+    expect(WrappedSides.topTexts(view)).toEqual(["", "typed 1"]);
+    expect(WrappedSides.uneven(view)).toEqual([]);
   });
 });

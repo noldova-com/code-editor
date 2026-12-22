@@ -245,14 +245,51 @@ describe("CodeEditorComponent with wrapped lines", () => {
     expect(view.scroller.scrollTop).toBe(shown);
   });
 
-  it("starts another document at its top, not at the line the one before it showed", async () => {
+  it("keeps the words at the top in view through several widths while the top is inside one line of many rows", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 3000 }, (_, i) => `w${i}.`).join(" "));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await view.scrollToAsync(80 * view.lineBox(0).height);
+    const first: string = wrapped.topText.split(" ")[0] ?? "";
+    const tops: string[] = [];
+    for (const width of ["30rem", "17rem", "25rem", "14rem"]) {
+      await wrapped.resizeAsync(width);
+      tops.push(wrapped.topText);
+    }
+
+    expect(first).toMatch(/^w\d{3,}\.$/u);
+    expect(tops.map(t => t.split(" ").includes(first))).toEqual([true, true, true, true]);
+  });
+
+  it("shows another document where the view is scrolled to, not at the line kept for the one before it, wrapping or not", async () => {
+    for (const wrap of [true, false]) {
+      const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, () => WrapFixture.words).join("\n"));
+      const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+      await view.scrollToAsync(300 * view.lineBox(0).height);
+      await wrapped.resizeAsync("14rem");
+      await wrapped.wrapAsync(wrap);
+      const shown: number = view.scroller.scrollTop;
+      view.fixture.componentRef.setInput("document", TextDocument.fromText(Array.from({ length: 5000 }, (_, i) => `line ${i}`).join("\n")));
+      await wrapped.settledAsync();
+
+      expect(shown).toBeGreaterThan(0);
+      expect(view.scroller.scrollTop).toBe(shown);
+      expect(wrapped.topText).toBe(`line ${Math.round(shown / view.lineBox(0).height)}`);
+      view.fixture.destroy();
+    }
+  });
+
+  it("gives way to a scroll the browser hasn't told of yet when the rows change", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, () => WrapFixture.words).join("\n"));
     const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
-    view.fixture.componentRef.setInput("document", TextDocument.fromText(`first ${WrapFixture.words}`));
+    const lineHeight: number = view.lineBox(0).height;
+    await view.scrollToAsync(300 * lineHeight);
+    await wrapped.resizeAsync("14rem");
+    view.scroller.scrollTop += 40 * lineHeight;
+    const shown: number = view.scroller.scrollTop;
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[199, 40]]));
+    view.fixture.detectChanges();
     await wrapped.settledAsync();
 
-    expect(wrapped.numbers[0]).toBe("1");
-    expect(wrapped.rowsOf(0).join("")).toBe(`first ${WrapFixture.words}`);
-    expect(wrapped.rowsOf(0).length).toBeGreaterThan(3);
+    expect(view.scroller.scrollTop).toBe(shown);
   });
 });

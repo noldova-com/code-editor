@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { Required } from "@noldova/code.editor";
+import { Required, type TextPosition } from "@noldova/code.editor";
 
 import type { CodeBlock } from "../folding/code-block.ts";
 import { LayoutRow } from "./layout-row.ts";
@@ -48,6 +48,17 @@ export class RowLayout {
       return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
 
     return new LayoutRow(row - Required.at(this.before, count), null, 0);
+  }
+
+  public insertedIndexOf(block: CodeBlock): number {
+    return this.blocks.indexOf(block) - this.lines.indexOf(block.line);
+  }
+
+  public rowOfInserted(line: number, index: number, place: TextPosition): number | null {
+    const at: number = this.lines.indexOf(line) + index;
+    const block: CodeBlock | undefined = this.blocks[at];
+
+    return Object.isUndefined(block) || Object.isNull(block.rows) || block.line !== line ? null : Required.at(this.starts, at) + block.rows.rowOf(place);
   }
 
   private hidingAt(line: number, count: number): boolean {

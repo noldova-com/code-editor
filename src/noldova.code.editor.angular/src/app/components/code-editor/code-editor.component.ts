@@ -47,7 +47,7 @@ import { RowLayout } from "../../models/rows/row-layout.ts";
 import { RowPiece } from "../../models/rows/row-piece.ts";
 import { ScrollScale } from "../../models/scroll-scale.ts";
 import { TextMeasure } from "../../models/text-measure.ts";
-import { TopLine } from "../../models/top-line.ts";
+import { TopRow } from "../../models/rows/top-row.ts";
 import { CaretBlink } from "../../models/caret-blink.ts";
 import { CodeEditorView } from "../../models/code-editor-view.ts";
 import { BackgroundTicker } from "../../services/background-ticker.ts";
@@ -104,7 +104,7 @@ export class CodeEditorComponent {
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
   private readonly wraps: WritableSignal<LineWraps | null> = signal<LineWraps | null>(null);
   private wrappedDocument: TextDocument | null = null;
-  private keptTop: TopLine | null = null;
+  private keptTop: TopRow | null = null;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -256,9 +256,12 @@ export class CodeEditorComponent {
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
     effect(onCleanup => onCleanup(this.document().onChange(() => {
+      const kept: boolean = !Object.isNull(this.keptTop);
       this.keptTop = null;
       this.version.update(t => t + 1);
       this.textVersion.update(t => t + 1);
+      if (kept)
+        this.scrollChange.emit(this.top());
     })));
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
@@ -450,7 +453,8 @@ export class CodeEditorComponent {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
     }
-    this.scrollChange.emit(this.top());
+    if (this.keptTop?.isBlank !== true)
+      this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
       this.followed = null;
       this.scrollLeft.set(scroller.scrollLeft);
@@ -829,11 +833,14 @@ export class CodeEditorComponent {
   }
 
   private resync(): void {
-    const scroller: HTMLDivElement = this.scroller().nativeElement;
-    if (Math.abs(scroller.scrollTop - this.scrollTop()) > Resources.scrollStepPixels)
+    if (this.hasScrolled())
       this.onScroll();
     else
       this.showFrom(this.top());
+  }
+
+  private hasScrolled(): boolean {
+    return Math.abs(this.scroller().nativeElement.scrollTop - this.scrollTop()) > Resources.scrollStepPixels;
   }
 
   private showFrom(top: number): void {
@@ -847,21 +854,24 @@ export class CodeEditorComponent {
   private wrapWith(document: TextDocument, wraps: LineWraps | null): void {
     const kept: boolean = this.wrappedDocument === document;
     this.wrappedDocument = document;
+    if (!kept)
+      this.keptTop = null;
     if (this.wraps() === wraps)
       return;
-    const lineHeight: number = this.lineHeight();
-    if (kept && Object.isNull(this.keptTop) && lineHeight > 0) {
-      const row: number = Math.min(this.layout().rowCount - 1, Math.floor(this.top() / lineHeight + Resources.measureTolerance));
-      const item: LayoutRow = this.layout().rowAt(row);
-      this.keptTop = new TopLine(item.line, this.top() - this.layout().rowOfLine(item.line) * lineHeight);
-    }
+    const row: number = kept && this.lineHeight() > 0 ? Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance) : 0;
+    if (Object.isNull(this.keptTop) && row > 0)
+      this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
     this.wraps.set(wraps);
   }
 
   private restoreTop(): void {
-    const kept: TopLine | null = this.keptTop;
-    if (!Object.isNull(kept))
-      this.showFrom(this.layout().rowOfLine(kept.line) * this.lineHeight() + Math.min(kept.rest, this.lineHeight()));
+    const row: number | null = this.keptTop?.rowIn(this.layout(), this.wraps()) ?? null;
+    if (Object.isNull(row))
+      return;
+    if (this.hasScrolled() && !this.isClamped(this.scroller().nativeElement))
+      this.onScroll();
+    else
+      this.showFrom(row * this.lineHeight());
   }
 
   private pieceOf(item: LayoutRow, text: string): RowPiece {

@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { Required } from "@noldova/code.editor";
+import { Required, TextPosition } from "@noldova/code.editor";
 
 import type { CodeEmbeddedLines } from "./code-embedded-lines.ts";
 import type { CodeRow } from "./code-row.ts";
@@ -34,6 +34,18 @@ export class WrappedEmbeddedLines extends InsertedRows {
 
   public override get largestNumber(): number {
     return this.rows.largestNumber;
+  }
+
+  public override placeOf(index: number): TextPosition {
+    const line: number = Required.at(this.lines, index);
+
+    return new TextPosition(line, Required.at(Required.at(this.starts, line), index - this.lines.indexOf(line)));
+  }
+
+  public override rowOf(place: TextPosition): number {
+    const line: number = Math.min(place.line, this.starts.length - 1);
+
+    return this.lines.indexOf(line) + Required.at(this.starts, line).findLastIndex(t => t <= place.column);
   }
 
   public override rowAt(builder: RowBuilder, _line: number, index: number): CodeRow {

@@ -71,13 +71,19 @@ export class LineBreaker {
   }
 
   private measuredEndOf(text: string, start: number): number {
-    const slice: string = text.slice(start, start + this.reach);
-    const fitting: number = this.measure.columnWithin(slice, this.width);
-    if (fitting === slice.length)
-      return start + fitting;
+    let reach: number = this.reach;
+    let slice: string = text.slice(start, start + reach);
+    let fitting: number = this.measure.columnWithin(slice, this.width);
+    while (fitting === slice.length) {
+      if (start + fitting === text.length)
+        return text.length;
+      reach *= 2;
+      slice = text.slice(start, start + reach);
+      fitting = this.measure.columnWithin(slice, this.width);
+    }
     const cut: Intl.SegmentData = Required.value(LineBreaker.graphemes.segment(slice).containing(fitting));
 
-    return start + (cut.index > 0 ? cut.index : cut.segment.length);
+    return start + (cut.index > 0 ? cut.index : Required.value(LineBreaker.graphemes.segment(text.slice(start)).containing(0)).segment.length);
   }
 
   private static breakBefore(text: string, start: number, end: number, indent: number): number {

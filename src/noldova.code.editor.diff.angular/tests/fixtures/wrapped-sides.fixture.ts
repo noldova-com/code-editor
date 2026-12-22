@@ -47,6 +47,26 @@ export class WrappedSides {
     return texts.slice(starts.get(String(line + 1)), starts.get(String(line + 2)) ?? texts.length).join("");
   }
 
+  public static scrollers(view: DiffFixture): readonly HTMLElement[] {
+    return view.all(view.host, DiffSelectors.scroller);
+  }
+
+  public static topTexts(view: DiffFixture): readonly string[] {
+    return WrappedSides.scrollers(view).map((t, i) => {
+      const top: number = t.getBoundingClientRect().top;
+
+      return view.all(view.pane(i), DiffSelectors.line).find(u => Math.abs(u.getBoundingClientRect().top - top) < 1)?.textContent ?? "";
+    });
+  }
+
+  public static async scrollToRowAsync(view: DiffFixture, row: number): Promise<void> {
+    const height: number = view.box(0, DiffSelectors.line, 0).height;
+    WrappedSides.scrollers(view).forEach(t => {
+      t.scrollTop = row * height;
+    });
+    await WrappedSides.settledAsync(view);
+  }
+
   public static async settledAsync(view: DiffFixture): Promise<void> {
     for (let frame: number = 0; frame < 3; frame++) {
       await view.stableAsync();
@@ -68,6 +88,6 @@ export class WrappedSides {
   }
 
   private static drawn(view: DiffFixture): string {
-    return [0, 1].flatMap(t => view.texts(t, DiffSelectors.line)).join("\n");
+    return Array.from({ length: view.panes }, (_, i) => view.texts(i, DiffSelectors.line)).flat().join("\n");
   }
 }

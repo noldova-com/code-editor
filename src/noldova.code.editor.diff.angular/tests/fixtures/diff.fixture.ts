@@ -277,6 +277,12 @@ export class DiffFixture {
     runner?: IBackgroundRunner, inputs: Readonly<Record<string, unknown>> = {}, missing: DiffSide | null = null): Promise<DiffFixture> {
     const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(original), TextDocument.fromText(modified), undefined, runner, missing);
     await diff.settledAsync();
+
+    return await DiffFixture.openAsync(diff, layout, tokenizer, inputs);
+  }
+
+  public static async openAsync(diff: DocumentDiff, layout: DiffLayout, tokenizer: ILineTokenizer | null = null,
+    inputs: Readonly<Record<string, unknown>> = {}): Promise<DiffFixture> {
     const fixture: ComponentFixture<DiffEditorComponent> = TestBed.createComponent(DiffEditorComponent);
     fixture.nativeElement.style.height = "20rem";
     fixture.nativeElement.style.width = "40rem";

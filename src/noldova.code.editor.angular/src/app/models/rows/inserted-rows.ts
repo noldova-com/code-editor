@@ -27,5 +27,15 @@ export abstract class InsertedRows {
   public abstract readonly rowCount: number;
 
   /** @internal */
+  public placeOf(_index: number): TextPosition | null {
+    return null;
+  }
+
+  /** @internal */
+  public rowOf(place: TextPosition): number {
+    return Math.min(place.line, this.rowCount - 1);
+  }
+
+  /** @internal */
   public abstract rowAt(builder: RowBuilder, line: number, index: number): CodeRow;
 }

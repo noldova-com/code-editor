@@ -84,8 +84,8 @@ export class LineWraps implements ICaretRows, Disposable {
   }
 
   private follow(change: TextChange): void {
-    const first: number = Math.min(...change.edits.select(t => t.oldRange.start.line));
-    const end: number = Math.max(...change.edits.select(t => t.oldRange.end.line)) + 1;
+    const first: number = change.edits.first().oldRange.start.line;
+    const end: number = change.edits.last().oldRange.end.line + 1;
     const added: number = this.document.lineCount - this.lineCount;
     const old: readonly (readonly [number, readonly number[]])[] = [...this.wrapped];
     this.lineCount = this.document.lineCount;

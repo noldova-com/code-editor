@@ -34,6 +34,12 @@ export class WrapFixture {
     return this.view.texts(".nol-code-editor-number");
   }
 
+  public get topText(): string {
+    const top: number = this.view.scroller.getBoundingClientRect().top;
+
+    return this.rows.find(t => Math.abs(t.getBoundingClientRect().top - top) < 1)?.textContent ?? "";
+  }
+
   public rowsOf(line: number): readonly string[] {
     const first: number = this.numbers.indexOf(String(line + 1));
     const next: number = this.numbers.findIndex((t, i) => i > first && t !== "");

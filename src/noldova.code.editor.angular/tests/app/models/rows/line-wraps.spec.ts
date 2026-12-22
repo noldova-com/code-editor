@@ -47,6 +47,18 @@ describe("LineWraps", () => {
     expect(broken).not.toHaveBeenCalled();
   });
 
+  it("follows one change of 130,000 edits", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const document: TextDocument = TextDocument.fromText("a\nb\nc");
+    using wraps = new LineWraps(document, new LineBreaker(measure, measure.spaceWidth * 10));
+    const edits: List<TextEdit> = new List<TextEdit>(Array.from({ length: 130_000 }, () => new TextEdit(TextRange.of(0, 0, 0, 0), "")));
+    edits.add(new TextEdit(TextRange.of(1, 1, 1, 1), " and words past the width"));
+
+    document.apply(edits);
+
+    expect([...wraps.counts]).toEqual([[1, 4]]);
+  });
+
   it("moves a caret by rows, onto the column it aims for or the last one that stays on the row, and past the first or last row to the text's ends", () => {
     const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
     using wraps = new LineWraps(TextDocument.fromText("0123456789abcdefghijXY\nab\none two three four"), new LineBreaker(measure, measure.spaceWidth * 10));

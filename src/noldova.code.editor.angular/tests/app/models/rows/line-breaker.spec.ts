@@ -13,6 +13,9 @@ import type { TextMeasure } from "../../../../src/app/models/text-measure.ts";
 import { TextProbe } from "../../../fixtures/text-probe.fixture.ts";
 
 describe("LineBreaker", () => {
+  const family: string = "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}";
+  const england: string = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}";
+
   it("keeps a line that fits whole, and breaks a longer one after the last space that fits, or where the width ends without one", () => {
     const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
     const breaker: LineBreaker = new LineBreaker(measure, measure.spaceWidth * 10);
@@ -36,7 +39,8 @@ describe("LineBreaker", () => {
       const measure: TextMeasure = TextProbe.measure(font);
       const width: number = measure.spaceWidth * 24;
       const breaker: LineBreaker = new LineBreaker(measure, width);
-      for (const text of ["\tone\ttwo\tthree\tfour\tfive\tsix\tseven", "漢字".repeat(40), "\u{1f600}".repeat(40), "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}".repeat(20), "e\u0301".repeat(90),
+      for (const text of ["\tone\ttwo\tthree\tfour\tfive\tsix\tseven", "漢字".repeat(40), "\u{1f600}".repeat(40), "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}".repeat(20),
+        family.repeat(40), england.repeat(40), "e\u0301".repeat(90),
         "wide WWWW and narrow iiii words in one line, again and again"]) {
         const pieces: readonly string[] = TextProbe.pieces(text, breaker.startsOf(text));
 
@@ -73,5 +77,6 @@ describe("LineBreaker", () => {
 
     expect(TextProbe.pieces("abc", breaker.startsOf("abc"))).toEqual(["a", "b", "c"]);
     expect(TextProbe.pieces("\u{1f600}\u{1f600}", breaker.startsOf("\u{1f600}\u{1f600}"))).toEqual(["\u{1f600}", "\u{1f600}"]);
+    expect(TextProbe.pieces(`${family}${england}`, breaker.startsOf(`${family}${england}`))).toEqual([family, england]);
   });
 });
