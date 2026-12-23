@@ -211,6 +211,14 @@ describe("DiffEditorComponent's actions", () => {
     }
   });
 
+  it("makes both headers higher when their text's line is higher than a row, with the panes right below them", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
+    view.host.style.lineHeight = "3rem";
+    await view.stableAsync();
+
+    expect(view.headerBoxes()).toEqual([[0, 3.063, 0, 0, 0], [0, 3.063, 0, 0, 0]]);
+  });
+
   it("draws every row of both sides 1.25rem tall in the kit's code size, its number cell 3.25rem wide with the number 0.75rem from its end", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
     const code: string = getComputedStyle(view.host).getPropertyValue("--nol-text-code").trim();
