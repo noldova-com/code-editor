@@ -526,6 +526,16 @@ describe("MergeEditorComponent", () => {
     expect(other.texts(other.result, ".nol-code-editor-line")).toEqual(["c", ""]);
   });
 
+  it.each([16, 22])("gives every button of the bar between the sides and the result one height, 1.5rem, with a root text of %ipx", async root => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
+    document.documentElement.style.fontSize = `${root}px`;
+    try {
+      expect(view.all(view.host, ".nol-merge-editor-bar > button").map(t => view.box(t).height)).toEqual(Array.from({ length: 7 }, () => 1.5 * root));
+    } finally {
+      document.documentElement.style.removeProperty("font-size");
+    }
+  });
+
   it("leaves out the bar between the sides and the result when its owner turns the toolbar off", async () => {
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
     await MergeFixture.linesAsync(view, view.result);

@@ -62,7 +62,7 @@ describe("DiffEditorComponent with a missing side", () => {
       view.view(0).focus();
       await userEvent.keyboard(DiffPresses.nextChange);
 
-      expect([...measured, view.status]).toEqual([1, 0, 3.25, numbers.length, true, true, numbers, 0, [header], [[0, 1.625, 0, 0, 0]], false, status]);
+      expect([...measured, view.status]).toEqual([1, 0, 3.25, numbers.length, true, true, numbers, 0, [header], [[0, 1.563, 0, 0, 0]], false, status]);
     });
 
   it.each(CASES.filter((_, index) => index % 2 === 1))(

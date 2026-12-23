@@ -44,7 +44,7 @@
   align-items: center;
   gap: var(--nol-space-2);
   min-width: 0;
-  height: 1.625rem;
+  min-height: calc(var(--nol-row-height) + var(--nol-border-width));
   padding-inline: var(--nol-code-editor-gutter-width) var(--nol-space-3);
   border-block-end: var(--nol-border-width) solid var(--nol-card-border);
   color: var(--nol-text-muted);
