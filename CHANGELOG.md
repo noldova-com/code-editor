@@ -4,6 +4,21 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.14
+
+The seven packages over CONTEXT 0.0.20, the kit 0.0.110 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.110 or later as their peer, in place of 0.0.103 (#223, #232, #240). An app that names `@angular/cdk` moves it to 22.3.5, which that kit needs.
+
+**Changed:**
+
+- The bars take the kit's one row size, 1.5rem, in place of sizes of their own, and what a click reaches is no smaller than before (#240):
+  - `@noldova/code.editor.angular`: the find bar's icon buttons are as high as the fields beside them.
+  - `@noldova/code.editor.merge.angular`: the buttons for the previous and the next conflict are as high as the buttons beside them.
+  - `@noldova/code.editor.diff.angular`: a side's header is as high as a row, above its edge, and grows when its text needs more.
+
 ## 0.0.13
 
 The seven packages over CONTEXT 0.0.20, the kit 0.0.103 and `@noldova/diff` 0.0.4.
