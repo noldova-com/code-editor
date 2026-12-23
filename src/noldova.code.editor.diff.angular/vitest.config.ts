@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 import { ClassMetadataCoverage } from "../noldova.code.editor.angular/scripts/class-metadata-coverage.ts";
+import { KeptConnections } from "../noldova.code.editor.angular/scripts/kept-connections.ts";
 import { NodeDelays } from "../noldova.code.editor.angular/scripts/node-delays.ts";
 import { RunningTests } from "../noldova.code.editor.angular/scripts/running-tests.ts";
 
@@ -21,6 +22,7 @@ const runningTests = new RunningTests(new NodeDelays());
 export default defineConfig({
   plugins: [
     new ClassMetadataCoverage(),
+    new KeptConnections(),
     { name: "noldova:cache-dir", config: { order: "pre", handler: () => ({ cacheDir }) } },
     {
       name: "noldova:worker-files",
