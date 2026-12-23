@@ -182,7 +182,7 @@ describe("DiffEditorComponent's actions", () => {
     expect(clicks.map(t => [t.change.index, t.action])).toEqual([[0, REVERT], [2, REVERT]]);
   });
 
-  it("heads each side with its label, its removed or added line count and editable where it takes edits, 1.625rem tall above its pane, one header inline, and none when not asked", async () => {
+  it("heads each side with its label, its removed or added line count and editable where it takes edits, a row tall above its pane, one header inline, and none when not asked", async () => {
     const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
     const sideBySide: readonly unknown[] = [view.headers(), view.headerBoxes()];
     const inline: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.Inline, null, undefined, { [DiffInputs.headers]: true, [DiffInputs.readOnly]: true });
@@ -190,9 +190,33 @@ describe("DiffEditorComponent's actions", () => {
     const plain: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
 
     expect([sideBySide, oneHeader, plain.headers(), PageStyle.rem(plain.pane(0).getBoundingClientRect().top - plain.host.getBoundingClientRect().top)]).toEqual([
-      [[["Original", "−2"], ["Modified", "+2", "editable"]], [[0, 1.625, 0, 0, 0], [0, 1.625, 0, 0, 0]]],
-      [[["Modified", "−2", "+2"]], [[0, 1.625, 0, 0, 0]]],
+      [[["Original", "−2"], ["Modified", "+2", "editable"]], [[0, 1.563, 0, 0, 0], [0, 1.563, 0, 0, 0]]],
+      [[["Modified", "−2", "+2"]], [[0, 1.563, 0, 0, 0]]],
       [], 0]);
+  });
+
+  it.each([16, 22])("makes a header 1.5rem tall above its edge and cuts nothing of its text, with a root text of %ipx", async root => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
+    document.documentElement.style.fontSize = `${root}px`;
+    try {
+      const headers: readonly HTMLElement[] = view.all(view.host, DiffSelectors.header);
+      const labels: readonly HTMLElement[] = view.all(view.host, `${DiffSelectors.header} > span`);
+
+      expect(headers.map(t => t.clientHeight)).toEqual([1.5 * root, 1.5 * root]);
+      expect(headers.filter(t => t.scrollHeight > t.clientHeight)).toEqual([]);
+      expect(labels.length).toBe(5);
+      expect(labels.filter(t => t.scrollHeight > t.clientHeight && getComputedStyle(t).overflow === "hidden")).toEqual([]);
+    } finally {
+      document.documentElement.style.removeProperty("font-size");
+    }
+  });
+
+  it("makes both headers higher when their text's line is higher than a row, with the panes right below them", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide, null, undefined, { [DiffInputs.headers]: true });
+    view.host.style.lineHeight = "3rem";
+    await view.stableAsync();
+
+    expect(view.headerBoxes()).toEqual([[0, 3.063, 0, 0, 0], [0, 3.063, 0, 0, 0]]);
   });
 
   it("draws every row of both sides 1.25rem tall in the kit's code size, its number cell 3.25rem wide with the number 0.75rem from its end", async () => {

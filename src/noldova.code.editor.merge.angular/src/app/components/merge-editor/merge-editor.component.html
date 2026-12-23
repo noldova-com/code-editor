@@ -30,8 +30,8 @@ LICENSE file in the root directory of this source tree.
   @if (toolbar()) {
     <div class="nol-merge-editor-bar">
       <span class="nol-merge-editor-summary">{{ summary() }}</span>
-      <button nol-icon-button type="button" icon="arrow_upward" [label]="resources.previousConflictLabel" (click)="previousConflict()"></button>
-      <button nol-icon-button type="button" icon="arrow_downward" [label]="resources.nextConflictLabel" (click)="nextConflict()"></button>
+      <button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_upward" [label]="resources.previousConflictLabel" (click)="previousConflict()"></button>
+      <button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_downward" [label]="resources.nextConflictLabel" (click)="nextConflict()"></button>
       <button nol-button type="button" [variant]="secondary" [size]="compact" [disabled]="!canChoose()" (click)="choose(choices.Ours)">{{ resources.acceptOursLabel }}</button>
       <button nol-button type="button" [variant]="secondary" [size]="compact" [disabled]="!canChoose()" (click)="choose(choices.Theirs)">{{ resources.acceptTheirsLabel }}</button>
       <button nol-button type="button" [variant]="secondary" [size]="compact" [disabled]="!canChoose()" (click)="choose(choices.BothOursFirst)">{{ resources.acceptBothOursFirstLabel }}</button>

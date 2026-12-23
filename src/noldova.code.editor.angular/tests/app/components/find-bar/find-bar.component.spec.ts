@@ -65,6 +65,20 @@ describe("FindBarComponent", () => {
     expect(view.status).toBe("? of 3");
   });
 
+  it.each([16, 22])("gives its fields and all its buttons one height, 1.5rem, with a root text of %ipx", async root => {
+    const view: SearchFixture = await SearchFixture.renderAsync("foo bar");
+    await userEvent.keyboard(REPLACE);
+    await view.stableAsync();
+    document.documentElement.style.fontSize = `${root}px`;
+    try {
+      const parts: readonly HTMLElement[] = view.all(".nol-find-bar-row > input, .nol-find-bar-row > button");
+
+      expect(parts.map(t => t.getBoundingClientRect().height)).toEqual(Array.from({ length: 10 }, () => 1.5 * root));
+    } finally {
+      document.documentElement.style.removeProperty("font-size");
+    }
+  });
+
   it("searches by case, whole word and regular expression, says when a pattern is invalid or finds nothing, and closes by its button", async () => {
     const view: SearchFixture = await SearchFixture.renderAsync("Foo foo food\nfoo");
     await userEvent.keyboard(FIND);
