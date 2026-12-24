@@ -6,14 +6,16 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { TestClass, TestMethod } from "@noldova/context.testing";
+import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { AppliedEdit, TextChange, TextRange } from "@noldova/code.editor";
 import { DiffSide, LineAnchor, LineChange } from "@noldova/code.editor.diff";
 import { ChangeMapper } from "@noldova/code.editor.diff/services/change-mapper.js";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 
+import { RandomLineChanges } from "../fixtures/random-line-changes.fixture.js";
 import { Expect } from "../support/expect.js";
+import { LineChangeReads } from "../support/line-change-reads.js";
 
 const CHANGES: IReadOnlyList<LineChange> = new List([new LineChange(0, 2, 3, 2, 4), new LineChange(1, 6, 6, 7, 8)]);
 
@@ -53,6 +55,39 @@ export class ChangeMapperTests {
     Expect.same(["2>3 4>6", "10>12"], anchors(TextRange.of(4, 0, 5, 0), TextRange.of(4, 0, 4, 0)));
     Expect.same(["2>3 3>5 4>7 10>12"], anchors(TextRange.of(7, 3, 12, 0), TextRange.of(7, 3, 11, 0)));
     Expect.same(["2>3 3>5 5>7", "11>13"], anchors(TextRange.of(3, 4, 3, 4), TextRange.of(3, 4, 4, 0), DiffSide.Original));
+  }
+
+  @TestMethod
+  public mapsManyEditsAtOnceAsItMapsThemOneByOneFromTheLastOneBack(): void {
+    const random: RandomLineChanges = new RandomLineChanges(17);
+    for (let round: number = 0; round < 3000; round++) {
+      const changes: IReadOnlyList<LineChange> = random.changes();
+      const edits: IReadOnlyList<AppliedEdit> = random.edits();
+      for (const side of [DiffSide.Original, DiffSide.Modified]) {
+        const oneByOne: IReadOnlyList<LineChange> = [...edits].reduceRight((total, t) => ChangeMapper.through(total, new TextChange(1, new List([t])), side), changes);
+        const atOnce: IReadOnlyList<LineChange> = ChangeMapper.through(changes, new TextChange(1, edits), side);
+        Expect.same(ChangeMapperTests.whole(oneByOne), ChangeMapperTests.whole(atOnce));
+      }
+    }
+  }
+
+  @TestMethod
+  public readsTheChangesAboutTwiceAsOftenForTwiceTheEdits(): void {
+    const some: number = ChangeMapperTests.readsFor(1000);
+    const twice: number = ChangeMapperTests.readsFor(2000);
+
+    Assert.isTrue(twice <= some * 2.5, `The changes' places were read ${some} times, then ${twice}.`);
+  }
+
+  private static readsFor(count: number): number {
+    const changes: IReadOnlyList<LineChange> = new List(Array.from({ length: count }, (_, i) => new LineChange(i, i * 4, i * 4 + 1, i * 4, i * 4 + 1)));
+    const edits: IReadOnlyList<AppliedEdit> = new List(Array.from({ length: count }, (_, i) => ChangeMapperTests.edit(TextRange.of(i * 4 + 2, 0, i * 4 + 2, 1), TextRange.of(i * 4 + 2, 0, i * 4 + 2, 1))));
+
+    return LineChangeReads.during(() => Assert.areEqual(count * 2, ChangeMapper.through(changes, new TextChange(1, edits), DiffSide.Modified).count()));
+  }
+
+  private static whole(changes: IReadOnlyList<LineChange>): readonly string[] {
+    return changes.select(t => `${t.index}:${t.originalStart}-${t.originalEnd}>${t.modifiedStart}-${t.modifiedEnd} ${t.anchors.select(a => `${a.original}>${a.modified}`).toArray().join(" ")}`).toArray();
   }
 
   private static edit(oldRange: TextRange, newRange: TextRange): AppliedEdit {

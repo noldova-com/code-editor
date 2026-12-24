@@ -8,81 +8,84 @@
 
 import "@noldova/context.core";
 
-import type { AppliedEdit, TextChange } from "@noldova/code.editor";
-import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
+import type { TextChange } from "@noldova/code.editor";
+import { BinarySearchService, type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { DiffSide } from "../enums/diff-side.js";
+import { EditedLines } from "../models/edited-lines.js";
 import type { LineAnchor } from "../models/line-anchor.js";
 import { LineChange } from "../models/line-change.js";
+import { LineChangeGroup } from "../models/line-change-group.js";
+import { LineShift } from "./line-shift.js";
 
 export class ChangeMapper {
+  // Joins the edited lines with the changes they overlap, all in the lines before the edits, and moves the result once.
   public static through(changes: IReadOnlyList<LineChange>, change: TextChange, side: DiffSide): IReadOnlyList<LineChange> {
-    const mapped: IReadOnlyList<LineChange> = Enumerable.from(change.edits)
-      .orderByDescending(t => t.oldRange.start, (a, b) => a.compareTo(b))
-      .aggregate(changes, (total, edit) => ChangeMapper.throughEdit(total, edit, side));
-
-    return mapped.select((t, i) => new LineChange(i, t.originalStart, t.originalEnd, t.modifiedStart, t.modifiedEnd, t.anchors)).toList();
-  }
-
-  private static throughEdit(changes: IReadOnlyList<LineChange>, edit: AppliedEdit, side: DiffSide): IReadOnlyList<LineChange> {
-    const other: DiffSide = side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
-    const start: number = edit.oldRange.start.line;
-    const end: number = edit.oldRange.end.line + 1;
-    const delta: number = edit.newRange.end.line - edit.newRange.start.line - (edit.oldRange.end.line - edit.oldRange.start.line);
-    let merged: LineChange = ChangeMapper.make(side, start, end, ChangeMapper.otherStart(changes, start, side), ChangeMapper.otherEnd(changes, end, side));
-    const rest: List<LineChange> = new List<LineChange>(changes);
-    let touching: List<LineChange> = ChangeMapper.overlapping(rest, merged);
-    while (touching.any()) {
-      merged = touching.aggregate(merged, (a, b) => ChangeMapper.union(a, b));
-      rest.removeAll(t => touching.contains(t));
-      touching = ChangeMapper.overlapping(rest, merged);
-    }
-    const grown: LineChange = ChangeMapper.make(side, merged.startOf(side), merged.endOf(side) + delta, merged.startOf(other), merged.endOf(other),
-      merged.anchors.where(t => delta === 0 || t.on(side) <= start || t.on(side) >= end).select(t => t.on(side) < end ? t : t.movedBy(delta, side)).toList());
-
-    return rest
-      .select(t => t.startOf(side) >= end ? ChangeMapper.make(side, t.startOf(side) + delta, t.endOf(side) + delta, t.startOf(other), t.endOf(other),
-        t.anchors.select(anchor => anchor.movedBy(delta, side)).toList()) : t)
-      .append(grown)
+    const edits: readonly EditedLines[] = change.edits.orderBy(t => t.oldRange.start, (a, b) => a.compareTo(b)).select(t => new EditedLines(t)).toArray();
+    const other: DiffSide = ChangeMapper.otherThan(side);
+    const parts: Iterable<LineChange> = changes.concat(edits.map(t => ChangeMapper.facing(changes, t, side)))
       .orderBy(t => t.startOf(side))
-      .thenBy(t => t.startOf(other))
-      .toList();
+      .thenBy(t => t.startOf(other));
+    const shift: LineShift = new LineShift(edits);
+
+    return new List<LineChange>(ChangeMapper.joined(parts).map((t, i) => ChangeMapper.moved(i, t, shift, side)));
   }
 
-  private static overlapping(changes: List<LineChange>, change: LineChange): List<LineChange> {
-    return changes.where(t => ChangeMapper.overlaps(t, change)).toList();
+  private static joined(parts: Iterable<LineChange>): readonly LineChangeGroup[] {
+    const groups: LineChangeGroup[] = [];
+    for (const part of parts) {
+      let group: LineChangeGroup = new LineChangeGroup(part);
+      for (let last: LineChangeGroup | undefined = groups.at(-1); !Object.isUndefined(last) && last.overlaps(group); last = groups.at(-1)) {
+        last.add(group);
+        group = last;
+        groups.pop();
+      }
+      groups.push(group);
+    }
+
+    return groups;
+  }
+
+  private static moved(index: number, group: LineChangeGroup, shift: LineShift, side: DiffSide): LineChange {
+    const other: DiffSide = ChangeMapper.otherThan(side);
+    const start: number = group.lines.startOf(side);
+    const end: number = group.lines.endOf(side);
+    const anchors: List<LineAnchor> = new List<LineAnchor>(group.anchors.filter(t => !shift.loses(t.on(side))).map(t => t.movedBy(shift.at(t.on(side)), side)));
+
+    return ChangeMapper.make(index, side, start + shift.at(start), end + shift.at(end), group.lines.startOf(other), group.lines.endOf(other), anchors);
+  }
+
+  // The edited lines as a change: with the lines that face them on the other side.
+  private static facing(changes: IReadOnlyList<LineChange>, edit: EditedLines, side: DiffSide): LineChange {
+    return ChangeMapper.make(0, side, edit.start, edit.end, ChangeMapper.otherStart(changes, edit.start, side), ChangeMapper.otherEnd(changes, edit.end, side));
   }
 
   private static otherStart(changes: IReadOnlyList<LineChange>, line: number, side: DiffSide): number {
-    const before: LineChange | undefined = changes.lastOrDefault(t => t.startOf(side) <= line);
+    const before: LineChange | undefined = changes.tryGet(BinarySearchService.upperBoundBy(changes, line, t => t.startOf(side)) - 1);
     if (Object.isUndefined(before))
       return line;
-    const other: DiffSide = side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
+    const other: DiffSide = ChangeMapper.otherThan(side);
 
     return line < before.endOf(side) ? before.startOf(other) : line - before.endOf(side) + before.endOf(other);
   }
 
   private static otherEnd(changes: IReadOnlyList<LineChange>, line: number, side: DiffSide): number {
-    const before: LineChange | undefined = changes.lastOrDefault(t => t.startOf(side) < line);
+    const before: LineChange | undefined = changes.tryGet(BinarySearchService.lowerBoundBy(changes, line, t => t.startOf(side)) - 1);
     if (Object.isUndefined(before))
       return line;
-    const other: DiffSide = side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
+    const other: DiffSide = ChangeMapper.otherThan(side);
 
     return line <= before.endOf(side) ? before.endOf(other) : line - before.endOf(side) + before.endOf(other);
   }
 
-  private static overlaps(a: LineChange, b: LineChange): boolean {
-    return a.originalStart < b.originalEnd && b.originalStart < a.originalEnd || a.modifiedStart < b.modifiedEnd && b.modifiedStart < a.modifiedEnd;
+  private static otherThan(side: DiffSide): DiffSide {
+    return side === DiffSide.Original ? DiffSide.Modified : DiffSide.Original;
   }
 
-  private static union(a: LineChange, b: LineChange): LineChange {
-    return new LineChange(0, Math.min(a.originalStart, b.originalStart), Math.max(a.originalEnd, b.originalEnd),
-      Math.min(a.modifiedStart, b.modifiedStart), Math.max(a.modifiedEnd, b.modifiedEnd),
-      a.anchors.concat(b.anchors).orderBy(t => t.original).thenBy(t => t.modified).toList());
-  }
-
-  private static make(side: DiffSide, start: number, end: number, otherStart: number, otherEnd: number,
+  private static make(index: number, side: DiffSide, start: number, end: number, otherStart: number, otherEnd: number,
     anchors: IReadOnlyList<LineAnchor> = new List<LineAnchor>()): LineChange {
-    return side === DiffSide.Original ? new LineChange(0, start, end, otherStart, otherEnd, anchors) : new LineChange(0, otherStart, otherEnd, start, end, anchors);
+    return side === DiffSide.Original
+      ? new LineChange(index, start, end, otherStart, otherEnd, anchors)
+      : new LineChange(index, otherStart, otherEnd, start, end, anchors);
   }
 }
