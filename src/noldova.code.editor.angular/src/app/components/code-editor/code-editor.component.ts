@@ -104,7 +104,10 @@ export class CodeEditorComponent {
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
   private readonly wraps: WritableSignal<LineWraps | null> = signal<LineWraps | null>(null);
   private wrappedDocument: TextDocument | null = null;
+  private readonly wrapsVersion: WritableSignal<number> = signal<number>(0);
   private keptTop: TopRow | null = null;
+  private keptRest: number = 0;
+  private isMoved: boolean = false;
   private keptAt: number = 0;
   private readonly keys: KeyScope = inject(KeyScope);
 
@@ -145,10 +148,11 @@ export class CodeEditorComponent {
   protected readonly lineHeight: Signal<number> = computed(() => this.measure()?.lineHeight ?? 0);
   protected readonly plan: Signal<CodeBlocks> = computed(() => {
     this.version();
+    this.wrapsVersion();
 
     return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds(), this.wraps(), this.leastRows());
   });
-  protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks));
+  protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks, this.wraps()?.rows));
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
   private readonly ratio: Signal<number> = computed(() => this.scale().ratio);
   protected readonly height: Signal<number> = computed(() => this.scale().height);
@@ -202,6 +206,7 @@ export class CodeEditorComponent {
   public readonly ownSidewaysRange: Signal<number> = this.ownRange.asReadonly();
   public readonly wrappedLines: Signal<ReadonlyMap<number, number>> = computed(() => {
     this.version();
+    this.wrapsVersion();
 
     return this.wraps()?.counts ?? CodeBlocks.noRows;
   });
@@ -305,9 +310,22 @@ export class CodeEditorComponent {
       const document: TextDocument = this.document();
       const measure: TextMeasure | null = this.measure();
       const width: number = this.wrap() ? this.textWidth() : 0;
-      const wraps: LineWraps | null = Object.isNull(measure) || width === 0 ? null : new LineWraps(document, new LineBreaker(measure, width));
+      const wraps: LineWraps | null = Object.isNull(measure) || width === 0 ? null : new LineWraps(document, new LineBreaker(measure, width), t => this.onWraps(t));
       untracked(() => this.wrapWith(document, wraps));
-      onCleanup(() => wraps?.[Symbol.dispose]());
+      const ticker: BackgroundTicker | null = Object.isNull(wraps) ? null : new BackgroundTicker(document, hasTime => wraps.advance(hasTime));
+      onCleanup(() => {
+        ticker?.[Symbol.dispose]();
+        wraps?.[Symbol.dispose]();
+      });
+    });
+    effect(() => {
+      const layout: RowLayout = this.layout();
+      const end: number = this.lastRow();
+      if (end === 0)
+        return;
+      const first: number = layout.rowAt(this.firstRow()).line;
+      const last: number = layout.rowAt(end - 1).line;
+      untracked(() => this.wraps()?.ensure(first, last + 1));
     });
     effect(() => {
       this.session().caretRows = this.wraps();
@@ -452,9 +470,10 @@ export class CodeEditorComponent {
     if (this.isClamped(scroller))
       this.showFrom(this.top());
     else if (scroller.scrollTop !== this.scrollTop()) {
+      const from: number = this.isMoved ? this.top() - this.scale().topOf(this.scrollTop()) : 0;
       this.keptTop = null;
       this.scrollTop.set(scroller.scrollTop);
-      this.top.set(this.clampedTop(this.scale().topOf(scroller.scrollTop)));
+      this.top.set(this.clampedTop(from + this.scale().topOf(scroller.scrollTop)));
     }
     if (this.keptTop?.isBlank !== true)
       this.scrollChange.emit(this.top());
@@ -762,6 +781,7 @@ export class CodeEditorComponent {
     const measure: TextMeasure | null = this.measure();
     if (Object.isNull(measure))
       return;
+    this.breakAround(this.session().primary.head.line);
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     const caret: CodeShape = this.caretOf(this.session().primary);
     const top: number = caret.top + this.shift();
@@ -861,24 +881,57 @@ export class CodeEditorComponent {
       this.keptTop = null;
     if (this.wraps() === wraps)
       return;
-    const row: number = kept && this.lineHeight() > 0 ? Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance) : 0;
-    if (Object.isNull(this.keptTop) && row > 0) {
-      this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
-      this.keptAt = this.top();
-    }
-    this.wraps.set(wraps);
+    if (kept && this.lineHeight() > 0)
+      this.holdTop(() => this.wraps.set(wraps));
+    else
+      this.wraps.set(wraps);
   }
 
-  private restoreTop(): void {
+  private onWraps(change: () => void): void {
+    untracked(() => this.holdTop(() => {
+      change();
+      this.wrapsVersion.update(t => t + 1);
+    }));
+  }
+
+  private holdTop(change: () => void): void {
+    if (this.hasScrolled())
+      this.onScroll();
+    this.keepTop();
+    change();
+    this.isMoved = true;
     const row: number | null = this.keptTop?.rowIn(this.layout(), this.wraps()) ?? null;
     if (Object.isNull(row))
       return;
-    if (this.hasScrolled() && !this.isClamped(this.scroller().nativeElement))
+    this.top.set(this.clampedTop(row * this.lineHeight() + this.keptRest));
+    this.keptAt = this.top();
+  }
+
+  private keepTop(): void {
+    const row: number = Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance);
+    if (!Object.isNull(this.keptTop) || row === 0)
+      return;
+    this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
+    this.keptRest = Math.max(0, this.top() - row * this.lineHeight());
+    this.keptAt = this.top();
+  }
+
+  private breakAround(line: number): void {
+    const reach: number = this.lineHeight() > 0 ? Math.ceil(this.viewportHeight() / this.lineHeight()) + Resources.marginLines : 0;
+    this.wraps()?.ensure(Math.max(0, line - reach), Math.min(this.document().lineCount, line + reach + 1));
+  }
+
+  private restoreTop(): void {
+    const isMoved: boolean = this.isMoved;
+    if ((isMoved || !Object.isNull(this.keptTop)) && this.hasScrolled() && !this.isClamped(this.scroller().nativeElement))
       this.onScroll();
-    else {
-      this.showFrom(row * this.lineHeight());
+    this.isMoved = false;
+    const row: number | null = this.keptTop?.rowIn(this.layout(), this.wraps()) ?? null;
+    if (!Object.isNull(row)) {
+      this.showFrom(row * this.lineHeight() + this.keptRest);
       this.keptAt = this.top();
-    }
+    } else if (isMoved)
+      this.showFrom(this.top());
   }
 
   private pieceOf(item: LayoutRow, text: string): RowPiece {

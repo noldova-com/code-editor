@@ -8,35 +8,78 @@
 
 import "@noldova/context.core";
 
-import type { ICaretRows, TextChange, TextDocument } from "@noldova/code.editor";
-import { TextPosition } from "@noldova/code.editor";
+import type { AppliedEdit, ICaretRows, TextChange, TextDocument } from "@noldova/code.editor";
+import { Required, TextPosition } from "@noldova/code.editor";
+import type { IReadOnlyList } from "@noldova/context.collections";
 
-import { LineBreaker } from "./line-breaker.ts";
+import { Resources } from "../../../resources.ts";
+import type { LineBreaker } from "./line-breaker.ts";
 import { RowPiece } from "./row-piece.ts";
+import type { WrapChunk } from "./wrap-chunk.ts";
+import { WrapRun } from "./wrap-run.ts";
+import { WrappedRows } from "./wrapped-rows.ts";
 
 export class LineWraps implements ICaretRows, Disposable {
   public readonly breaker: LineBreaker;
   private readonly document: TextDocument;
   private readonly stop: () => void;
-  private wrapped: ReadonlyMap<number, readonly number[]>;
-  private counted: ReadonlyMap<number, number>;
-  private lineCount: number;
+  private readonly changing: ((change: () => void) => void) | null;
+  private readonly found: Map<WrapChunk, WrapChunk> = new Map<WrapChunk, WrapChunk>();
+  private shown: WrappedRows;
+  private counted: ReadonlyMap<number, number> | null = null;
+  private next: number = 0;
+  private started: WrapRun | null = null;
 
-  public constructor(document: TextDocument, breaker: LineBreaker) {
+  public constructor(document: TextDocument, breaker: LineBreaker, changing: ((change: () => void) => void) | null = null) {
     this.document = document;
     this.breaker = breaker;
-    this.lineCount = document.lineCount;
-    this.wrapped = this.wrappedIn(0, document.lineCount);
-    this.counted = LineWraps.countsOf(this.wrapped);
+    this.changing = changing;
+    this.shown = new WrappedRows(WrapRun.unbroken(document.lineCount));
+    if (document.lineCount <= Resources.wrapAtOnceLines)
+      this.shown = this.brokenWithin(0, this.shown.chunks.length - 1);
     this.stop = document.onChange(t => this.follow(t));
   }
 
+  public get rows(): WrappedRows {
+    return this.shown;
+  }
+
   public get counts(): ReadonlyMap<number, number> {
-    return this.counted;
+    return this.counted ??= this.shown.counts();
+  }
+
+  public ensure(first: number, end: number): void {
+    const from: number = this.shown.chunkOf(first);
+    const to: number = this.shown.chunkOf(Math.max(first, end - 1));
+    if (this.shown.chunks.slice(from, to + 1).some(t => !t.isBroken))
+      this.show(this.brokenWithin(from, to));
+  }
+
+  public advance(hasTime: () => boolean): boolean {
+    do {
+      const chunk: WrapChunk | undefined = this.shown.chunks[this.next];
+      if (Object.isUndefined(chunk)) {
+        if (this.found.size > 0)
+          this.show(new WrappedRows(this.shown.chunks.map(t => this.found.get(t) ?? t)));
+        this.found.clear();
+
+        return false;
+      }
+      if (!chunk.isBroken && !this.found.has(chunk)) {
+        this.started ??= new WrapRun(this.document, this.breaker, this.shown.firstOf(this.next), chunk.lineCount);
+        if (!this.started.breakRest(hasTime))
+          return true;
+        this.found.set(chunk, this.started.toChunk());
+      }
+      this.started = null;
+      this.next++;
+    } while (hasTime());
+
+    return true;
   }
 
   public startsOf(line: number): readonly number[] {
-    return this.wrapped.get(line) ?? LineBreaker.unbroken;
+    return this.shown.startsOf(line);
   }
 
   public goalOf(position: TextPosition): number {
@@ -49,17 +92,17 @@ export class LineWraps implements ICaretRows, Disposable {
     let index: number = from + rows;
     while (index < 0 && line > 0) {
       line--;
-      index += this.startsOf(line).length;
+      index += this.brokenOf(line).length;
     }
-    while (index >= this.startsOf(line).length && line < this.document.lineCount - 1) {
-      index -= this.startsOf(line).length;
+    while (index >= this.brokenOf(line).length && line < this.document.lineCount - 1) {
+      index -= this.brokenOf(line).length;
       line++;
     }
-    const shown: number = Math.min(this.startsOf(line).length - 1, Math.max(0, index));
+    const shown: number = Math.min(this.brokenOf(line).length - 1, Math.max(0, index));
     const text: string = this.document.lineText(line);
     if (rows !== 0 && line === position.line && shown === from)
       return new TextPosition(line, rows < 0 ? 0 : text.length);
-    const piece: RowPiece = RowPiece.at(this.startsOf(line), shown, text.length);
+    const piece: RowPiece = RowPiece.at(this.brokenOf(line), shown, text.length);
 
     return new TextPosition(line, piece.columnOf(text, piece.start + goal));
   }
@@ -69,35 +112,97 @@ export class LineWraps implements ICaretRows, Disposable {
   }
 
   private pieceOf(position: TextPosition): RowPiece {
-    return RowPiece.holding(this.startsOf(position.line), position.column, this.document.lineText(position.line).length);
+    return RowPiece.holding(this.brokenOf(position.line), position.column, this.document.lineText(position.line).length);
   }
 
-  private wrappedIn(first: number, end: number): Map<number, readonly number[]> {
-    const wrapped: Map<number, readonly number[]> = new Map<number, readonly number[]>();
-    for (let line: number = first; line < end; line++) {
-      const starts: readonly number[] = this.breaker.startsOf(this.document.lineText(line));
-      if (starts.length > 1)
-        wrapped.set(line, starts);
-    }
+  private brokenOf(line: number): readonly number[] {
+    this.ensure(line, line + 1);
 
-    return wrapped;
+    return this.startsOf(line);
+  }
+
+  private brokenWithin(from: number, to: number): WrappedRows {
+    return new WrappedRows(this.shown.chunks.map((chunk, at) => {
+      if (chunk.isBroken || at < from || at > to)
+        return chunk;
+      const found: WrapChunk | undefined = this.found.get(chunk);
+      if (!Object.isUndefined(found))
+        return found;
+      const run: WrapRun = new WrapRun(this.document, this.breaker, this.shown.firstOf(at), chunk.lineCount);
+      run.breakRest();
+
+      return run.toChunk();
+    }));
+  }
+
+  private show(rows: WrappedRows): void {
+    const change = (): void => {
+      this.shown = rows;
+      this.counted = null;
+    };
+    if (Object.isNull(this.changing))
+      change();
+    else
+      this.changing(change);
   }
 
   private follow(change: TextChange): void {
-    const first: number = change.edits.first().oldRange.start.line;
-    const end: number = change.edits.last().oldRange.end.line + 1;
-    const added: number = this.document.lineCount - this.lineCount;
-    const old: readonly (readonly [number, readonly number[]])[] = [...this.wrapped];
-    this.lineCount = this.document.lineCount;
-    this.wrapped = new Map<number, readonly number[]>([
-      ...old.filter(([line]) => line < first),
-      ...this.wrappedIn(first, end + added),
-      ...old.filter(([line]) => line >= end).map(([line, starts]): readonly [number, readonly number[]] => [line + added, starts])
-    ]);
-    this.counted = LineWraps.countsOf(this.wrapped);
+    const edits: IReadOnlyList<AppliedEdit> = change.edits;
+    const count: number = edits.count();
+    const old: WrappedRows = this.shown;
+    const chunks: WrapChunk[] = [];
+    let kept: number = 0;
+    let added: number = 0;
+    let at: number = 0;
+    while (at < count) {
+      const from: number = old.chunkOf(edits.get(at).oldRange.start.line);
+      const first: number = at;
+      const before: number = added;
+      let to: number = from;
+      while (at < count && old.chunkOf(edits.get(at).oldRange.start.line) <= to) {
+        const edit: AppliedEdit = edits.get(at);
+        to = Math.max(to, old.chunkOf(edit.oldRange.end.line));
+        added += edit.newRange.end.line - edit.newRange.start.line - edit.oldRange.end.line + edit.oldRange.start.line;
+        at++;
+      }
+      while (kept < from)
+        chunks.push(Required.at(old.chunks, kept++));
+      for (const chunk of this.changedWithin(from, to, edits, first, at, before, added))
+        chunks.push(chunk);
+      kept = to + 1;
+    }
+    while (kept < old.chunks.length)
+      chunks.push(Required.at(old.chunks, kept++));
+    this.shown = new WrappedRows(chunks);
+    this.counted = null;
+    this.next = 0;
+    this.started = null;
   }
 
-  private static countsOf(wrapped: ReadonlyMap<number, readonly number[]>): ReadonlyMap<number, number> {
-    return new Map<number, number>([...wrapped].map(([line, starts]): readonly [number, number] => [line, starts.length]));
+  private changedWithin(from: number, to: number, edits: IReadOnlyList<AppliedEdit>, first: number, end: number, before: number,
+    after: number): readonly WrapChunk[] {
+    const start: number = this.shown.firstOf(from);
+    const old: readonly WrapChunk[] = this.shown.chunks.slice(from, to + 1);
+    const lineCount: number = this.shown.firstOf(to) + Required.at(old, old.length - 1).lineCount - start + after - before;
+    for (const chunk of old)
+      this.found.delete(chunk);
+    if (old.some(t => !t.isBroken) || edits.get(end - 1).newRange.end.line - edits.get(first).newRange.start.line >= Resources.wrapAtOnceLines)
+      return WrapRun.unbroken(lineCount);
+
+    const lines: readonly number[] = old.flatMap((chunk, i) => chunk.lines.map(t => t + this.shown.firstOf(from + i)));
+    const starts: readonly (readonly number[])[] = old.flatMap(t => t.starts);
+    const run: WrapRun = new WrapRun(this.document, this.breaker, start + before, lineCount);
+    let line: number = start;
+    let at: number = 0;
+    for (let i: number = first; i < end; i++) {
+      const edit: AppliedEdit = edits.get(i);
+      const changed: number = Math.max(line, edit.oldRange.start.line);
+      at = run.keepUntil(lines, starts, at, line, changed);
+      run.breakTo(edit.newRange.end.line + 1);
+      line = Math.max(changed, edit.oldRange.end.line + 1);
+    }
+    run.keepUntil(lines, starts, at, line, Number.MAX_SAFE_INTEGER);
+
+    return run.toChunks();
   }
 }

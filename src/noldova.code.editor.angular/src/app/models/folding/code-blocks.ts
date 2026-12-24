@@ -33,21 +33,21 @@ export class CodeBlocks {
     const rows: readonly InsertedRows[] = Object.isNull(wraps) ? given
       : given.map(t => t instanceof CodeEmbeddedLines ? new WrappedEmbeddedLines(t, wraps.breaker) : t);
     const inserted: readonly CodeBlock[] = rows.map(t => new CodeBlock(t.beforeLine, t.rowCount, 0, t, null));
-    this.blocks = [...inserted, ...collapsed, ...CodeBlocks.tallLinesOf(lineCount, collapsed, wraps?.counts ?? CodeBlocks.noRows, leastRows)].sort((a, b) => a.line - b.line || a.hidden - b.hidden);
+    this.blocks = [...inserted, ...collapsed, ...CodeBlocks.tallLinesOf(lineCount, collapsed, wraps, leastRows)].sort((a, b) => a.line - b.line || a.hidden - b.hidden);
     this.largestNumber = rows.reduce((a, t) => Math.max(a, t.largestNumber),
       layers.aggregate(lineCount, (a, t) => Math.max(a, t.numbering?.largest ?? 0)));
   }
 
-  private static tallLinesOf(lineCount: number, collapsed: readonly CodeBlock[], counts: ReadonlyMap<number, number>,
+  private static tallLinesOf(lineCount: number, collapsed: readonly CodeBlock[], wraps: LineWraps | null,
     leastRows: ReadonlyMap<number, number>): readonly CodeBlock[] {
-    const lines: readonly number[] = [...new Set<number>([...counts.keys(), ...leastRows.keys()])].sort((a, b) => a - b);
+    const lines: readonly number[] = [...leastRows.keys()].sort((a, b) => a - b);
     const tall: CodeBlock[] = [];
     let at: number = 0;
     for (const line of lines) {
       while (at < collapsed.length && Required.at(collapsed, at).line + Required.at(collapsed, at).hidden <= line)
         at++;
-      const rows: number = Math.max(counts.get(line) ?? 1, leastRows.get(line) ?? 1);
-      if (rows > 1 && line < lineCount && (at === collapsed.length || Required.at(collapsed, at).line > line))
+      const rows: number = Required.value(leastRows.get(line));
+      if (line < lineCount && rows > (wraps?.startsOf(line).length ?? 1) && (at === collapsed.length || Required.at(collapsed, at).line > line))
         tall.push(new CodeBlock(line, rows, 1, null, null));
     }
 

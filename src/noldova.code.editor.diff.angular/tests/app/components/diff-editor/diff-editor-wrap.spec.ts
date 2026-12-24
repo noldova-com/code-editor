@@ -75,6 +75,26 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect([view.texts(0, DiffSelectors.line), view.texts(1, DiffSelectors.line)]).toEqual(plain);
   });
 
+  it("stays level in a long document, before all of its lines are broken and after", async () => {
+    const lines: readonly string[] = Array.from({ length: 11_000 }, (_, i) => `${i} ${LONG}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.map((t, i) => i % 6 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    await WrappedSides.scrollToRowAsync(view, 10_000);
+    const uneven: (readonly string[])[] = [];
+    const tops: string[] = [];
+    view.fixture.componentRef.setInput("wrap", true);
+    view.fixture.detectChanges();
+    for (let round: number = 0; round < 2; round++) {
+      uneven.push(WrappedSides.uneven(view));
+      tops.push(...WrappedSides.topTexts(view).map(t => t.split(" ")[0] ?? ""));
+      await DomWait.untilAsync("every line is broken", () => WrappedSides.scrollers(view).every(t => t.scrollHeight > 1.5 * lines.length * view.box(0, DiffSelectors.line, 0).height));
+      await WrappedSides.settledAsync(view);
+    }
+
+    expect(uneven).toEqual([[], []]);
+    expect(tops).toEqual(["10000", "10000", "10000", "10000"]);
+  });
+
   it("stays level when the sides have unequal widths, when the view gets narrower, after an edit, and while one side scrolls the other", async () => {
     const many: readonly string[] = Array.from({ length: 60 }, (_, i) => i % 3 === 0 ? `${i} ${LONG}` : `line ${i}`);
     const view: DiffFixture = await DiffFixture.renderAsync(many.join("\n"), many.map((t, i) => i % 7 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);

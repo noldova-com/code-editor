@@ -32,6 +32,11 @@ export class LargeFileRun {
   public static readonly SCROLL_FRAME: string = "a scroll frame, the slowest of 30, work before the frame";
   public static readonly HIGHLIGHTED_KEYSTROKE_FRAME: string = "highlighted, a keystroke in the middle, the slowest of 20, work before the frame";
   public static readonly HIGHLIGHTED_SCROLL_FRAME: string = "highlighted, a scroll frame, the slowest of 30, work before the frame";
+  public static readonly WRAPPED_KEYSTROKE_FRAME: string = "wrapped, a keystroke in the middle, the slowest of 20, work before the frame";
+  public static readonly WRAPPED_SCROLL_FRAME: string = "wrapped, a scroll frame, the slowest of 30, work before the frame";
+  private static readonly LONG_LINE: string = "a line far wider than the view ".repeat(12);
+  private static readonly LONG_EVERY: number = 100;
+  private static readonly NARROW: string = "16rem";
   private static readonly PRESSES: number = 20;
   private static readonly PRESSED: string = "x";
   private static readonly PRESSED_CODE: string = "KeyX";
@@ -195,6 +200,39 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.measureAsync("indent every line", () => LargeFileRun.changeAsync(shown, () => userEvent.keyboard("{Tab}"))));
     measures.push(await LargeFileRun.measureAsync("undo the indent", () => LargeFileRun.changeAsync(shown, () => LargeFileRun.undoAsync())));
     LargeFileRun.requireLength("The second undo", shown.document.length, text.length);
+    shown.fixture.destroy();
+
+    return measures;
+  }
+
+  // Wrapping on, a narrower view, and typing and scrolling after it, with one line in 100 wider than the view.
+  public static async wrappedAsync(lines: number): Promise<readonly StepMeasure[]> {
+    const short: string = LargeFileRun.BLOCK.join("\n") + "\n";
+    const block: string = short.repeat(LargeFileRun.LONG_EVERY / LargeFileRun.BLOCK.length - 1) + LargeFileRun.BLOCK.slice(0, -1).join("\n") + `\n${LargeFileRun.LONG_LINE}\n`;
+    const document: TextDocument = await TextDocument.fromTextAsync(block.repeat(lines / LargeFileRun.LONG_EVERY).slice(0, -1));
+    const shown: EditorFixture = await EditorFixture.renderDocumentAsync(document);
+    const measures: StepMeasure[] = [];
+    let rows: number = 1;
+    const wrappedAsync = async (change: () => void): Promise<void> => {
+      change();
+      await DomWait.untilAsync("every line is broken", () => {
+        const counts: ReadonlyMap<number, number> = shown.editor.wrappedLines();
+
+        return counts.size === lines / LargeFileRun.LONG_EVERY && (counts.get(lines - 1) ?? 1) > rows;
+      }, LargeFileRun.SEARCH_BOUND);
+      await shown.stableAsync();
+      await LargeFileRun.nextFrameAsync();
+      rows = shown.editor.wrappedLines().get(lines - 1) ?? 1;
+    };
+    shown.editor.focus();
+    await LargeFileRun.selectAsync(shown, Math.floor(lines / 2));
+    measures.push(await LargeFileRun.measureAsync("turn wrap on, until every line is broken", () => wrappedAsync(() => shown.fixture.componentRef.setInput("wrap", true))));
+    measures.push(await LargeFileRun.measureAsync("make the wrapped view narrower, until every line is broken", () => wrappedAsync(() => {
+      shown.host.style.width = LargeFileRun.NARROW;
+    })));
+    await LargeFileRun.selectAsync(shown, Math.floor(lines / 2));
+    measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.WRAPPED_KEYSTROKE_FRAME, shown));
+    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.WRAPPED_SCROLL_FRAME, shown.scroller, shown.fixture));
     shown.fixture.destroy();
 
     return measures;
