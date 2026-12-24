@@ -37,12 +37,14 @@ export class LargeFileRun {
   private static readonly PRESSED_CODE: string = "KeyX";
   private static readonly BLOCK: readonly string[] = ["const value = 1;", "if (value) {", "  call(value);", "}", "", "let name = \"text\";", "name += value;", "return name;", "// note", "end();"];
   private static readonly MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+  private static readonly REPLACE: string = navigator.platform.startsWith("Mac") ? "{Meta>}{Alt>}f{/Alt}{/Meta}" : "{Control>}h{/Control}";
   private static readonly RANGE_LINES: number = 50_000;
   private static readonly SCROLL_FRAMES: number = 30;
   private static readonly SCROLL_STEP: number = 100;
   private static readonly BACKGROUND_MILLISECONDS: number = 1000;
   private static readonly SEARCH_BOUND: number = 600_000;
   private static readonly STATUS: string = ".nol-find-bar-status";
+  private static readonly REPLACE_ALL: string = "button[aria-label='Replace all']";
   private static readonly PLAIN_TEXT: string = "text/plain";
 
   public static textOf(lines: number): string {
@@ -120,15 +122,7 @@ export class LargeFileRun {
     measures.push(await LargeFileRun.measureAsync("30 scroll frames", () => LargeFileRun.scrollAsync(shown)));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.KEYSTROKE_FRAME, shown));
     measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.SCROLL_FRAME, shown.scroller, shown.fixture));
-    measures.push(await LargeFileRun.measureAsync("find a word only on the last line", async () => {
-      await userEvent.keyboard(`{${LargeFileRun.MOD}>}f{/${LargeFileRun.MOD}}`);
-      await userEvent.keyboard("needle");
-      await DomWait.untilAsync("the search ends", () => {
-        const status: string = shown.host.querySelector(LargeFileRun.STATUS)?.textContent ?? "+";
-
-        return status !== String.empty && !status.endsWith("+");
-      }, LargeFileRun.SEARCH_BOUND);
-    }));
+    measures.push(await LargeFileRun.measureAsync("find a word only on the last line", () => LargeFileRun.findAsync(shown, `{${LargeFileRun.MOD}>}f{/${LargeFileRun.MOD}}`, "needle")));
     await userEvent.keyboard("{Escape}");
     shown.editor.focus();
     await shown.stableAsync();
@@ -178,6 +172,55 @@ export class LargeFileRun {
     tokenizer[Symbol.dispose]();
 
     return measures;
+  }
+
+  // One step that edits many places at once, and its undo: 4 of 10 lines hold a match, 9 of 10 get an indent.
+  public static async manyEditsAsync(lines: number): Promise<readonly StepMeasure[]> {
+    const text: string = LargeFileRun.textOf(lines);
+    const shown: EditorFixture = await EditorFixture.renderDocumentAsync(TextDocument.fromText(text));
+    const measures: StepMeasure[] = [];
+    shown.editor.focus();
+    await shown.stableAsync();
+    await LargeFileRun.findAsync(shown, LargeFileRun.REPLACE, "value");
+    measures.push(await LargeFileRun.measureAsync("replace every match", () => LargeFileRun.changeAsync(shown, () => userEvent.click(shown.one(LargeFileRun.REPLACE_ALL)))));
+    LargeFileRun.requireLength("Replace all", shown.document.length, text.replaceAll("value", String.empty).length);
+    shown.editor.focus();
+    measures.push(await LargeFileRun.measureAsync("undo the replacing", () => LargeFileRun.changeAsync(shown, () => LargeFileRun.undoAsync())));
+    LargeFileRun.requireLength("The undo", shown.document.length, text.length);
+    await userEvent.keyboard("{Escape}");
+    shown.fixture.componentRef.setInput("tabIndents", true);
+    shown.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0), new TextPosition(lines - 1, 1))]));
+    shown.editor.focus();
+    await shown.stableAsync();
+    measures.push(await LargeFileRun.measureAsync("indent every line", () => LargeFileRun.changeAsync(shown, () => userEvent.keyboard("{Tab}"))));
+    measures.push(await LargeFileRun.measureAsync("undo the indent", () => LargeFileRun.changeAsync(shown, () => LargeFileRun.undoAsync())));
+    LargeFileRun.requireLength("The second undo", shown.document.length, text.length);
+    shown.fixture.destroy();
+
+    return measures;
+  }
+
+  private static undoAsync(): Promise<void> {
+    return userEvent.keyboard(`{${LargeFileRun.MOD}>}z{/${LargeFileRun.MOD}}`);
+  }
+
+  private static async changeAsync(view: EditorFixture, change: () => Promise<void>): Promise<void> {
+    const version: number = view.document.version;
+    await change();
+    await view.stableAsync();
+    await LargeFileRun.nextFrameAsync();
+    if (view.document.version === version)
+      throw new Error("The step changed nothing.");
+  }
+
+  private static async findAsync(view: EditorFixture, keys: string, word: string): Promise<void> {
+    await userEvent.keyboard(keys);
+    await userEvent.keyboard(word);
+    await DomWait.untilAsync("the search ends", () => {
+      const status: string = view.host.querySelector(LargeFileRun.STATUS)?.textContent ?? "+";
+
+      return status !== String.empty && !status.endsWith("+");
+    }, LargeFileRun.SEARCH_BOUND);
   }
 
   private static nextFrameAsync(): Promise<void> {

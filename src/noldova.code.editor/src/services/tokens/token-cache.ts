@@ -8,16 +8,19 @@
 
 import "@noldova/context.core";
 
-import { ChunkedList, List } from "@noldova/context.collections";
+import { List } from "@noldova/context.collections";
 
 import type { ILineTokenizer } from "../../interfaces/tokens/i-line-tokenizer.js";
 import type { ITokenizerState } from "../../interfaces/tokens/i-tokenizer-state.js";
 import type { LineToken } from "../../models/tokens/line-token.js";
 import { LineTokens } from "../../models/tokens/line-tokens.js";
 import { StaleState } from "../../models/tokens/stale-state.js";
+import type { ChangedLines } from "../../models/text/changed-lines.js";
 import type { TextChange } from "../../models/text/text-change.js";
 import type { TextDocument } from "../../models/text/text-document.js";
 import { Resources } from "../../resources.js";
+import { LineResults } from "../line-results.js";
+import { Required } from "../required.js";
 
 export class TokenCache implements Disposable {
   private static readonly UNTOKENIZED: LineTokens = new LineTokens(new List<LineToken>(), new StaleState());
@@ -25,16 +28,14 @@ export class TokenCache implements Disposable {
   private readonly document: TextDocument;
   private readonly tokenizer: ILineTokenizer;
   private readonly stop: () => void;
-  private readonly lines: ChunkedList<LineTokens>;
+  private readonly results: LineResults<LineTokens>;
   private readonly provisional: Map<number, LineTokens> = new Map<number, LineTokens>();
-  private stale: number[] = [];
-  private frontier: number = 0;
   private validLines: number = 0;
 
   public constructor(document: TextDocument, tokenizer: ILineTokenizer) {
     this.document = document;
     this.tokenizer = tokenizer;
-    this.lines = new ChunkedList<LineTokens>(Resources.tokenChunkLength, TokenCache.UNTOKENIZED, document.lineCount);
+    this.results = new LineResults<LineTokens>(document.lineCount, TokenCache.UNTOKENIZED, true);
     this.stop = document.onChange(t => this.follow(t));
   }
 
@@ -48,11 +49,11 @@ export class TokenCache implements Disposable {
     while (this.validLines <= line)
       this.tokenizeNext();
 
-    return this.lines.get(line);
+    return this.results.items.get(line);
   }
 
   public advance(hasTime: () => boolean, endLine: number = Number.POSITIVE_INFINITY): boolean {
-    const end: number = Math.min(endLine, this.lines.count());
+    const end: number = Math.min(endLine, this.results.items.count());
     while (this.validLines < end) {
       this.tokenizeNext();
       if (!hasTime())
@@ -103,41 +104,26 @@ export class TokenCache implements Disposable {
 
   private tokenizeNext(): void {
     const line: number = this.validLines;
-    const old: LineTokens = this.lines.get(line);
-    const state: ITokenizerState = line === 0 ? this.tokenizer.initialState : this.lines.get(line - 1).endState;
+    const old: LineTokens = this.results.items.get(line);
+    const state: ITokenizerState = line === 0 ? this.tokenizer.initialState : this.results.items.get(line - 1).endState;
     const tokens: LineTokens = this.tokenizer.tokenizeLine(this.document.lineText(line), state);
-    this.lines.set(line, tokens);
+    this.results.items.set(line, tokens);
     this.provisional.delete(line);
     this.validLines++;
-    this.frontier = Math.max(this.frontier, this.validLines);
-    if (this.stale.at(-1) === line)
-      this.stale.pop();
+    this.results.markRead(line);
     if (!old.endState.equals(tokens.endState))
       return;
-    this.validLines = Math.min(this.stale.at(-1) ?? this.frontier, this.frontier);
+    this.validLines = this.results.firstUnread;
     for (const known of this.provisional.keys())
       if (known < this.validLines)
         this.provisional.delete(known);
   }
 
+  // The line a new state has reached so far is still to be read, also when the edited lines settle before it.
   private follow(change: TextChange): void {
-    for (const edit of change.edits.reverse()) {
-      const start: number = edit.oldRange.start.line;
-      const end: number = edit.oldRange.end.line + 1;
-      const added: number = edit.newRange.end.line - edit.newRange.start.line + 1;
-      const delta: number = added - (end - start);
-      const lines: LineTokens[] = new Array<LineTokens>(added - 1).fill(TokenCache.UNTOKENIZED);
-      lines.push(this.lines.get(end - 1));
-      this.lines.removeRange(start, end - start);
-      this.lines.insertRange(start, lines);
-      this.stale = [
-        ...this.stale.filter(t => t >= end).map(t => t + delta),
-        ...Array.from({ length: added }, (_, i) => start + added - 1 - i),
-        ...this.stale.filter(t => t < start)
-      ];
-      this.frontier = this.frontier >= end ? this.frontier + delta : Math.min(this.frontier, start);
-    }
+    this.results.markUnread(this.validLines);
+    const regions: readonly ChangedLines[] = this.results.follow(change);
     this.provisional.clear();
-    this.validLines = Math.min(this.validLines, ...change.edits.select(t => t.oldRange.start.line));
+    this.validLines = Math.min(this.validLines, Required.at(regions, 0).start);
   }
 }

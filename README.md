@@ -118,6 +118,7 @@ An unfinished task that starts at or before the stop mark fails the check becaus
 After the final trace mark, a `MessageChannel` event lets the task that set the stop mark finish before the reader asks Chromium to end the trace.
 The trace's CPU time reads wrong on GitHub's hosted macOS runners, 0.2 ms for a task that spent 120 ms on the CPU, so no budget on macOS may rely on it; `step-trace.budgets.ts` checks it only where the budgets are judged.
 `npm run perf` measures the same steps on a 10,000,000-line document, as the budgets are set there.
+It also measures replacing 40,000 matches in a 100,000-line document, indenting its lines, and the undo of each, which no budget holds: a test counts their work instead.
 
 Two test files take over the 1-second budget: one loads and compiles the grammar of each of the 33 default languages, which no smaller input does, and one builds a small app with the Angular CLI and runs it in headless Chromium, which is the only way to check that an app's build bundles the diff worker; each is listed with its median over three runs without coverage, measured on GitHub's hosted `ubuntu-24.04` runner by the Test times job, and the timing check holds each to twice that.
 

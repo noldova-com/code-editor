@@ -60,6 +60,22 @@ export class TokenCacheTests {
   }
 
   @TestMethod
+  public goesOnFromTheLineANewStateHadReachedWhenTheLineThatOpenedItIsEditedAgain(): void {
+    const document = TextDocument.fromText("a\nb\nc\nd\ne\nf");
+    const tokenizer = new DepthTokenizer();
+    using cache = new TokenCache(document, tokenizer);
+    TokenCacheTests.kinds(cache, 6);
+    TokenCacheTests.edit(document, 0, 1, 0, 1, " (");
+    cache.tokensOf(2);
+    tokenizer.seen.length = 0;
+
+    TokenCacheTests.edit(document, 0, 3, 0, 3, "x");
+
+    Expect.same(["comment", "comment", "comment", "comment", "comment", "comment"], TokenCacheTests.kinds(cache, 6));
+    Expect.same(["a (x", "d", "e", "f"], tokenizer.seen);
+  }
+
+  @TestMethod
   public tokenizesEveryEditedLineOfAChangeThoughAnEarlierOneSettles(): void {
     const document = TextDocument.fromText("a\nb\nc\nd");
     const tokenizer = new DepthTokenizer();
