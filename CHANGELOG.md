@@ -4,6 +4,22 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.15
+
+The seven packages over CONTEXT 0.0.20, the kit 0.0.118 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.118 or later as their peer, in place of 0.0.110 (#246, #248, #250, #252, #254, #256).
+
+**Changed:**
+
+- Replace all, indenting many lines and typing at many carets no longer block the window for seconds to minutes in a large file. Replacing 40,000 matches in 100,000 lines took 119 s on an Apple silicon Mac and now takes 0.2 to 0.3 s. The text, the carets, the count of matches and the one undo step stay the same (#258, #73).
+
+**Fixed:**
+
+- Lines below a new comment no longer keep their old colors when the person types on in the comment's first line (#258, #260).
+
 ## 0.0.14
 
 The seven packages over CONTEXT 0.0.20, the kit 0.0.110 and `@noldova/diff` 0.0.4.
