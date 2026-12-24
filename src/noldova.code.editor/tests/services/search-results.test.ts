@@ -87,10 +87,12 @@ export class SearchResultsTests {
     const wrapped: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(2001, 1)), results.previousFound(new TextPosition(0, 0)), unmatched.nextFound(new TextPosition(0, 0)), unmatched.previousFound(new TextPosition(0, 0))]);
     document.apply(new List([new TextEdit(TextRange.of(6, 0, 6, 5), "foo")]));
     const edited: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))]);
+    const beside: readonly string[] = SearchResultsTests.spans([results.nextFound(new TextPosition(7, 7)), results.previousFound(new TextPosition(4, 0))]);
     results.advance(() => true);
 
     Expect.same([["none", "none"], [1500]], [fresh, searched]);
     Expect.same([["4:0-4:3", "1:6-1:9", "none", "none", "1:6-1:9", "1:0-1:3"], ["1:0-1:3", "2001:0-2001:3", "none", "none"]], [sliced, wrapped]);
+    Expect.same(["10:0-10:3", "1:6-1:9"], beside);
     Expect.same([["none", "none"], ["6:0-6:3", "6:0-6:3"]], [edited, SearchResultsTests.spans([results.nextFound(new TextPosition(5, 0)), results.previousFound(new TextPosition(7, 0))])]);
   }
 

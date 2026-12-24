@@ -6,7 +6,18 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+declare module "@noldova/code.editor/models/text/line-replacement.js" {
+  export class LineReplacement {
+    public readonly start: number;
+    public readonly deleteCount: number;
+    public readonly texts: readonly string[];
+    public readonly endings: readonly string[];
+  }
+}
+
 declare module "@noldova/code.editor/models/text/line-chunk.js" {
+  import type { LineReplacement } from "@noldova/code.editor/models/text/line-replacement.js";
+
   export class LineChunk {
     public length: number;
     private constructor();
@@ -19,7 +30,7 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
     public endingAt(line: number): string;
     public text(): string;
     public linesText(from: number, to: number): string;
-    public replace(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void;
+    public replace(replacements: readonly LineReplacement[]): void;
     public offsetOf(line: number): number;
     public lineAt(offset: number): number;
     public index(source: string): void;

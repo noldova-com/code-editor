@@ -76,9 +76,9 @@ export class ChunkWatch {
   public whileEditing(work: () => void): void {
     const replace: LineChunk["replace"] = LineChunk.prototype.replace;
     const counts: number[] = this.replacedLineCounts;
-    LineChunk.prototype.replace = function (this: LineChunk, start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void {
+    LineChunk.prototype.replace = function (this: LineChunk, ...replacing: Parameters<LineChunk["replace"]>): void {
       counts.push(this.lineCount);
-      replace.call(this, start, deleteCount, texts, endings);
+      replace.apply(this, replacing);
     };
     try {
       work();

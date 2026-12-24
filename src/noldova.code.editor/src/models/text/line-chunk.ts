@@ -12,6 +12,7 @@ import { BinarySearchService } from "@noldova/context.collections";
 
 import { Resources } from "../../resources.js";
 import { Required } from "../../services/required.js";
+import type { LineReplacement } from "./line-replacement.js";
 
 export class LineChunk {
   public length: number;
@@ -87,43 +88,57 @@ export class LineChunk {
     return parts.join(String.empty);
   }
 
-  public replace(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void {
+  // The replacements stand in the order of their lines, none touching a line of another.
+  public replace(replacements: readonly LineReplacement[]): void {
     this.split();
-    this.lineTexts = this.lineTexts.slice(0, start).concat(texts, this.lineTexts.slice(start + deleteCount));
-    this.lineEndings = this.lineEndings.slice(0, start).concat(endings, this.lineEndings.slice(start + deleteCount));
+    const texts: string[] = [];
+    const endings: string[] = [];
+    let line: number = 0;
+    for (const replacement of replacements) {
+      for (; line < replacement.start; line++) {
+        texts.push(Required.at(this.lineTexts, line));
+        endings.push(Required.at(this.lineEndings, line));
+      }
+      for (const text of replacement.texts)
+        texts.push(text);
+      for (const ending of replacement.endings)
+        endings.push(ending);
+      line = replacement.end;
+    }
+    this.lineTexts = texts.concat(this.lineTexts.slice(line));
+    this.lineEndings = endings.concat(this.lineEndings.slice(line));
     this.count = this.lineTexts.length;
     this.length = LineChunk.measure(this.lineTexts, this.lineEndings);
+    this.starts = [];
   }
 
   public offsetOf(line: number): number {
-    if (!Object.isNull(this.source)) {
-      this.index(this.source);
+    this.locate();
 
-      return Required.at(this.starts, line);
-    }
-    let offset: number = 0;
-    for (let index = 0; index < line; index++)
-      offset += Required.at(this.lineTexts, index).length + Required.at(this.lineEndings, index).length;
-
-    return offset;
+    return Required.at(this.starts, line);
   }
 
   public lineAt(offset: number): number {
+    this.locate();
+
+    return Math.min(BinarySearchService.floorIndex(this.starts, offset), this.count - 1);
+  }
+
+  private locate(): void {
     if (!Object.isNull(this.source)) {
       this.index(this.source);
 
-      return Math.min(BinarySearchService.floorIndex(this.starts, offset), this.count - 1);
+      return;
     }
-    let rest: number = offset;
-    let line: number = 0;
-    let length: number = Required.at(this.lineTexts, 0).length + Required.at(this.lineEndings, 0).length;
-    while (rest >= length && line < this.count - 1) {
-      rest -= length;
-      line++;
-      length = Required.at(this.lineTexts, line).length + Required.at(this.lineEndings, line).length;
+    if (this.starts.length > 0)
+      return;
+    const starts: number[] = [0];
+    let start: number = 0;
+    for (let index = 0; index < this.count; index++) {
+      start += Required.at(this.lineTexts, index).length + Required.at(this.lineEndings, index).length;
+      starts.push(start);
     }
-
-    return line;
+    this.starts = starts;
   }
 
   private split(): void {
@@ -137,7 +152,6 @@ export class LineChunk {
     }
     this.lineTexts = texts;
     this.lineEndings = endings;
-    this.starts = [];
     this.textEnds = [];
     this.source = null;
   }

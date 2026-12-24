@@ -17,6 +17,7 @@ import { NextTask } from "../../services/background/next-task.js";
 import { Required } from "../../services/required.js";
 import { AppliedEdit } from "../editing/applied-edit.js";
 import { LineChunk } from "./line-chunk.js";
+import { LineReplacement } from "./line-replacement.js";
 import { LineSplit } from "./line-split.js";
 import { TextChange } from "./text-change.js";
 import type { TextEdit } from "./text-edit.js";
@@ -24,7 +25,7 @@ import { TextPosition } from "./text-position.js";
 import { TextRange } from "./text-range.js";
 
 export class TextDocument {
-  private readonly chunks: LineChunk[];
+  private chunks: readonly LineChunk[];
   private lineStarts: number[] = [];
   private offsetStarts: number[] = [];
   private totalLines: number = 0;
@@ -33,7 +34,7 @@ export class TextDocument {
   private lastChunk: number = 0;
   private readonly listeners: Set<(change: TextChange) => void> = new Set<(change: TextChange) => void>();
 
-  private constructor(chunks: LineChunk[]) {
+  private constructor(chunks: readonly LineChunk[]) {
     this.chunks = chunks;
     this.reindex();
   }
@@ -146,10 +147,10 @@ export class TextDocument {
     }
     const oldTexts: readonly string[] = sorted.map(t => this.textIn(t.range));
     const oldOffsets: readonly number[] = sorted.map(t => this.offsetAt(t.range.start));
-    for (let index = sorted.length - 1; index >= 0; index--)
-      this.replace(Required.at(sorted, index));
+    const splits: readonly LineSplit[] = sorted.map(t => LineSplit.of(t.text));
+    this.replaceLines(TextDocument.replacementsOf(this, sorted, splits));
     this.currentVersion++;
-    const change: TextChange = new TextChange(this.currentVersion, TextDocument.applied(sorted, oldTexts, oldOffsets));
+    const change: TextChange = new TextChange(this.currentVersion, TextDocument.applied(sorted, splits, oldTexts, oldOffsets));
     for (const listener of this.listeners)
       listener(change);
 
@@ -166,7 +167,8 @@ export class TextDocument {
     return this.textIn(new TextRange(this.positionAt(start), this.positionAt(end)));
   }
 
-  private static applied(sorted: readonly TextEdit[], oldTexts: readonly string[], oldOffsets: readonly number[]): List<AppliedEdit> {
+  private static applied(sorted: readonly TextEdit[], splits: readonly LineSplit[], oldTexts: readonly string[],
+    oldOffsets: readonly number[]): List<AppliedEdit> {
     const applied: List<AppliedEdit> = new List<AppliedEdit>();
     let lineDelta: number = 0;
     let columnDelta: number = 0;
@@ -176,7 +178,7 @@ export class TextDocument {
       const { start, end } = edit.range;
       const startLine: number = start.line + lineDelta;
       const startColumn: number = start.line === lastEndLine ? start.column + columnDelta : start.column;
-      const inserted: LineSplit = LineSplit.of(edit.text);
+      const inserted: LineSplit = Required.at(splits, index);
       const lastText: string = inserted.texts.get(inserted.texts.count() - 1);
       const newEnd: TextPosition = inserted.texts.count() === 1
         ? new TextPosition(startLine, startColumn + lastText.length)
@@ -190,49 +192,84 @@ export class TextDocument {
     return applied;
   }
 
-  private replace(edit: TextEdit): void {
-    const { start, end } = edit.range;
-    const prefix: string = this.lineText(start.line).slice(0, start.column);
-    const suffix: string = this.lineText(end.line).slice(end.column);
-    const split: LineSplit = LineSplit.of(prefix + edit.text + suffix);
-    this.replaceLines(start.line, end.line - start.line + 1, split.texts.toArray(), [...split.endings.skipLast(1), this.lineEnding(end.line)]);
+  // Edits that share a line become one replacement of the lines they reach.
+  private static replacementsOf(document: TextDocument, sorted: readonly TextEdit[], splits: readonly LineSplit[]): readonly LineReplacement[] {
+    const replacements: LineReplacement[] = [];
+    let start: number = 0;
+    let texts: string[] = [];
+    let endings: string[] = [];
+    let open: string[] = [];
+    for (let index = 0; index < sorted.length; index++) {
+      const { range }: TextEdit = Required.at(sorted, index);
+      const previous: TextPosition | undefined = sorted[index - 1]?.range.end;
+      const joined: number | null = !Object.isUndefined(previous) && previous.line === range.start.line ? previous.column : null;
+      if (Object.isNull(joined)) {
+        start = range.start.line;
+        texts = [];
+        endings = [];
+        open = [];
+      }
+      open.push(document.lineText(range.start.line).slice(joined ?? 0, range.start.column));
+      const split: LineSplit = Required.at(splits, index);
+      const breaks: number = split.texts.count() - 1;
+      for (let line = 0; line < breaks; line++) {
+        open.push(split.texts.get(line));
+        texts.push(open.join(String.empty));
+        endings.push(split.endings.get(line));
+        open = [];
+      }
+      open.push(split.texts.get(breaks));
+      if (sorted[index + 1]?.range.start.line === range.end.line)
+        continue;
+      open.push(document.lineText(range.end.line).slice(range.end.column));
+      texts.push(open.join(String.empty));
+      endings.push(document.lineEnding(range.end.line));
+      replacements.push(new LineReplacement(start, range.end.line - start + 1, texts, endings));
+    }
+
+    return replacements;
   }
 
-  private replaceLines(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]): void {
-    const index: number = this.chunkIndexOf(start);
-    const chunk: LineChunk = Required.at(this.chunks, index);
-    const local: number = start - Required.at(this.lineStarts, index);
-    const inFirst: number = Math.min(deleteCount, chunk.lineCount - local);
-    chunk.replace(local, inFirst, texts, endings);
-    let remaining: number = deleteCount - inFirst;
-    let emptied: number = 0;
-    while (remaining > 0) {
-      const next: LineChunk = Required.at(this.chunks, index + 1 + emptied);
-      const count: number = Math.min(remaining, next.lineCount);
-      next.replace(0, count, [], []);
-      remaining -= count;
-      if (next.lineCount === 0)
-        emptied++;
+  // One pass over the chunks from the first to the last one the replacements reach, each copied once; the others stay as they are.
+  private replaceLines(replacements: readonly LineReplacement[]): void {
+    const from: number = this.chunkIndexOf(Required.at(replacements, 0).start);
+    const chunks: LineChunk[] = [];
+    let index: number = from;
+    let at: number = 0;
+    let taken: number = 0;
+    let small: LineChunk | null = null;
+    for (; index < this.chunks.length && (at < replacements.length || taken > 0 || !Object.isNull(small)); index++) {
+      const chunk: LineChunk = Required.at(this.chunks, index);
+      const first: number = Required.at(this.lineStarts, index);
+      const count: number = chunk.lineCount;
+      if (taken >= count) {
+        taken -= count;
+        continue;
+      }
+      const reaching: LineReplacement[] = taken === 0 ? [] : [new LineReplacement(0, taken, [], [])];
+      taken = 0;
+      for (; at < replacements.length && Required.at(replacements, at).start < first + count; at++) {
+        const { start, deleteCount, texts, endings }: LineReplacement = Required.at(replacements, at);
+        const here: number = Math.min(deleteCount, first + count - start);
+        reaching.push(new LineReplacement(start - first, here, texts, endings));
+        taken = deleteCount - here;
+      }
+      if (reaching.length > 0)
+        chunk.replace(reaching);
+      if (!Object.isNull(small) && small.lineCount + chunk.lineCount <= Resources.chunkLines) {
+        small.replace([new LineReplacement(small.lineCount, 0, chunk.texts, chunk.endings)]);
+        small = small.lineCount < Resources.smallChunkLines ? small : null;
+        continue;
+      }
+      small = reaching.length > 0 && chunk.lineCount < Resources.smallChunkLines ? chunk : null;
+      if (chunk.lineCount > Resources.chunkLines)
+        for (const piece of TextDocument.chunk(chunk.texts, chunk.endings))
+          chunks.push(piece);
+      else
+        chunks.push(chunk);
     }
-    this.chunks.splice(index + 1, emptied);
-    this.rebalance(index);
+    this.chunks = this.chunks.slice(0, from).concat(chunks, this.chunks.slice(index));
     this.reindex();
-  }
-
-  private rebalance(index: number): void {
-    const chunk: LineChunk = Required.at(this.chunks, index);
-    if (chunk.lineCount > Resources.chunkLines) {
-      this.chunks.splice(index, 1, ...TextDocument.chunk(chunk.texts, chunk.endings));
-
-      return;
-    }
-    if (chunk.lineCount >= Resources.smallChunkLines || index + 1 >= this.chunks.length)
-      return;
-    const next: LineChunk = Required.at(this.chunks, index + 1);
-    if (chunk.lineCount + next.lineCount > Resources.chunkLines)
-      return;
-    chunk.replace(chunk.lineCount, 0, next.texts, next.endings);
-    this.chunks.splice(index + 1, 1);
   }
 
   private reindex(): void {
