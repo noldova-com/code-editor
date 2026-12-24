@@ -8,6 +8,7 @@
 
 import { fileURLToPath } from "node:url";
 
+import { ShortScreenshotNames } from "@noldova/ui.components.angular/testing/node";
 import { defineConfig } from "vitest/config";
 
 import { ClassMetadataCoverage } from "./scripts/class-metadata-coverage.ts";
@@ -47,7 +48,8 @@ export default defineConfig({
     browser: {
       commands: {
         noldovaTestStarted: runningTests.started,
-        noldovaTestEnded: runningTests.ended
+        noldovaTestEnded: runningTests.ended,
+        __vitest_screenshot: new ShortScreenshotNames().screenshot
       }
     },
     provide: {

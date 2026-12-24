@@ -91,6 +91,11 @@ A spec still running after 45 seconds is named in the log, with whether its page
 
 Each package's `vitest.config.ts` also loads `src/noldova.code.editor.angular/scripts/kept-connections.ts`, which keeps the test server's idle connections open for 10 minutes, where Node's default closes them after 5 seconds, as each package's `tests/test-server-connections.spec.ts` checks. Chromium closes a connection idle for 5 minutes itself, so the page's first connections serve the whole run and the browser seldom opens a new one. On Windows, Chromium's `TcpPortRandomizationWin` feature gave each new connection a random local port, and that connect at times failed, with Windows logging Tcpip event 4231, so a spec file didn't import or a session never connected (#234). Playwright 1.65.0 and later turn that feature off in the Chromium it launches, and the root pins `playwright` at 1.65.1.
 
+When a spec or a budget fails, Vitest saves a screenshot of the page, named after the test's full name, under the package's `attachments` folder in `_build`.
+macOS, Linux and Windows allow a file name 255 bytes, so a longer name lost its screenshot to `ENAMETOOLONG` (#91).
+Each package's `vitest.config.ts` therefore puts the kit's `ShortScreenshotNames`, from `@noldova/ui.components.angular/testing/node`, in place of Vitest's own `__vitest_screenshot` command: a name over 121 bytes keeps its first 100, then a hyphen, 16 hexadecimal digits of its SHA-256 and `.png`, and the run prints the whole name beside the file's path.
+Each package's `tests/failure-screenshot-names.spec.ts` checks that a screenshot with a longer name is saved.
+
 ## Checks
 
 Every pull request runs "Check / Linked issue", which needs the pull request to name the issue it resolves, and "Build and test", which builds and tests on Linux, Windows and macOS, each on x64 and arm64, as CONTEXT's does.
