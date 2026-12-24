@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { ChunkedList } from "@noldova/context.collections";
+import { BinarySearchService, ChunkedList } from "@noldova/context.collections";
 
 import { ChangedLines } from "../models/text/changed-lines.js";
 import type { TextChange } from "../models/text/text-change.js";
@@ -48,18 +48,16 @@ export class LineResults<T extends {} | null> {
       this.frontier = Math.max(this.frontier, line + 1);
   }
 
-  public hasStaleBetween(from: number, to: number): boolean {
-    let low: number = 0;
-    let high: number = this.stale.length;
-    while (low < high) {
-      const middle: number = Math.floor((low + high) / 2);
-      if (Required.at(this.stale, middle) >= from)
-        low = middle + 1;
-      else
-        high = middle;
-    }
+  // Only for a line before the first unread one: the stale lines are kept from last to first.
+  public markUnread(line: number): void {
+    if (line < this.firstUnread)
+      this.stale.push(line);
+  }
 
-    return low > 0 && Required.at(this.stale, low - 1) < to;
+  public hasStaleBetween(from: number, to: number): boolean {
+    const count: number = BinarySearchService.upperBound(this.stale, from, (a, b) => b - a);
+
+    return count > 0 && Required.at(this.stale, count - 1) < to;
   }
 
   public follow(change: TextChange): readonly ChangedLines[] {

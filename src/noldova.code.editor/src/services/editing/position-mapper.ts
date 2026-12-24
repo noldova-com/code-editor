@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import type { IReadOnlyList } from "@noldova/context.collections";
+import { BinarySearchService, type IReadOnlyList } from "@noldova/context.collections";
 
 import { MappedEdit } from "../../models/editing/mapped-edit.js";
 import { LineSplit } from "../../models/text/line-split.js";
@@ -54,16 +54,8 @@ export class PositionMapper {
   }
 
   private lastFrom(position: TextPosition): MappedEdit | null {
-    let low: number = 0;
-    let high: number = this.edits.length;
-    while (low < high) {
-      const middle: number = Math.floor((low + high) / 2);
-      if (Required.at(this.edits, middle).edit.range.start.compareTo(position) <= 0)
-        low = middle + 1;
-      else
-        high = middle;
-    }
+    const count: number = BinarySearchService.upperBoundBy(this.edits, position, t => t.edit.range.start, (a, b) => a.compareTo(b));
 
-    return low === 0 ? null : Required.at(this.edits, low - 1);
+    return count === 0 ? null : Required.at(this.edits, count - 1);
   }
 }

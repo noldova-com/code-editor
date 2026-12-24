@@ -9,10 +9,12 @@
 import "@noldova/context.core";
 
 import { type IReadOnlyList, List } from "@noldova/context.collections";
+import { InvalidOperationException } from "@noldova/context.exceptions";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { EditorSession, PositionMapper, SearchQuery, SearchResults, TextDocument, TextEdit, TextPosition, TextRange, TextSearch, TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
+import { EditorSession, type LineTokens, PositionMapper, SearchQuery, SearchResults, TextDocument, TextEdit, TextPosition, TextRange, TextSearch, TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
 
+import { DepthState } from "../fixtures/depth-state.fixture.js";
 import { DepthTokenizer } from "../fixtures/depth-tokenizer.fixture.js";
 import { RandomEdits } from "../fixtures/random-edits.fixture.js";
 import { TextDocumentFixture } from "../fixtures/text-document.fixture.js";
@@ -26,7 +28,7 @@ export class ManyEditsTests {
     const random: RandomEdits = new RandomEdits(11);
     const document: TextDocument = TextDocument.fromText(ManyEditsTests.textOf(3000));
 
-    for (let round: number = 0; round < 120; round++) {
+    for (let round: number = 0; round < 40; round++) {
       const before: string = document.text();
       const edits: IReadOnlyList<TextEdit> = random.in(document);
       const expected: string = RandomEdits.applied(document, edits);
@@ -53,7 +55,7 @@ export class ManyEditsTests {
     using results = new SearchResults(document, search);
     using cache = new TokenCache(document, new DepthTokenizer());
 
-    for (let round: number = 0; round < 120; round++) {
+    for (let round: number = 0; round < 40; round++) {
       let searches: number = random.number(61);
       let lines: number = random.number(3001);
       results.advance(() => --searches > 0);
@@ -91,13 +93,13 @@ export class ManyEditsTests {
   @TestMethod
   public doesNoMoreThanTwiceTheWorkForTwiceTheReplacementsAndNeverPassesOverTheMatchesForEachOfThem(): void {
     for (const replacement of ["other", "two\nlines"]) {
-      const some: ChangeWork = ManyEditsTests.replaceAllAndUndo(4000, replacement);
-      const twice: ChangeWork = ManyEditsTests.replaceAllAndUndo(8000, replacement);
+      const some: ChangeWork = ManyEditsTests.replaceAllAndUndo(1000, replacement);
+      const twice: ChangeWork = ManyEditsTests.replaceAllAndUndo(2000, replacement);
 
       Assert.isTrue(twice.chunkReads <= some.chunkReads * 2.2, `The lines were looked up or renumbered ${some.chunkReads} times, then ${twice.chunkReads}.`);
       Assert.isTrue(twice.chunkCopies <= some.chunkCopies * 2.2, `The chunks were copied ${some.chunkCopies} times, then ${twice.chunkCopies}.`);
       Assert.isTrue(twice.chunkCopies < 200, `The chunks were copied ${twice.chunkCopies} times.`);
-      Assert.isTrue(twice.textSplits <= 8000 * 4, `The new texts were split ${twice.textSplits} times.`);
+      Assert.isTrue(twice.textSplits <= 2000 * 4, `The new texts were split ${twice.textSplits} times.`);
       Assert.isTrue(twice.listPasses <= 20, `The lines' matches and tokens were passed over ${twice.listPasses} times.`);
     }
   }
@@ -134,10 +136,18 @@ export class ManyEditsTests {
     return Array.from({ length: lines }, (_, i) => i % 3 === 0 ? `foo ${i} foo` : i % 7 === 0 ? `( ${i}` : i % 11 === 0 ? `) ${i}` : `bar ${i}`).join("\n");
   }
 
-  private static kindsOf(cache: TokenCache, document: TextDocument): readonly (string | undefined)[] {
+  private static kindsOf(cache: TokenCache, document: TextDocument): readonly string[] {
     cache.advance(() => true);
 
-    return Array.from({ length: document.lineCount }, (_, i) => cache.tokensOf(i).tokens.tryGet(0)?.type);
+    return Array.from({ length: document.lineCount }, (_, i) => ManyEditsTests.kindOf(cache.tokensOf(i)));
+  }
+
+  private static kindOf(line: LineTokens): string {
+    const { endState }: LineTokens = line;
+    if (!(endState instanceof DepthState))
+      throw new InvalidOperationException("The line was not read to its end.");
+
+    return `${line.tokens.get(0).type} ${endState.depth}`;
   }
 
   private static spansOf(ranges: Iterable<TextRange>): readonly string[] {

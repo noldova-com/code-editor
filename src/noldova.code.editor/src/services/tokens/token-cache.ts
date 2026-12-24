@@ -119,7 +119,9 @@ export class TokenCache implements Disposable {
         this.provisional.delete(known);
   }
 
+  // The line a new state has reached so far is still to be read, also when the edited lines settle before it.
   private follow(change: TextChange): void {
+    this.results.markUnread(this.validLines);
     const regions: readonly ChangedLines[] = this.results.follow(change);
     this.provisional.clear();
     this.validLines = Math.min(this.validLines, Required.at(regions, 0).start);

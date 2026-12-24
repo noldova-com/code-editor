@@ -9,6 +9,7 @@
 import "@noldova/context.core";
 
 import { ChunkedList } from "@noldova/context.collections";
+import { InvalidOperationException } from "@noldova/context.exceptions";
 
 import { LineSplit } from "@noldova/code.editor";
 import { LineChunk } from "@noldova/code.editor/models/text/line-chunk.js";
@@ -22,7 +23,10 @@ export class ChangeWork {
 
   public static of(work: () => void): ChangeWork {
     const counted: ChangeWork = new ChangeWork();
-    const lineCount: PropertyDescriptor = Object.getOwnPropertyDescriptor(LineChunk.prototype, "lineCount") ?? {};
+    const lineCount: PropertyDescriptor | undefined = Object.getOwnPropertyDescriptor(LineChunk.prototype, "lineCount");
+    const readLineCount: (() => number) | undefined = lineCount?.get;
+    if (Object.isUndefined(lineCount) || Object.isUndefined(readLineCount))
+      throw new InvalidOperationException("LineChunk has no lineCount getter to count.");
     const replace: LineChunk["replace"] = LineChunk.prototype.replace;
     const of: typeof LineSplit.of = LineSplit.of;
     const insertRange: ChunkedList<null>["insertRange"] = ChunkedList.prototype.insertRange;
@@ -33,14 +37,31 @@ export class ChangeWork {
       get(this: LineChunk): number {
         counted.chunkReads++;
 
-        return lineCount.get?.call(this);
+        return readLineCount.call(this);
       }
     });
-    LineChunk.prototype.replace = ChangeWork.counting(replace, () => counted.chunkCopies++);
-    LineSplit.of = ChangeWork.counting(of, () => counted.textSplits++);
-    ChunkedList.prototype.insertRange = ChangeWork.counting(insertRange, () => counted.listPasses++);
-    ChunkedList.prototype.removeRange = ChangeWork.counting(removeRange, () => counted.listPasses++);
-    Array.prototype.filter = ChangeWork.counting(filter, () => counted.listPasses++);
+    LineChunk.prototype.replace = function (this: LineChunk, ...replacing: Parameters<LineChunk["replace"]>): void {
+      counted.chunkCopies++;
+      replace.apply(this, replacing);
+    };
+    LineSplit.of = (...splitting: Parameters<typeof LineSplit.of>): LineSplit => {
+      counted.textSplits++;
+
+      return of.apply(LineSplit, splitting);
+    };
+    ChunkedList.prototype.insertRange = function (this: ChunkedList<null>, ...inserting: Parameters<typeof insertRange>): void {
+      counted.listPasses++;
+      insertRange.apply(this, inserting);
+    };
+    ChunkedList.prototype.removeRange = function (this: ChunkedList<null>, ...removing: Parameters<typeof removeRange>): void {
+      counted.listPasses++;
+      removeRange.apply(this, removing);
+    };
+    Array.prototype.filter = function (this: unknown[], ...filtering: Parameters<typeof filter>): unknown[] {
+      counted.listPasses++;
+
+      return filter.apply(this, filtering);
+    };
     try {
       work();
     }
@@ -54,15 +75,5 @@ export class ChangeWork {
     }
 
     return counted;
-  }
-
-  private static counting<T extends (...arguments_: never[]) => unknown>(method: T, count: () => void): T {
-    return new Proxy(method, {
-      apply(target: T, self: unknown, arguments_: unknown[]): unknown {
-        count();
-
-        return Reflect.apply(target, self, arguments_);
-      }
-    });
   }
 }
