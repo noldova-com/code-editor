@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal,
+import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal,
   untracked, viewChild, type WritableSignal } from "@angular/core";
 import { type ILanguageDefinition, Required, TextDocument, type TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeBarAction, type CodeBarActionEvent, type CodeDecorations, CodeEditorComponent, ColoringScope, KeyScope } from "@noldova/code.editor.angular";
@@ -44,6 +44,7 @@ export class MergeEditorComponent {
   private readonly version: WritableSignal<number> = signal<number>(0);
   private cleanText: string | null = null;
   private reportedStates: string | null = null;
+  private readonly isSwitching: WritableSignal<boolean> = signal<boolean>(false);
 
   public readonly base: InputSignal<string | null> = input.required<string | null>();
   public readonly ours: InputSignal<string | null> = input.required<string | null>();
@@ -128,6 +129,16 @@ export class MergeEditorComponent {
         this.reportedStates = key;
         untracked(() => this.conflictsChange.emit(states));
       }
+    });
+    // The base's pane sits in a block of its own, which gets the next file only after the other panes' effects ran, so those wait until all are drawn.
+    inject(DestroyRef).onDestroy(inject(ColoringScope).join(this.isSwitching));
+    effect(() => {
+      this.opening();
+      untracked(() => this.isSwitching.set(this.showBase()));
+    });
+    afterRenderEffect(() => {
+      this.isSwitching();
+      this.isSwitching.set(false);
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);

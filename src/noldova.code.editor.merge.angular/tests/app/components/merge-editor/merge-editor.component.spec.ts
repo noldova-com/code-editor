@@ -678,6 +678,42 @@ describe("MergeEditorComponent", () => {
     expect(counts.at(-1)).toBe(panes.length);
   });
 
+  it("goes from the last file to the next one, colored, in the same frame in every pane, with the base shown and the slowest to read", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const language: SlowLanguage = new SlowLanguage(TestBed.inject(CodeEditorRegistries).registries, () => vi.advanceTimersByTime(LINE_MILLISECONDS));
+    const view: MergeFixture = await MergeFixture.renderAsync("last\n", "last\n", "last\n", "last\n");
+    view.fixture.componentRef.setInput("showBase", true);
+    view.fixture.componentRef.setInput("language", language.language);
+    await DomWait.untilAsync("the panes are colored", () => view.all(view.host, KEYWORD).length > 0);
+    await view.stableAsync();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    await new Promise<void>(resolve => setTimeout(resolve));
+    await new Promise<void>(resolve => setTimeout(resolve));
+    const panes: readonly HTMLElement[] = view.all(view.host, "noldova-code-editor");
+    const looks = (): readonly string[] => panes.map(t => view.all(t, ".nol-code-editor-scroller[inert]").length > 0 ? "last"
+      : `${view.all(t, KEYWORD).length > 0 ? "colored" : "plain"} ${view.one(t, ".nol-code-editor-line").textContent.split(" ")[0] ?? ""}`);
+    const before: readonly string[] = looks();
+    const seen: (readonly string[])[] = [];
+    const observer: MutationObserver = new MutationObserver(() => seen.push(looks()));
+    observer.observe(view.host, { subtree: true, childList: true, attributes: true, characterData: true });
+
+    view.fixture.componentRef.setInput("base", Array.from({ length: 12 }, (_, i) => `next ${i}\n`).join(""));
+    view.fixture.componentRef.setInput("ours", "next\n");
+    view.fixture.componentRef.setInput("theirs", "next\n");
+    view.fixture.componentRef.setInput("merged", "next\n");
+    await DomWait.untilAsync("the next file is colored", () => looks().every(t => t === "colored next"));
+    await view.stableAsync();
+    observer.disconnect();
+
+    expect(before).toEqual(["colored last", "colored last", "colored last", "colored last"]);
+    expect(seen[0]).toEqual(["last", "last", "last", "last"]);
+    expect(seen.filter(t => new Set(t).size > 1)).toEqual([]);
+    expect(seen.at(-1)).toEqual(["colored next", "colored next", "colored next", "colored next"]);
+  });
+
   it("keeps the result and the choices closed when read-only", async () => {
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n", null, true);
     await MergeFixture.linesAsync(view, view.result);

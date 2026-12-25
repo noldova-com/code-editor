@@ -22,6 +22,7 @@ import { FixedHighlighter } from "../../../fixtures/fixed-highlighter.fixture.ts
 import { PaneColors } from "../../../fixtures/pane-colors.fixture.ts";
 import { WatchedTokenizer } from "../../../fixtures/watched-tokenizer.fixture.ts";
 
+const HOLD_MILLISECONDS: number = 250;
 const LINE_MILLISECONDS: number = 6;
 const SHORT: string = "const a = 0;\nconst b = 0;";
 const LONG: string = Array.from({ length: 12 }, (_, i) => `const a${i} = 0;`).join("\n");
@@ -33,6 +34,7 @@ describe("DiffEditorComponent coloring its sides", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const slow = (): WatchedTokenizer => new WatchedTokenizer(() => vi.advanceTimersByTime(LINE_MILLISECONDS));
@@ -80,6 +82,40 @@ describe("DiffEditorComponent coloring its sides", () => {
 
     expect(held).toEqual([PaneColors.last, PaneColors.last]);
     expect(colors.seen.at(-1)).toEqual([PaneColors.colored, PaneColors.colored]);
+    expect(colors.halves()).toEqual([]);
+    view.fixture.destroy();
+  });
+
+  it("shows the next diff plain in the same frame on both sides once the first of them waited too long", async () => {
+    const ends: (() => void)[] = [];
+    const start: typeof setTimeout = setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation((handler: () => void, delay?: number): ReturnType<typeof setTimeout> => {
+      if (delay === HOLD_MILLISECONDS)
+        ends.push(handler);
+
+      return start(handler, delay);
+    });
+    const view: DiffFixture = await DiffFixture.renderAsync(SHORT, SHORT, DiffLayout.SideBySide, slow());
+    await paintedAsync();
+    const colors: PaneColors = new PaneColors(view);
+    const next: DocumentDiff = new DocumentDiff(TextDocument.fromText(LONG), TextDocument.fromText(`${LONG}\nconst b = 0;`));
+    await next.settledAsync();
+    ends.length = 0;
+
+    view.fixture.componentRef.setInput(DiffInputs.diff, next);
+    view.fixture.componentRef.setInput(DiffInputs.history, new UndoHistory(next.modified));
+    view.fixture.detectChanges();
+    const looks: (readonly string[])[] = [colors.now()];
+    const holds: number = ends.length;
+    ends[0]?.();
+    view.fixture.detectChanges();
+    looks.push(colors.now());
+    await coloredAsync(colors);
+    await view.stableAsync();
+    colors.stop();
+
+    expect(holds).toBe(2);
+    expect(looks).toEqual([[PaneColors.last, PaneColors.last], [PaneColors.plain, PaneColors.plain]]);
     expect(colors.halves()).toEqual([]);
     view.fixture.destroy();
   });

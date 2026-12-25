@@ -339,6 +339,9 @@ export interface ILineTokenizer {
    * @param state The end state of the line before, or
    * {@link ILineTokenizer.initialState} for the first line.
    * @returns The line's tokens and the state at the line's end.
+   * @remarks It must not throw: the view that shows the line would stay plain,
+   * and with it the views that get their first colors in the same frame, such
+   * as the other side of a diff.
    * @example
    * ```ts
    * import type { ILineTokenizer, LineTokens } from "@noldova/code.editor";

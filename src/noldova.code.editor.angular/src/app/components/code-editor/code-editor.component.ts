@@ -288,7 +288,7 @@ export class CodeEditorComponent {
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
     if (!Object.isNull(this.coloring))
-      destroyRef.onDestroy(this.coloring.join(this.isColoring));
+      destroyRef.onDestroy(this.coloring.join(this.isColoring, () => this.release()));
     // Runs before the coloring below and before the template draws the new document, so the lines on the screen are still the last one's.
     effect(() => {
       this.document();
@@ -1088,13 +1088,14 @@ export class CodeEditorComponent {
   }
 
   // A document no frame has shown yet stays unseen, for a moment at most, so its colors come with its text rather than a frame or more after it.
+  // The first such moment to end in a coloring scope ends those of all its views, so their texts show in the same frame.
   private awaitColors(): void {
     this.endColoring ??= this.pendingTasks.add();
     if (this.isHoldSpent)
       return;
     this.isHoldSpent = true;
     this.held.set(true);
-    this.holdTimer = this.window.setTimeout(() => this.release(), Resources.coloringHoldMilliseconds);
+    this.holdTimer = this.window.setTimeout(() => this.endHold(), Resources.coloringHoldMilliseconds);
   }
 
   // The last document's lines stay in view as a picture while the next one is unseen, so a switch never draws an empty view.
@@ -1110,6 +1111,13 @@ export class CodeEditorComponent {
     this.picture = picture;
     this.pictureTop = this.scrollTop();
     this.pictureLeft = this.scrollLeft();
+  }
+
+  private endHold(): void {
+    if (Object.isNull(this.coloring))
+      this.release();
+    else
+      this.coloring.release();
   }
 
   private release(): void {

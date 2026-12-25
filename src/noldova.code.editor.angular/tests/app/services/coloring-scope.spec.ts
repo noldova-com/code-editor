@@ -35,4 +35,19 @@ describe("ColoringScope", () => {
 
     expect(seen).toEqual([false, false, true, false, true, true, false]);
   });
+
+  it("releases every view in it that holds its text back, but none that left", () => {
+    TestBed.configureTestingModule({ providers: [ColoringScope] });
+    const scope: ColoringScope = TestBed.inject(ColoringScope);
+    const released: string[] = [];
+    scope.join(signal<boolean>(true), () => released.push("first"));
+    scope.join(signal<boolean>(true));
+    const leave: () => void = scope.join(signal<boolean>(true), () => released.push("left"));
+    scope.join(signal<boolean>(true), () => released.push("last"));
+
+    leave();
+    scope.release();
+
+    expect(released).toEqual(["first", "last"]);
+  });
 });

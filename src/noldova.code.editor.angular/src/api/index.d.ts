@@ -260,8 +260,14 @@ export declare class KeyScope {
  * @remarks
  * A host view provides it, and the code views inside find it by themselves.
  * Each still tokenizes its own lines in view, and waits with their colors
- * until the others are ready too. A view without a language, or without lines
- * in view, holds up no other.
+ * until the others are ready too. New documents that stay unseen until then
+ * show plain together once the first of them has waited its 250 milliseconds.
+ * A view without a language, or without lines in view, holds up no other.
+ *
+ * Angular gives a code view in a block of its own, such as an `@if`, its new
+ * document after the views outside the block have colored theirs. A host with
+ * such a view joins a signal that is true from the change until the host is
+ * rendered, so the others wait for that view too.
  *
  * @example
  * ```ts
@@ -279,12 +285,19 @@ export declare class ColoringScope {
    */
   readonly isColoring: Signal<boolean>;
   /**
-   * Adds a view that colors code itself; the code views join by themselves.
+   * Adds a view that colors code itself, or anything else the views inside
+   * wait for; the code views join by themselves.
    *
-   * @param isColoring Whether the view is still tokenizing its first lines.
+   * @param isColoring Whether the others wait for it.
+   * @param release Shows the view's text, called with the others' once one has
+   * waited its time; null, the default, for a view that holds no text back.
    * @returns Removes the view, to call when it is destroyed.
    */
-  join(isColoring: Signal<boolean>): () => void;
+  join(isColoring: Signal<boolean>, release?: (() => void) | null): () => void;
+  /**
+   * Shows the text of every view inside that still holds it back, plain.
+   */
+  release(): void;
 }
 
 /**
