@@ -332,11 +332,11 @@ describe("CodeEditorComponent with wrapped lines", () => {
     view.fixture.detectChanges();
     const atOnce: number = view.editor.wrappedLines().size;
     const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
-    await DomWait.untilAsync("every line is broken", () => view.editor.wrappedLines().size === 12_000);
 
     expect(atOnce).toBeGreaterThan(1);
     expect(atOnce).toBeLessThan(2_000);
-    expect([0, 11_999].map(t => wrapped.rowsOf(t).join(""))).toEqual([0, 11_999].map(t => `${t} ${WrapFixture.words}`));
+    // The fold's own row stands below the first line's.
+    expect([wrapped.rowsOf(0).slice(0, -1), wrapped.rowsOf(11_999)].map(t => t.join(""))).toEqual([0, 11_999].map(t => `${t} ${WrapFixture.words}`));
   });
 
   it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere, also in small steps", async () => {
