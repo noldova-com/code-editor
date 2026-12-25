@@ -16,7 +16,7 @@ import type { LineWraps } from "./line-wraps.ts";
 import type { RowLayout } from "./row-layout.ts";
 
 export class TopRow {
-  private readonly line: number;
+  public readonly line: number;
   private readonly inserted: number | null;
   private readonly place: TextPosition | null;
 
@@ -41,6 +41,10 @@ export class TopRow {
     return layout.rowOfInserted(this.line, this.inserted, place) ?? start;
   }
 
+  public static ofLine(line: number): TopRow {
+    return new TopRow(line, null, new TextPosition(line, 0));
+  }
+
   public static of(layout: RowLayout, wraps: LineWraps | null, row: number): TopRow {
     const item: LayoutRow = layout.rowAt(row);
     if (Object.isNull(item.block)) {
@@ -49,7 +53,7 @@ export class TopRow {
       return new TopRow(item.line, null, Object.isUndefined(start) ? null : new TextPosition(item.line, start));
     }
     if (Object.isNull(item.block.rows))
-      return new TopRow(item.line, null, new TextPosition(item.line, 0));
+      return TopRow.ofLine(item.line);
 
     return new TopRow(item.line, layout.insertedIndexOf(item.block), item.block.rows.placeOf(item.index));
   }

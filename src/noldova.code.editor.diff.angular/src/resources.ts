@@ -80,6 +80,7 @@ export class Resources {
   public static readonly removedWord: string = "removed";
   public static readonly addedWord: string = "added";
   public static readonly eventParameter: string = "event";
+  public static readonly levelPixels: number = 1;
 
   public static formatForeignBar(id: string): string {
     return `The diff view didn't draw the bar "${id}", so it can't name the change it belongs to.`;

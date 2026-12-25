@@ -21,6 +21,7 @@ export { CodeGutterActions } from "../app/models/decorations/code-gutter-actions
 export { CodeGutterMarker } from "../app/models/decorations/code-gutter-marker.ts";
 export type { CodeInsertedRows } from "../app/models/rows/code-inserted-rows.ts";
 export { CodeLineDecoration } from "../app/models/decorations/code-line-decoration.ts";
+export { CodePlace } from "../app/models/rows/code-place.ts";
 export { CodeRangeDecoration } from "../app/models/decorations/code-range-decoration.ts";
 export { CodeSpacer } from "../app/models/rows/code-spacer.ts";
 export { CodeTextComponent } from "../app/components/code-text/code-text.component.ts";

@@ -34,6 +34,7 @@ import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
 import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
+import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
 import { CodeSearch } from "../../models/code-search.ts";
 import { MatchRequest } from "../../models/match-request.ts";
@@ -126,6 +127,8 @@ export class CodeEditorComponent {
   private keptRest: number = 0;
   private isMoved: boolean = false;
   private keptAt: number = 0;
+  private readonly waitingPlace: WritableSignal<CodePlace | null> = signal<CodePlace | null>(null);
+  private isPlaced: boolean = false;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -458,6 +461,17 @@ export class CodeEditorComponent {
       untracked(() => this.follow());
     });
     afterRenderEffect(() => {
+      const place: CodePlace | null = this.waitingPlace();
+      if (!Object.isNull(place) && this.lineHeight() > 0 && this.viewportHeight() > 0)
+        untracked(() => this.showWaiting(place));
+    });
+    afterRenderEffect(() => {
+      this.rows();
+      this.ownRange();
+      if (this.isPlaced)
+        untracked(() => this.follow());
+    });
+    afterRenderEffect(() => {
       if (!this.textOnly())
         return;
       this.rows();
@@ -510,6 +524,19 @@ export class CodeEditorComponent {
     this.pointerY.set(clientY);
   }
 
+  public place(): CodePlace | null {
+    return untracked(() => this.waitingPlace() ?? this.placeInView());
+  }
+
+  public showPlace(place: CodePlace | null): void {
+    this.waitingPlace.set(place);
+    if (!Object.isNull(place))
+      return;
+    this.scrollTo(0);
+    this.scrollSidewaysTo(0);
+    this.isPlaced = true;
+  }
+
   public scrollTo(top: number): void {
     if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
       this.releaseTop();
@@ -527,6 +554,7 @@ export class CodeEditorComponent {
 
   public releaseTop(): void {
     this.keptTop = null;
+    this.isPlaced = false;
   }
 
   public scrollSidewaysTo(left: number): void {
@@ -564,11 +592,11 @@ export class CodeEditorComponent {
       this.showFrom(this.top());
     else if (scroller.scrollTop !== this.scrollTop()) {
       const from: number = this.isMoved ? this.top() - this.scale().topOf(this.scrollTop()) : 0;
-      this.keptTop = null;
+      this.releaseTop();
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(from + this.scale().topOf(scroller.scrollTop)));
     }
-    if (this.keptTop?.isBlank !== true)
+    if (this.keptTop?.isBlank !== true && !this.isPlaced)
       this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
       this.followed = null;
@@ -971,7 +999,7 @@ export class CodeEditorComponent {
     const kept: boolean = this.wrappedDocument === document;
     this.wrappedDocument = document;
     if (!kept)
-      this.keptTop = null;
+      this.releaseTop();
     if (this.wraps() === wraps)
       return;
     if (kept && this.lineHeight() > 0)
@@ -1016,6 +1044,29 @@ export class CodeEditorComponent {
       this.keptAt = this.top();
     } else if (isMoved)
       this.showFrom(this.top());
+  }
+
+  private placeInView(): CodePlace | null {
+    const lineHeight: number = this.lineHeight();
+    if (lineHeight === 0 || this.top() === 0 && this.scrollLeft() === 0)
+      return null;
+    const row: number = Math.min(this.layout().rowCount - 1, Math.floor(this.top() / lineHeight + Resources.measureTolerance));
+
+    return CodePlace.of(TopRow.of(this.layout(), this.wraps(), row), this.document().lineCount, Math.max(0, this.top() / lineHeight - row),
+      this.scrollLeft() / Required.value(this.measure()).spaceWidth);
+  }
+
+  private showWaiting(place: CodePlace): void {
+    this.waitingPlace.set(null);
+    if (place.line >= this.document().lineCount)
+      return;
+    this.scrollTop.set(this.scroller().nativeElement.scrollTop);
+    this.breakAround(place.line);
+    this.keptTop = place.top;
+    this.keptRest = place.rest * this.lineHeight();
+    this.isPlaced = true;
+    this.restoreTop();
+    this.scrollSidewaysTo(place.left * Required.value(this.measure()).spaceWidth);
   }
 
   private pieceOf(item: LayoutRow, text: string): RowPiece {
