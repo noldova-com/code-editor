@@ -76,6 +76,7 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   Applying it gives a new version number and a `TextChange` that views, tokenizers, search and merge state map their positions through.
 - Undo and redo hold transactions, not snapshots.
   A change that takes out more than 512 lines keeps them as the chunks the document held them in, and its undo puts those chunks back, so neither copies nor splits their text; an `AppliedEdit` makes the text only when somebody reads `oldText` or `text`, while `oldLength` and `length` cost nothing: `KeptLinesTests.deletesNearlyAllOf100000LinesAndPutsThemBackCopyingOnlyTheLinesAroundTheEdges`.
+  A shorter change keeps its lines too when its text would split into other lines, since a lone CR directly before an empty line that ends with LF would come back as one CRLF break: `KeptLinesTests.putsBackTheSameLinesAfterEveryShortDeletionBetweenEveryPairOfLineBreaks`.
   A chunk never changes once it is made, an edit makes a new one, so the document and the history can share it, and the lines go once the history drops the step: `KeptLinesTests.letsGoOfTheLinesOfADeletionOnceTheHistoryDropsItsStep`.
   Typing and deleting group into one step until the kind of edit changes, the caret jumps, the setting `editor.undoGroupMilliseconds`, 500 by default, passes with no edit, or the view seals the step; any other edit, such as a paste, is a step of its own, and each step restores the selections it had before.
   A transaction carries its time, from the input event, so grouping needs no clock of its own.
