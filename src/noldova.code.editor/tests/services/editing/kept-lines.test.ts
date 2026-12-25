@@ -40,7 +40,7 @@ export class KeptLinesTests {
       const history: UndoHistory = new UndoHistory(document);
       const edited: string = ReferenceText.replace(text, edit);
 
-      KeptLinesTests.apply(history, [edit]);
+      KeptLinesTests.edit(history, [edit]);
       KeptLinesTests.check(document, edited);
       for (let round: number = 0; round < 3; round++) {
         history.undo();
@@ -84,7 +84,7 @@ export class KeptLinesTests {
     ];
     const edited: string = edits.toReversed().reduce((rest, edit) => ReferenceText.replace(rest, edit), text);
 
-    KeptLinesTests.apply(history, edits);
+    KeptLinesTests.edit(history, edits);
     KeptLinesTests.check(document, edited);
     history.undo();
     KeptLinesTests.check(document, text);
@@ -117,7 +117,7 @@ export class KeptLinesTests {
         const inserted: string = round % 3 === 0 ? `${ReferenceText.lines(random.next(2500))}\r\n` : "x";
         const edit: TextEdit = TextDocumentFixture.edit(first, startColumn, last, endColumn, inserted);
         texts.splice(at + 1, texts.length, ReferenceText.replace(texts[at] ?? "", edit));
-        KeptLinesTests.apply(history, [edit]);
+        KeptLinesTests.edit(history, [edit]);
         at++;
       }
       Assert.areEqual(texts[at], document.text());
@@ -137,7 +137,7 @@ export class KeptLinesTests {
     const history: UndoHistory = new UndoHistory(document);
 
     const work: ChangeWork = ChangeWork.of(() => {
-      KeptLinesTests.apply(history, [TextDocumentFixture.edit(3, 2, 99_990, 4, "")]);
+      KeptLinesTests.edit(history, [TextDocumentFixture.edit(3, 2, 99_990, 4, "")]);
       history.undo();
       history.redo();
       history.undo();
@@ -182,7 +182,7 @@ export class KeptLinesTests {
     finally {
       LineChunk.prototype.text = text;
     }
-    KeptLinesTests.apply(history, [TextDocumentFixture.edit(0, 0, 2999, 9, "")]);
+    KeptLinesTests.edit(history, [TextDocumentFixture.edit(0, 0, 2999, 9, "")]);
 
     return [...chunks].map(t => new WeakRef(t));
   }
@@ -191,7 +191,7 @@ export class KeptLinesTests {
     return Array.from({ length: lines }, (_, i) => `line ${String(i).padStart(4, "0")}${i === lines - 1 ? "" : KeptLinesTests.endings[i % 3]}`).join("");
   }
 
-  private static apply(history: UndoHistory, edits: readonly TextEdit[]): void {
+  private static edit(history: UndoHistory, edits: readonly TextEdit[]): void {
     const caret: List<TextSelection> = new List([new TextSelection(new TextPosition(0, 0))]);
     history.apply(new EditTransaction(new List(edits), EditKind.Other, 0, caret, caret));
   }
