@@ -4,6 +4,22 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.17
+
+The seven packages over CONTEXT 0.0.22, the kit 0.0.125 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.125 or later as their peer, in place of 0.0.123 (#286).
+- The packages need the packages of `@noldova/context` from 0.0.22 instead of 0.0.21 (#286).
+- While a view switches documents, for 250 ms at most, a selector that finds lines in the page by `CodeEditorClasses` also finds the old document's lines, after the view's own. `:not([inert])` on the scroller leaves them out (#281).
+- `TokenCache.prepare(lines, hasTime)` is new: it gets the tokens of lines about to be drawn ready, a line at a time (#281).
+
+**Changed:**
+
+- Opening a highlighted file or diff no longer blocks the window while its first screen is colored: the longest block for a page's first large file fell from 170 to 53 ms on Windows. In exchange the first screen can show a frame later, and a page's very first diff shows up to about three frames (51 ms) later, once per page. The first time a language is used, a newly opened view stays empty for up to 4 frames longer, and a large diff can show plain for up to 3 frames before its colors come (#281, #76, #284).
+- A view that switches to another file keeps the old one in view until the new one is colored (#281, #76).
+
 ## 0.0.16
 
 The seven packages over CONTEXT 0.0.21, the kit 0.0.123 and `@noldova/diff` 0.0.4.
