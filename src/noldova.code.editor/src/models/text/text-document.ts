@@ -170,10 +170,14 @@ export class TextDocument {
   }
 
   // A long removed text stays the lines it was, shared with the document's chunks; its text is made only when somebody reads it.
+  // So does a short one whose text has other line breaks than its lines, such as a lone CR before an empty line that ends with LF.
   private contentIn(range: TextRange): string | LineRun {
     const { start, end } = range;
-    if (end.line - start.line <= Resources.chunkLines)
-      return this.textIn(range);
+    if (end.line - start.line <= Resources.chunkLines) {
+      const text: string = this.textIn(range);
+      if (start.line === end.line || LineRun.of(text).lineBreaks === end.line - start.line)
+        return text;
+    }
     const chunks: LineChunk[] = [];
     let line: number = start.line;
     while (line < end.line) {
