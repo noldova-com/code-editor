@@ -1548,7 +1548,14 @@ export declare class CodeEditorComponent {
   readonly ownSidewaysRange: Signal<number>;
 
   /**
+   * Where the view is scrolled to, in pixels from the first line, as {@link scrollTo} takes it.
+   * It changes with {@link scrollChange}, and also when the view keeps the text at its top while the rows above it change, which {@link scrollChange} doesn't tell.
+   */
+  readonly scrollPosition: Signal<number>;
+
+  /**
    * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted.
+   * In a document of over 10,000 lines, lines out of view are missing until the view has broken them all in the background, and then come in one go.
    */
   readonly wrappedLines: Signal<ReadonlyMap<number, number>>;
 
@@ -1667,6 +1674,23 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Keeps the text at the view's top there when the rows above it change next, as the view does by itself through a change of {@link wrap} or of the width.
+   * The next scroll or {@link releaseTop} lets go of it, and at the first row nothing is kept.
+   * A host that lays two views side by side calls it for the view a person scrolled, before it changes that view's {@link leastRows}.
+   *
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent } from "@noldova/code.editor.angular";
+   *
+   * function keepBoth(left: CodeEditorComponent, right: CodeEditorComponent): void {
+   *   left.keepTop();
+   *   right.keepTop();
+   * }
+   * ```
+   */
+  keepTop(): void;
 
   /**
    * Lets go of the text the view keeps at its top through a change of {@link wrap} or of the width, so rows added above it don't scroll the view.

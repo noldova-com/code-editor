@@ -42,6 +42,10 @@ describe("Code editor on a 10,000,000-line document", () => {
     record("10,000,000 lines", await LargeFileRun.deleteAsync(LINES));
   }, TIMEOUT);
 
+  it("measures each step's time and longest task with wrapped lines", async () => {
+    record("10,000,000 lines", await LargeFileRun.wrappedAsync(LINES));
+  }, TIMEOUT);
+
   it("measures the steps that edit many places of a 100,000-line document at once", async () => {
     record("100,000 lines", await LargeFileRun.manyEditsAsync(MANY_EDITS_LINES));
   }, TIMEOUT);

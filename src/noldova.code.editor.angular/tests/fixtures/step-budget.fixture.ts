@@ -15,7 +15,7 @@ export class StepBudget {
   private static readonly FIRST_SCREEN_BUDGET: number = 1000;
   private static readonly UNJUDGED: readonly string[] = [LargeFileRun.OPEN, LargeFileRun.CLIPBOARD_WRITE];
   private static readonly FRAMES: readonly string[] = [LargeFileRun.KEYSTROKE_FRAME, LargeFileRun.SCROLL_FRAME, LargeFileRun.HIGHLIGHTED_KEYSTROKE_FRAME,
-    LargeFileRun.HIGHLIGHTED_SCROLL_FRAME];
+    LargeFileRun.HIGHLIGHTED_SCROLL_FRAME, LargeFileRun.WRAPPED_KEYSTROKE_FRAME, LargeFileRun.WRAPPED_SCROLL_FRAME];
 
   public static overBudget(measures: readonly StepMeasure[], factor: number): readonly string[] {
     return measures.filter(t => StepBudget.isOverBudget(t, factor)).map(t => t.format());
