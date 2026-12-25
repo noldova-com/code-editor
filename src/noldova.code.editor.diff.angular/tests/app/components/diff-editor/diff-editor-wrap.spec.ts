@@ -345,4 +345,24 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(WrappedSides.topTexts(view)).toEqual(["", "typed 1"]);
     expect(WrappedSides.uneven(view)).toEqual([]);
   });
+
+  it.each([DiffSide.Original, DiffSide.Modified])("stays where it is when a line above the view gets more rows by an edit on side %s", async side => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+    const text: string = [...DiffFixture.lines(60), ...DiffFixture.lines(20).map(t => `${t} ${LONG}`)].join("\n");
+    const view: DiffFixture = await DiffFixture.renderAsync(text, text, DiffLayout.SideBySide);
+    await WrappedSides.scrollToRowAsync(view, 30);
+    await WrappedSides.wrapAsync(view);
+    const shown: readonly number[] = WrappedSides.scrollers(view).map(t => t.scrollTop);
+    const edited: TextDocument = side === DiffSide.Original ? view.diff.original : view.diff.modified;
+    edited.apply(new List<TextEdit>([new TextEdit(TextRange.of(10, 0, 10, 0), `${LONG} ${LONG} `)]));
+    await view.diff.settledAsync();
+    await WrappedSides.settledAsync(view);
+    const tops: readonly string[] = WrappedSides.topTexts(view);
+
+    expect(shown[0]).toBeGreaterThan(0);
+    expect(WrappedSides.scrollers(view).map(t => t.scrollTop)).toEqual(shown);
+    expect(tops[0]).toMatch(/^line 2\d$/u);
+    expect(tops[1]).toBe(tops[0]);
+    expect(WrappedSides.uneven(view)).toEqual([]);
+  });
 });
