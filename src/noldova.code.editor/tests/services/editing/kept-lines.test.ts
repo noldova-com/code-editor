@@ -11,6 +11,7 @@ import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
 import { List } from "@noldova/context.collections";
+import "@noldova/context.core";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { type AppliedEdit, EditKind, EditTransaction, type TextChange, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, UndoHistory } from "@noldova/code.editor";
@@ -158,13 +159,13 @@ export class KeptLinesTests {
 
     await setImmediate();
     collect();
-    const held: number = kept.filter(t => t.deref() !== undefined).length;
+    const held: number = kept.filter(t => !Object.isUndefined(t.deref())).length;
     history.limit = 0;
     await setImmediate();
     collect();
 
     Assert.isTrue(held > 0, "The history let go of the lines while it could still put them back.");
-    Assert.areEqual(0, kept.filter(t => t.deref() !== undefined).length);
+    Assert.areEqual(0, kept.filter(t => !Object.isUndefined(t.deref())).length);
     Assert.areEqual("", document.text());
   }
 

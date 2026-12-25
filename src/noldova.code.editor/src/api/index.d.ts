@@ -413,7 +413,11 @@ export interface ITokenizerState {
  *
  * @remarks
  * A {@link TextChange} lists its applied edits in document order. All
- * members are read-only and set once by the constructor.
+ * members are read-only. {@link AppliedEdit.oldText} and
+ * {@link AppliedEdit.text} are getters: after a change to many lines each
+ * read makes the whole text again, so keep it when you need it more than
+ * once. A spread copy of an edit, its JSON or the edit posted to a worker
+ * doesn't carry them.
  */
 export declare class AppliedEdit {
   /**
@@ -426,13 +430,14 @@ export declare class AppliedEdit {
    */
   readonly newRange: TextRange;
   /**
-   * The text that {@link AppliedEdit.oldRange} held before the change.
+   * The text that {@link AppliedEdit.oldRange} held before the change, made
+   * at each read.
    */
-  readonly oldText: string;
+  get oldText(): string;
   /**
-   * The text inserted in its place.
+   * The text inserted in its place, made at each read.
    */
-  readonly text: string;
+  get text(): string;
   /**
    * The length of {@link AppliedEdit.oldText} in UTF-16 units. Unlike the
    * text's own length, it costs nothing to read after a change to many lines.
