@@ -4,6 +4,27 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.16
+
+The seven packages over CONTEXT 0.0.21, the kit 0.0.123 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.123 or later as their peer, in place of 0.0.118 (#264, #269, #276).
+- The packages need the packages of `@noldova/context` from 0.0.21 instead of 0.0.20 (#271).
+- `AppliedEdit` has two new members, `oldLength` and `length`, which cost nothing to read (#272).
+
+**Changed:**
+
+- Wrapping lines no longer blocks the window on very large files, and typing in a wrapped file stays fast (#267, #73).
+- Deleting most of a very large file, and undoing it, no longer blocks the window (#272, #73).
+- Pasting very many lines, and a search with millions of matches, block the window for less time (#278, #277).
+- The comparison no longer stops the window for seconds after a replace all with thousands of places (#265).
+
+**Fixed:**
+
+- Undoing a deletion that left a lone CR before an LF puts back the same lines (#274).
+
 ## 0.0.15
 
 The seven packages over CONTEXT 0.0.20, the kit 0.0.118 and `@noldova/diff` 0.0.4.
