@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import { signal, untracked, type WritableSignal } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { TextDocument, TokenCache, UndoHistory } from "@noldova/code.editor";
@@ -22,6 +23,7 @@ import type { CodeRangeDecoration } from "../../../../src/app/models/decorations
 import { CodeEmbeddedLines } from "../../../../src/app/models/rows/code-embedded-lines.ts";
 import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
 import { CodeEditorRegistries } from "../../../../src/app/services/code-editor-registries.ts";
+import { ColoringScope } from "../../../../src/app/services/coloring-scope.ts";
 import { Resources } from "../../../../src/resources.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
@@ -239,6 +241,66 @@ describe("CodeEditorComponent coloring the lines in view", () => {
     expect(seen).toEqual(["0 0", "1 0", "1 0"]);
     expect([colored(view), opacity(view)]).toEqual([view.all(".nol-code-editor-line").length, "1"]);
     view.fixture.destroy();
+  });
+
+  it("waits, its lines ready, for the other views in its coloring scope: unseen for a moment, then plain, and colored once they are ready", async () => {
+    TestBed.configureTestingModule({ providers: [ColoringScope] });
+    const other: WritableSignal<boolean> = signal<boolean>(false);
+    const scope: ColoringScope = TestBed.inject(ColoringScope);
+    const ends: (() => void)[] = [];
+    const start: typeof setTimeout = setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation((handler: () => void, delay?: number): ReturnType<typeof setTimeout> => {
+      if (delay === Resources.coloringHoldMilliseconds)
+        ends.push(handler);
+
+      return start(handler, delay);
+    });
+    const view: EditorFixture = await EditorFixture.renderAsync("let old;", new RenderOptions(new KeywordTokenizer()));
+    const leave: () => void = scope.join(other);
+    const seen: string[] = [];
+
+    other.set(true);
+    open(view);
+    seen.push(`${opacity(view)} ${colored(view)}`);
+    ends.at(-1)?.();
+    view.fixture.detectChanges();
+    seen.push(`${opacity(view)} ${colored(view)}`);
+    other.set(false);
+    view.fixture.detectChanges();
+    seen.push(`${opacity(view)} ${colored(view)}`);
+    other.set(true);
+    view.fixture.detectChanges();
+    seen.push(`${opacity(view)} ${colored(view)}`);
+    leave();
+    await view.stableAsync();
+
+    const lines: number = view.all(".nol-code-editor-line").length;
+    expect(lines).toBeGreaterThan(10);
+    expect(seen).toEqual(["0 0", "1 0", `1 ${lines}`, `1 ${lines}`]);
+    view.fixture.destroy();
+  });
+
+  it("holds up the other views in its coloring scope only while it reads its lines in view", async () => {
+    TestBed.configureTestingModule({ providers: [ColoringScope] });
+    const scope: ColoringScope = TestBed.inject(ColoringScope);
+    const during: boolean[] = [];
+    const view: EditorFixture = await EditorFixture.renderAsync("let old;");
+    const plain: boolean = scope.isColoring();
+
+    setTokenizer(view, new WatchedTokenizer(() => during.push(untracked(scope.isColoring))));
+    await view.stableAsync();
+    const read: boolean = scope.isColoring();
+    const stops: boolean[] = [];
+    open(view);
+    stops.push(scope.isColoring());
+    view.fixture.componentRef.setInput("language", null);
+    await view.stableAsync();
+    stops.push(scope.isColoring());
+
+    expect([plain, during[0], read]).toEqual([false, true, false]);
+    expect(stops).toEqual([false, false]);
+    view.fixture.destroy();
+    expect(scope.isColoring()).toBe(false);
   });
 
   it("colors a view created hidden once it is shown, also when no line of its own is in view", async () => {

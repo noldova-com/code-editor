@@ -11,11 +11,11 @@ import "@noldova/context.core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition } from "@noldova/code.editor";
+import { BuiltInTokenTypes, CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition } from "@noldova/code.editor";
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictState } from "@noldova/code.editor.merge";
 import { List } from "@noldova/context.collections";
-import { describe, expect, it, type MockInstance, vi } from "vitest";
+import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ActiveConflict } from "../../../../src/app/models/active-conflict.ts";
@@ -24,9 +24,12 @@ import { MergeBaseHost } from "../../../fixtures/merge-base-host.fixture.ts";
 import { MergeHeadsHost } from "../../../fixtures/merge-heads-host.fixture.ts";
 import { MergeFixture } from "../../../fixtures/merge.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { SlowLanguage } from "../../../fixtures/slow-language.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 
 const LANGUAGE: string = "merged-language";
+const KEYWORD: string = `.${CodeEditorClasses.token(BuiltInTokenTypes.keyword.id)}`;
+const LINE_MILLISECONDS: number = 6;
 const SEQUENCE: string = "ctrl+k ctrl+e";
 const ROW_KIND_PREFIX: string = `${CodeEditorClasses.row}-`;
 const PANELS: string = "nol-merge-editor-panels";
@@ -647,6 +650,68 @@ describe("MergeEditorComponent", () => {
       .toEqual(cards.map(() => ["1px", border, "8px", panel]));
     expect([PageStyle.rem(right.left - left.right), PageStyle.rem(bar.top - left.bottom), PageStyle.rem(output.top - bar.bottom), PageStyle.rem(output.bottom - view.box(view.host).bottom)]).toEqual([0.5, 0.5, 0.5, 0]);
     expect(PageStyle.rem(right.width - left.width)).toBe(0);
+  });
+
+  it("colors ours, the base, theirs and the result in the same frame, however long each takes to read", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const lines: string = Array.from({ length: 6 }, (_, i) => `line ${i}\n`).join("");
+    const view: MergeFixture = await MergeFixture.renderAsync("a\n", `a\n${lines}`, `${lines}a\n`, "a\nb\nc\n");
+    view.fixture.componentRef.setInput("showBase", true);
+    await view.stableAsync();
+    const panes: readonly HTMLElement[] = view.all(view.host, "noldova-code-editor");
+    await Promise.all(panes.map(t => MergeFixture.linesAsync(view, t)));
+    const counts: number[] = [];
+    const observer: MutationObserver = new MutationObserver(() => counts.push(panes.filter(t => view.all(t, KEYWORD).length > 0).length));
+    observer.observe(view.host, { subtree: true, childList: true, attributes: true, characterData: true });
+
+    const language: SlowLanguage = new SlowLanguage(TestBed.inject(CodeEditorRegistries).registries, () => vi.advanceTimersByTime(LINE_MILLISECONDS));
+    view.fixture.componentRef.setInput("language", language.language);
+    await DomWait.untilAsync("the panes are colored", () => view.all(view.host, KEYWORD).length > 0);
+    await view.stableAsync();
+    observer.disconnect();
+
+    expect(panes.length).toBe(4);
+    expect(counts.filter(t => t > 0 && t < panes.length)).toEqual([]);
+    expect(counts.at(-1)).toBe(panes.length);
+  });
+
+  it("goes from the last file to the next one, colored, in the same frame in every pane, with the base shown and the slowest to read", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const language: SlowLanguage = new SlowLanguage(TestBed.inject(CodeEditorRegistries).registries, () => vi.advanceTimersByTime(LINE_MILLISECONDS));
+    const view: MergeFixture = await MergeFixture.renderAsync("last\n", "last\n", "last\n", "last\n");
+    view.fixture.componentRef.setInput("showBase", true);
+    view.fixture.componentRef.setInput("language", language.language);
+    await DomWait.untilAsync("the panes are colored", () => view.all(view.host, KEYWORD).length > 0);
+    await view.stableAsync();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    await new Promise<void>(resolve => setTimeout(resolve));
+    await new Promise<void>(resolve => setTimeout(resolve));
+    const panes: readonly HTMLElement[] = view.all(view.host, "noldova-code-editor");
+    const looks = (): readonly string[] => panes.map(t => view.all(t, ".nol-code-editor-scroller[inert]").length > 0 ? "last"
+      : `${view.all(t, KEYWORD).length > 0 ? "colored" : "plain"} ${view.one(t, ".nol-code-editor-line").textContent.split(" ")[0] ?? ""}`);
+    const before: readonly string[] = looks();
+    const seen: (readonly string[])[] = [];
+    const observer: MutationObserver = new MutationObserver(() => seen.push(looks()));
+    observer.observe(view.host, { subtree: true, childList: true, attributes: true, characterData: true });
+
+    view.fixture.componentRef.setInput("base", Array.from({ length: 12 }, (_, i) => `next ${i}\n`).join(""));
+    view.fixture.componentRef.setInput("ours", "next\n");
+    view.fixture.componentRef.setInput("theirs", "next\n");
+    view.fixture.componentRef.setInput("merged", "next\n");
+    await DomWait.untilAsync("the next file is colored", () => looks().every(t => t === "colored next"));
+    await view.stableAsync();
+    observer.disconnect();
+
+    expect(before).toEqual(["colored last", "colored last", "colored last", "colored last"]);
+    expect(seen[0]).toEqual(["last", "last", "last", "last"]);
+    expect(seen.filter(t => new Set(t).size > 1)).toEqual([]);
+    expect(seen.at(-1)).toEqual(["colored next", "colored next", "colored next", "colored next"]);
   });
 
   it("keeps the result and the choices closed when read-only", async () => {
