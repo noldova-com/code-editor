@@ -133,6 +133,8 @@ export class EditorSessionTests {
     const single = EditorSessionTests.session("ab");
     single.select(new List([new TextSelection(EditorSessionTests.at(0, 0), EditorSessionTests.at(0, 2))]));
     Assert.areEqual("ab", single.selectedText());
+    Assert.areEqual(true, single.paste("1\n2", 0));
+    Assert.areEqual("1\n2", single.document.text());
   }
 
   @TestMethod
