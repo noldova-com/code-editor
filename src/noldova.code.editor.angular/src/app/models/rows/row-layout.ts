@@ -9,9 +9,11 @@
 import "@noldova/context.core";
 
 import { Required, type TextPosition } from "@noldova/code.editor";
+import { BinarySearchService } from "@noldova/context.collections";
 
 import type { CodeBlock } from "../folding/code-block.ts";
 import { LayoutRow } from "./layout-row.ts";
+import { WrappedRows } from "./wrapped-rows.ts";
 
 export class RowLayout {
   public readonly rowCount: number;
@@ -19,35 +21,39 @@ export class RowLayout {
   private readonly lines: readonly number[];
   private readonly starts: readonly number[];
   private readonly before: readonly number[];
+  private readonly wrapped: WrappedRows;
 
-  public constructor(lineCount: number, blocks: readonly CodeBlock[]) {
+  public constructor(lineCount: number, blocks: readonly CodeBlock[], wrapped: WrappedRows = WrappedRows.unbroken(lineCount)) {
     const starts: number[] = [];
     const before: number[] = [0];
     for (const block of blocks) {
-      starts.push(block.line + Required.at(before, before.length - 1));
-      before.push(Required.at(before, before.length - 1) + block.length - block.hidden);
+      const row: number = wrapped.rowOf(block.line);
+      const added: number = Required.at(before, before.length - 1);
+      starts.push(row + added);
+      before.push(added + block.length - wrapped.rowOf(block.line + block.hidden) + row);
     }
     this.blocks = blocks;
     this.lines = blocks.map(t => t.line);
     this.starts = starts;
     this.before = before;
-    this.rowCount = lineCount + Required.at(before, blocks.length);
+    this.wrapped = wrapped;
+    this.rowCount = wrapped.rowOf(lineCount) + Required.at(before, blocks.length);
   }
 
   public rowOfLine(line: number): number {
-    const count: number = RowLayout.countUpTo(this.lines, line);
+    const count: number = BinarySearchService.upperBound(this.lines, line);
 
-    return this.hidingAt(line, count) ? Required.at(this.starts, count - 1) : line + Required.at(this.before, count);
+    return this.hidingAt(line, count) ? Required.at(this.starts, count - 1) : this.wrapped.rowOf(line) + Required.at(this.before, count);
   }
 
   public rowAt(row: number): LayoutRow {
-    const count: number = RowLayout.countUpTo(this.starts, row);
+    const count: number = BinarySearchService.upperBound(this.starts, row);
     const block: CodeBlock | undefined = this.blocks[count - 1];
     const start: number = this.starts[count - 1] ?? 0;
     if (!Object.isUndefined(block) && row < start + block.length)
       return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
 
-    return new LayoutRow(row - Required.at(this.before, count), null, 0);
+    return this.wrapped.rowAt(row - Required.at(this.before, count));
   }
 
   public insertedIndexOf(block: CodeBlock): number {
@@ -65,19 +71,5 @@ export class RowLayout {
     const block: CodeBlock | undefined = this.blocks[count - 1];
 
     return !Object.isUndefined(block) && line < block.line + block.hidden;
-  }
-
-  private static countUpTo(values: readonly number[], value: number): number {
-    let low: number = 0;
-    let high: number = values.length;
-    while (low < high) {
-      const middle: number = Math.floor((low + high) / 2);
-      if (Required.at(values, middle) <= value)
-        low = middle + 1;
-      else
-        high = middle;
-    }
-
-    return low;
   }
 }

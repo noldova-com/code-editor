@@ -59,6 +59,14 @@ export class WrappedSides {
     });
   }
 
+  public static rowsAbove(view: DiffFixture, number: string): readonly number[] {
+    return WrappedSides.scrollers(view).map((t, i) => {
+      const box: DOMRect = view.box(i, DiffSelectors.line, WrappedSides.startRows(view, i).get(number) ?? 0);
+
+      return Math.round((box.top - t.getBoundingClientRect().top) / box.height);
+    });
+  }
+
   public static async scrollToRowAsync(view: DiffFixture, row: number): Promise<void> {
     const height: number = view.box(0, DiffSelectors.line, 0).height;
     WrappedSides.scrollers(view).forEach(t => {

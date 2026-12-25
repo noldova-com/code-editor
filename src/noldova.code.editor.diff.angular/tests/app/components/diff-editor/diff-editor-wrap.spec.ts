@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
 import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
 import { DiffEditorSettings } from "../../../../src/app/services/diff-editor-settings.ts";
@@ -19,9 +19,12 @@ import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { EarlyScrollCase } from "../../../fixtures/early-scroll-case.fixture.ts";
 import { FirstRowCase } from "../../../fixtures/first-row-case.fixture.ts";
+import { HeldChannel } from "../../../fixtures/held-channel.fixture.ts";
 import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
 import { KeptRowCase } from "../../../fixtures/kept-row-case.fixture.ts";
+import { LateScrollCase } from "../../../fixtures/late-scroll-case.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { WrappedSides } from "../../../fixtures/wrapped-sides.fixture.ts";
@@ -38,6 +41,20 @@ const KEPT_ROWS: readonly KeptRowCase[] = [
   new KeptRowCase("removed lines", DiffLayout.SideBySide, true, 0),
   new KeptRowCase("added lines beside a blank", DiffLayout.SideBySide, false, 1),
   new KeptRowCase("removed lines in one column", DiffLayout.Inline, true, 0)
+];
+const LATE_SCROLLS: readonly LateScrollCase[] = [
+  new LateScrollCase("the original side is broken and the browser tells late of an earlier scroll of the modified side", 0, 1, 0),
+  new LateScrollCase("the original side is broken and a person scrolls the modified side", 0, 1, 1),
+  new LateScrollCase("the modified side is broken and the browser tells late of an earlier scroll of the original side", 1, 0, 0),
+  new LateScrollCase("the modified side is broken and a person scrolls the original side", 1, 0, 1),
+  new LateScrollCase("the modified side is broken and the browser tells late of its own earlier scroll", 1, 1, 0),
+  new LateScrollCase("the modified side is broken and a person scrolls it", 1, 1, 1)
+];
+const EARLY_SCROLLS: readonly EarlyScrollCase[] = [
+  new EarlyScrollCase("a blank is at the top of the original side, which is broken first", 0, true),
+  new EarlyScrollCase("a blank is at the top of the original side and the modified side is broken first", 1, true),
+  new EarlyScrollCase("text is at the top of both and the original side is broken first", 0, false),
+  new EarlyScrollCase("text is at the top of both and the modified side is broken first", 1, false)
 ];
 
 describe("DiffEditorComponent with wrapped lines", () => {
@@ -73,6 +90,96 @@ describe("DiffEditorComponent with wrapped lines", () => {
     }
     await WrappedSides.wrapAsync(view, false);
     expect([view.texts(0, DiffSelectors.line), view.texts(1, DiffSelectors.line)]).toEqual(plain);
+  });
+
+  it("stays level in a long document, before all of its lines are broken and after", async () => {
+    const lines: readonly string[] = Array.from({ length: 11_000 }, (_, i) => `${i} ${LONG}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.map((t, i) => i % 6 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    await WrappedSides.scrollToRowAsync(view, 10_000);
+    const uneven: (readonly string[])[] = [];
+    const tops: string[] = [];
+    view.fixture.componentRef.setInput("wrap", true);
+    view.fixture.detectChanges();
+    for (let round: number = 0; round < 2; round++) {
+      uneven.push(WrappedSides.uneven(view));
+      tops.push(...WrappedSides.topTexts(view).map(t => t.split(" ")[0] ?? ""));
+      await DomWait.untilAsync("every line is broken", () => WrappedSides.scrollers(view).every(t => t.scrollHeight > 1.5 * lines.length * view.box(0, DiffSelectors.line, 0).height));
+      await WrappedSides.settledAsync(view);
+    }
+
+    expect(uneven).toEqual([[], []]);
+    expect(tops).toEqual(["10000", "10000", "10000", "10000"]);
+  });
+
+  it.each(LATE_SCROLLS)("shows the same lines on both sides when $name before the sides are drawn level again", async ({ broken, pane, scrolled }) => {
+    const lines: readonly string[] = Array.from({ length: 11_000 }, (_, i) => `${i} ${LONG}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.map((t, i) => i % 6 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    await WrappedSides.scrollToRowAsync(view, 10_000);
+    vi.stubGlobal("MessageChannel", HeldChannel);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    view.fixture.componentRef.setInput("wrap", true);
+    view.fixture.detectChanges();
+    vi.unstubAllGlobals();
+    const sides: readonly HeldChannel[] = HeldChannel.takeOpen();
+    const starts: ReadonlyMap<string, number> = WrappedSides.startRows(view, 0);
+    const lineRows: number = (starts.get("10002") ?? 0) - (starts.get("10001") ?? 0);
+    // Nothing is awaited in between, so nothing is drawn between the last broken line and the scroll.
+    sides[broken]?.runToEnd();
+    const counts: readonly number[] = [broken, 1 - broken].map(t => view.view(t).wrappedLines().size);
+    const scroller: HTMLElement = view.one(view.pane(pane), DiffSelectors.scroller);
+    scroller.scrollTop += scrolled * lineRows * view.box(0, DiffSelectors.line, 0).height;
+    scroller.dispatchEvent(new Event(DiffValues.scroll));
+    await WrappedSides.settledAsync(view);
+    const tops: string[] = [...WrappedSides.topTexts(view)];
+    sides[1 - broken]?.runToEnd();
+    await WrappedSides.settledAsync(view);
+    tops.push(...WrappedSides.topTexts(view));
+
+    expect(sides.length).toBe(2);
+    expect(counts[0]).toBe(lines.length);
+    expect(counts[1]).toBeLessThan(lines.length);
+    expect(lineRows).toBeGreaterThan(1);
+    expect(tops.map(t => t.split(" ")[0])).toEqual(Array.from({ length: 4 }, () => String(10_000 + scrolled)));
+    expect(WrappedSides.uneven(view)).toEqual([]);
+  });
+
+  it.each(EARLY_SCROLLS)("stays where a person scrolled within the lines already broken while the rest is broken when $name", async ({ broken, isBlank }) => {
+    const lines: readonly string[] = Array.from({ length: 11_000 }, (_, i) => `${i} ${LONG}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.map((t, i) => i % 6 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    view.host.style.height = "40rem";
+    await WrappedSides.scrollToRowAsync(view, 10_000);
+    vi.stubGlobal("MessageChannel", HeldChannel);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    view.fixture.componentRef.setInput("wrap", true);
+    view.fixture.detectChanges();
+    vi.unstubAllGlobals();
+    const sides: readonly HeldChannel[] = HeldChannel.takeOpen();
+    await WrappedSides.settledAsync(view);
+    const [first = 0] = WrappedSides.rowsAbove(view, "10006");
+    const [next = 0] = WrappedSides.rowsAbove(view, "10007");
+    WrappedSides.scrollInSteps(view, 0, isBlank ? next - 1 : first, view.box(0, DiffSelectors.line, 0).height);
+    await WrappedSides.settledAsync(view);
+    const above: (readonly number[])[] = [WrappedSides.rowsAbove(view, "10007")];
+    const tops: readonly string[] = WrappedSides.topTexts(view);
+    for (const side of [broken, 1 - broken]) {
+      sides[side]?.runToEnd();
+      await WrappedSides.settledAsync(view);
+      above.push(WrappedSides.rowsAbove(view, "10007"));
+    }
+
+    expect(sides.length).toBe(2);
+    expect(next - first).toBeGreaterThan(2);
+    expect(tops.map(t => t === "")).toEqual([isBlank, false]);
+    const rows: number = isBlank ? 1 : next - first;
+    expect(above).toEqual([[rows, rows], [rows, rows], [rows, rows]]);
+    expect(WrappedSides.uneven(view)).toEqual([]);
   });
 
   it("stays level when the sides have unequal widths, when the view gets narrower, after an edit, and while one side scrolls the other", async () => {
@@ -236,6 +343,26 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(shown[0]).toBeGreaterThan(0);
     expect(WrappedSides.scrollers(view).map(t => t.scrollTop)).toEqual(shown);
     expect(WrappedSides.topTexts(view)).toEqual(["", "typed 1"]);
+    expect(WrappedSides.uneven(view)).toEqual([]);
+  });
+
+  it.each([DiffSide.Original, DiffSide.Modified])("stays where it is when a line above the view gets more rows by an edit on side %s", async side => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
+    const text: string = [...DiffFixture.lines(60), ...DiffFixture.lines(20).map(t => `${t} ${LONG}`)].join("\n");
+    const view: DiffFixture = await DiffFixture.renderAsync(text, text, DiffLayout.SideBySide);
+    await WrappedSides.scrollToRowAsync(view, 30);
+    await WrappedSides.wrapAsync(view);
+    const shown: readonly number[] = WrappedSides.scrollers(view).map(t => t.scrollTop);
+    const edited: TextDocument = side === DiffSide.Original ? view.diff.original : view.diff.modified;
+    edited.apply(new List<TextEdit>([new TextEdit(TextRange.of(10, 0, 10, 0), `${LONG} ${LONG} `)]));
+    await view.diff.settledAsync();
+    await WrappedSides.settledAsync(view);
+    const tops: readonly string[] = WrappedSides.topTexts(view);
+
+    expect(shown[0]).toBeGreaterThan(0);
+    expect(WrappedSides.scrollers(view).map(t => t.scrollTop)).toEqual(shown);
+    expect(tops[0]).toMatch(/^line 2\d$/u);
+    expect(tops[1]).toBe(tops[0]);
     expect(WrappedSides.uneven(view)).toEqual([]);
   });
 });

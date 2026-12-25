@@ -42,7 +42,7 @@ describe("TopRow", () => {
   };
   const layoutOf = (wraps: LineWraps | null, rows: readonly CodeInsertedRows[], least: ReadonlyMap<number, number> = new Map<number, number>()): RowLayout =>
     new RowLayout(document.lineCount, new CodeBlocks(document.lineCount, new List<ICodeDecorations>([new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
-      new List<CodeGutterMarker>(), new List<CodeInsertedRows>(rows))]), new List<CodeFold>([new CodeFold(3, 2, true)]), wraps, least).blocks);
+      new List<CodeGutterMarker>(), new List<CodeInsertedRows>(rows))]), new List<CodeFold>([new CodeFold(3, 2, true)]), wraps, least).blocks, wraps?.rows);
   const all: readonly CodeInsertedRows[] = [new CodeBar("bar", 1, "note", null, new List<CodeBarAction>()), new CodeEmbeddedLines(1, other, 0, 3), new CodeSpacer(6, 2)];
   const least: ReadonlyMap<number, number> = new Map<number, number>([[2, 3]]);
   const movedTo = (from: RowLayout, fromWraps: LineWraps | null, to: RowLayout, toWraps: LineWraps | null): readonly (number | null)[] =>
