@@ -141,6 +141,27 @@ describe("LineWraps", () => {
     wraps[Symbol.dispose]();
   });
 
+  it("shows the lines a slice has broken already when they are asked for, without breaking them again, and breaks nothing between the lines asked for", () => {
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const breaker: LineBreaker = new LineBreaker(measure, measure.spaceWidth * 10);
+    using wraps = new LineWraps(TextDocument.fromText(Array.from({ length: 20_000 }, () => "0123456789abc").join("\n")), breaker);
+    for (let line: number = 0; line < 600; line++)
+      wraps.advance(() => false);
+    const broken: MockInstance<(text: string) => readonly number[]> = vi.spyOn(breaker, "startsOf");
+    const sizes: number[] = [wraps.counts.size];
+    wraps.ensure(0, 1);
+    sizes.push(wraps.counts.size);
+    const again: number = broken.mock.calls.length;
+    wraps.ensureLines([0, 15_000, 15_001]);
+    wraps.ensureLines([0, 15_000]);
+    sizes.push(wraps.counts.size);
+
+    expect(sizes).toEqual([0, 512, 1_024]);
+    expect(again).toBe(0);
+    expect(broken).toHaveBeenCalledTimes(512);
+    expect([wraps.startsOf(0), wraps.startsOf(15_001), wraps.startsOf(9_000)].map(t => t.length)).toEqual([2, 2, 1]);
+  });
+
   it("touches one run of lines for a keystroke, whatever the document's length, and leaves a long paste for the slices", () => {
     const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
     const breaker: LineBreaker = new LineBreaker(measure, measure.spaceWidth * 10);

@@ -23,6 +23,7 @@ import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inse
 import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
+import { KeptTopCase } from "../../../fixtures/kept-top-case.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RenderOptions } from "../../../fixtures/render-options.fixture.ts";
 import { TypedTokenizer } from "../../../fixtures/typed-tokenizer.fixture.ts";
@@ -32,6 +33,10 @@ const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
 const SELECTION: string = ".nol-code-editor-selection";
 const MATCH: string = ".nol-code-editor-match";
 const CARET: string = ".nol-code-editor-caret";
+const KEPT_TOPS: readonly KeptTopCase[] = [
+  new KeptTopCase("nothing at the first row", 0, 3, 0),
+  new KeptTopCase("the text at the top", 50, 7, 56)
+];
 
 describe("CodeEditorComponent with wrapped lines", () => {
   it("draws a line wider than the view on several rows of one height, broken after spaces, numbered on the first, without scrolling sideways, and on one row again when off", async () => {
@@ -306,19 +311,32 @@ describe("CodeEditorComponent with wrapped lines", () => {
     expect([before, wrapped.topText].map(t => t.split(" ")[0])).toEqual(["150", "150"]);
   });
 
-  it("keeps the text at the top when a host asks for it before it adds rows above, tells where it is scrolled to then, and keeps nothing at the first row", async () => {
+  it.each(KEPT_TOPS)("keeps $name when a host asks for it before it adds rows above, and tells where it is scrolled to then", async ({ topRow, leastRows, shownRow }) => {
     const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `line ${i}`).join("\n"));
     const lineHeight: number = view.lineBox(0).height;
-    const rows: number[] = [];
-    for (const [top, least] of [[0, 3], [50, 7]] as const) {
-      await view.scrollToAsync(top * lineHeight);
-      view.editor.keepTop();
-      view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, least]]));
-      await view.stableAsync();
-      rows.push(Math.round(view.editor.scrollPosition() / lineHeight), Math.round(view.scroller.scrollTop / lineHeight));
-    }
+    await view.scrollToAsync(topRow * lineHeight);
+    view.editor.keepTop();
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, leastRows]]));
+    await view.stableAsync();
 
-    expect(rows).toEqual([0, 0, 54, 54]);
+    expect([view.editor.scrollPosition(), view.scroller.scrollTop].map(t => Math.round(t / lineHeight))).toEqual([shownRow, shownRow]);
+  });
+
+  it("breaks the lines in view at once around a closed fold, and none of the many it hides", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 12_000 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
+    view.host.style.height = "60rem";
+    view.fixture.componentRef.setInput("folds", new List<CodeFold>([new CodeFold(1, 11_998, true)]));
+    await view.stableAsync();
+    view.fixture.componentRef.setInput("wrap", true);
+    // Nothing is awaited here, so the rest isn't broken in the background yet.
+    view.fixture.detectChanges();
+    const atOnce: number = view.editor.wrappedLines().size;
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await DomWait.untilAsync("every line is broken", () => view.editor.wrappedLines().size === 12_000);
+
+    expect(atOnce).toBeGreaterThan(1);
+    expect(atOnce).toBeLessThan(2_000);
+    expect([0, 11_999].map(t => wrapped.rowsOf(t).join(""))).toEqual([0, 11_999].map(t => `${t} ${WrapFixture.words}`));
   });
 
   it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere, also in small steps", async () => {

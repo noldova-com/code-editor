@@ -19,6 +19,7 @@ import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffValues } from "../../../fixtures/diff-values.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { EarlyScrollCase } from "../../../fixtures/early-scroll-case.fixture.ts";
 import { FirstRowCase } from "../../../fixtures/first-row-case.fixture.ts";
 import { HeldChannel } from "../../../fixtures/held-channel.fixture.ts";
 import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
@@ -48,6 +49,12 @@ const LATE_SCROLLS: readonly LateScrollCase[] = [
   new LateScrollCase("the modified side is broken and a person scrolls the original side", 1, 0, 1),
   new LateScrollCase("the modified side is broken and the browser tells late of its own earlier scroll", 1, 1, 0),
   new LateScrollCase("the modified side is broken and a person scrolls it", 1, 1, 1)
+];
+const EARLY_SCROLLS: readonly EarlyScrollCase[] = [
+  new EarlyScrollCase("a blank is at the top of the original side, which is broken first", 0, true),
+  new EarlyScrollCase("a blank is at the top of the original side and the modified side is broken first", 1, true),
+  new EarlyScrollCase("text is at the top of both and the original side is broken first", 0, false),
+  new EarlyScrollCase("text is at the top of both and the modified side is broken first", 1, false)
 ];
 
 describe("DiffEditorComponent with wrapped lines", () => {
@@ -137,6 +144,41 @@ describe("DiffEditorComponent with wrapped lines", () => {
     expect(counts[1]).toBeLessThan(lines.length);
     expect(lineRows).toBeGreaterThan(1);
     expect(tops.map(t => t.split(" ")[0])).toEqual(Array.from({ length: 4 }, () => String(10_000 + scrolled)));
+    expect(WrappedSides.uneven(view)).toEqual([]);
+  });
+
+  it.each(EARLY_SCROLLS)("stays where a person scrolled within the lines already broken while the rest is broken when $name", async ({ broken, isBlank }) => {
+    const lines: readonly string[] = Array.from({ length: 11_000 }, (_, i) => `${i} ${LONG}`);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.map((t, i) => i % 6 === 3 ? `${t} ${LONG}` : t).join("\n"), DiffLayout.SideBySide);
+    view.host.style.width = "50rem";
+    view.host.style.height = "40rem";
+    await WrappedSides.scrollToRowAsync(view, 10_000);
+    vi.stubGlobal("MessageChannel", HeldChannel);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    view.fixture.componentRef.setInput("wrap", true);
+    view.fixture.detectChanges();
+    vi.unstubAllGlobals();
+    const sides: readonly HeldChannel[] = HeldChannel.takeOpen();
+    await WrappedSides.settledAsync(view);
+    const [first = 0] = WrappedSides.rowsAbove(view, "10006");
+    const [next = 0] = WrappedSides.rowsAbove(view, "10007");
+    WrappedSides.scrollInSteps(view, 0, isBlank ? next - 1 : first, view.box(0, DiffSelectors.line, 0).height);
+    await WrappedSides.settledAsync(view);
+    const above: (readonly number[])[] = [WrappedSides.rowsAbove(view, "10007")];
+    const tops: readonly string[] = WrappedSides.topTexts(view);
+    for (const side of [broken, 1 - broken]) {
+      sides[side]?.runToEnd();
+      await WrappedSides.settledAsync(view);
+      above.push(WrappedSides.rowsAbove(view, "10007"));
+    }
+
+    expect(sides.length).toBe(2);
+    expect(next - first).toBeGreaterThan(2);
+    expect(tops.map(t => t === "")).toEqual([isBlank, false]);
+    const rows: number = isBlank ? 1 : next - first;
+    expect(above).toEqual([[rows, rows], [rows, rows], [rows, rows]]);
     expect(WrappedSides.uneven(view)).toEqual([]);
   });
 

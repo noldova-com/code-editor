@@ -36,7 +36,7 @@ export class LineWraps implements ICaretRows, Disposable {
     this.changing = changing;
     this.shown = new WrappedRows(WrapRun.unbroken(document.lineCount));
     if (document.lineCount <= Resources.wrapAtOnceLines)
-      this.shown = this.brokenWithin(0, this.shown.chunks.length - 1);
+      this.shown = this.withBroken(() => true);
     this.stop = document.onChange(t => this.follow(t));
   }
 
@@ -52,7 +52,13 @@ export class LineWraps implements ICaretRows, Disposable {
     const from: number = this.shown.chunkOf(first);
     const to: number = this.shown.chunkOf(Math.max(first, end - 1));
     if (this.shown.chunks.slice(from, to + 1).some(t => !t.isBroken))
-      this.show(this.brokenWithin(from, to));
+      this.show(this.withBroken(t => t >= from && t <= to));
+  }
+
+  public ensureLines(lines: readonly number[]): void {
+    const asked: ReadonlySet<number> = new Set<number>(lines.map(t => this.shown.chunkOf(t)));
+    if ([...asked].some(t => !Required.at(this.shown.chunks, t).isBroken))
+      this.show(this.withBroken(t => asked.has(t)));
   }
 
   public advance(hasTime: () => boolean): boolean {
@@ -121,9 +127,9 @@ export class LineWraps implements ICaretRows, Disposable {
     return this.startsOf(line);
   }
 
-  private brokenWithin(from: number, to: number): WrappedRows {
+  private withBroken(isAsked: (chunk: number) => boolean): WrappedRows {
     return new WrappedRows(this.shown.chunks.map((chunk, at) => {
-      if (chunk.isBroken || at < from || at > to)
+      if (chunk.isBroken || !isAsked(at))
         return chunk;
       const found: WrapChunk | undefined = this.found.get(chunk);
       if (!Object.isUndefined(found))

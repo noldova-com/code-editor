@@ -321,12 +321,13 @@ export class CodeEditorComponent {
     });
     effect(() => {
       const layout: RowLayout = this.layout();
-      const end: number = this.lastRow();
-      if (end === 0)
-        return;
-      const first: number = layout.rowAt(this.firstRow()).line;
-      const last: number = layout.rowAt(end - 1).line;
-      untracked(() => this.wraps()?.ensure(first, last + 1));
+      const lines: number[] = [];
+      for (let row: number = this.firstRow(); row < this.lastRow(); row++) {
+        const item: LayoutRow = layout.rowAt(row);
+        if (Object.isNull(item.block))
+          lines.push(item.line);
+      }
+      untracked(() => this.wraps()?.ensureLines(lines));
     });
     effect(() => {
       this.session().caretRows = this.wraps();
@@ -918,7 +919,7 @@ export class CodeEditorComponent {
   }
 
   private breakAround(line: number): void {
-    const reach: number = this.lineHeight() > 0 ? Math.ceil(this.viewportHeight() / this.lineHeight()) + Resources.marginLines : 0;
+    const reach: number = Math.ceil(this.viewportHeight() / this.lineHeight()) + Resources.marginLines;
     this.wraps()?.ensure(Math.max(0, line - reach), Math.min(this.document().lineCount, line + reach + 1));
   }
 
