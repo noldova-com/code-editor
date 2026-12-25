@@ -306,6 +306,21 @@ describe("CodeEditorComponent with wrapped lines", () => {
     expect([before, wrapped.topText].map(t => t.split(" ")[0])).toEqual(["150", "150"]);
   });
 
+  it("keeps the text at the top when a host asks for it before it adds rows above, tells where it is scrolled to then, and keeps nothing at the first row", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `line ${i}`).join("\n"));
+    const lineHeight: number = view.lineBox(0).height;
+    const rows: number[] = [];
+    for (const [top, least] of [[0, 3], [50, 7]] as const) {
+      await view.scrollToAsync(top * lineHeight);
+      view.editor.keepTop();
+      view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, least]]));
+      await view.stableAsync();
+      rows.push(Math.round(view.editor.scrollPosition() / lineHeight), Math.round(view.scroller.scrollTop / lineHeight));
+    }
+
+    expect(rows).toEqual([0, 0, 54, 54]);
+  });
+
   it("keeps the text at the top when asked for the position it shows, and lets go of it when asked to, on an edit and on a scroll elsewhere, also in small steps", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 200 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
     const wrapped: WrapFixture = await WrapFixture.ofAsync(view);

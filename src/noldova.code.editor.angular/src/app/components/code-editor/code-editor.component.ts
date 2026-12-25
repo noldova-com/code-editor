@@ -204,6 +204,7 @@ export class CodeEditorComponent {
     return Object.isNull(row) ? 0 : row.line + (this.viewEndRows() === 0 ? 1 : 0);
   });
   public readonly ownSidewaysRange: Signal<number> = this.ownRange.asReadonly();
+  public readonly scrollPosition: Signal<number> = this.top.asReadonly();
   public readonly wrappedLines: Signal<ReadonlyMap<number, number>> = computed(() => {
     this.version();
     this.wrapsVersion();
@@ -430,6 +431,15 @@ export class CodeEditorComponent {
     if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
       this.releaseTop();
     this.showFrom(top);
+  }
+
+  public keepTop(): void {
+    const row: number = Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance);
+    if (!Object.isNull(this.keptTop) || !(row > 0))
+      return;
+    this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
+    this.keptRest = Math.max(0, this.top() - row * this.lineHeight());
+    this.keptAt = this.top();
   }
 
   public releaseTop(): void {
@@ -904,15 +914,6 @@ export class CodeEditorComponent {
     if (Object.isNull(row))
       return;
     this.top.set(this.clampedTop(row * this.lineHeight() + this.keptRest));
-    this.keptAt = this.top();
-  }
-
-  private keepTop(): void {
-    const row: number = Math.floor(this.top() / this.lineHeight() + Resources.measureTolerance);
-    if (!Object.isNull(this.keptTop) || row === 0)
-      return;
-    this.keptTop = TopRow.of(this.layout(), this.wraps(), Math.min(this.layout().rowCount - 1, row));
-    this.keptRest = Math.max(0, this.top() - row * this.lineHeight());
     this.keptAt = this.top();
   }
 

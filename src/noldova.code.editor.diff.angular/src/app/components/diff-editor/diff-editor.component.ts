@@ -32,6 +32,7 @@ import { DiffLayer } from "../../models/diff-layer.ts";
 import { DiffMarks } from "../../models/diff-marks.ts";
 import { InlineNumbering } from "../../models/inline-numbering.ts";
 import { PairedRows } from "../../models/paired-rows.ts";
+import { SideScroll } from "../../models/side-scroll.ts";
 import { DiffEditorFeatures } from "../../services/diff-editor-features.ts";
 import { DiffEditorRegistries } from "../../services/diff-editor-registries.ts";
 import { DiffEditorSettings } from "../../services/diff-editor-settings.ts";
@@ -63,6 +64,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private originalTicker: BackgroundTicker | null = null;
   private readonly originalRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly modifiedRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
+  private readonly waitingScroll: WritableSignal<SideScroll | null> = signal<SideScroll | null>(null);
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
   public readonly history: InputSignal<UndoHistory> = input.required<UndoHistory>();
@@ -212,10 +214,22 @@ export class DiffEditorComponent implements IDiffNavigator {
     });
     afterRenderEffect(() => {
       const original: CodeEditorComponent | undefined = this.originalView();
-      if (Object.isUndefined(original))
+      if (Object.isUndefined(original)) {
+        this.waitingScroll.set(null);
+
         return;
+      }
       this.originalRows.set(original.wrappedLines());
       this.modifiedRows.set(this.modifiedView().wrappedLines());
+    });
+    afterRenderEffect({
+      read: () => {
+        const scroll: SideScroll | null = this.waitingScroll();
+        if (Object.isNull(scroll) || !this.isLevel(scroll))
+          return;
+        this.waitingScroll.set(null);
+        untracked(() => scroll.follow());
+      }
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);
@@ -238,6 +252,16 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   public previousChange(): boolean {
     return this.moveToChange(false);
+  }
+
+  protected onScroll(original: CodeEditorComponent, modified: CodeEditorComponent, side: DiffSide): void {
+    const scroll: SideScroll = new SideScroll(original, modified, side);
+    const isLevel: boolean = this.isLevel(scroll);
+    this.waitingScroll.set(isLevel ? null : scroll);
+    if (isLevel)
+      scroll.follow();
+    else
+      scroll.keep();
   }
 
   protected onBarAction(event: CodeBarActionEvent): void {
@@ -267,6 +291,13 @@ export class DiffEditorComponent implements IDiffNavigator {
       .select(t => this.folds().keyOf(t));
     if (keys.any())
       this.opened.update(t => new HashSet<number>(t.concat(keys)));
+  }
+
+  private isLevel(scroll: SideScroll): boolean {
+    const paired: PairedRows = this.paired();
+
+    return scroll.original.wrappedLines() === this.originalRows() && scroll.modified.wrappedLines() === this.modifiedRows()
+      && scroll.original.leastRows() === paired.original && scroll.modified.leastRows() === paired.modified;
   }
 
   private onOriginalTokens(from: number, to: number): void {
