@@ -55,6 +55,13 @@
   opacity: 0;
 }
 
+/* The last document's lines, over the view until the next document is colored. A click goes through to the view. */
+.nol-code-editor-scroller.nol-code-editor-picture {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .nol-code-editor-gutter {
   --nol-code-editor-gutter-start: var(--nol-space-2);
 

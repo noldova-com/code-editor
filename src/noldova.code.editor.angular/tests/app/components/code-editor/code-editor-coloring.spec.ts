@@ -40,7 +40,7 @@ describe("CodeEditorComponent coloring the lines in view", () => {
     vi.restoreAllMocks();
   });
 
-  const colored = (view: EditorFixture): number => view.all(".nol-code-editor-token-keyword").length;
+  const colored = (view: EditorFixture): number => view.all(".nol-code-editor-scroller:not([inert]) .nol-code-editor-token-keyword").length;
   const opacity = (view: EditorFixture): string => getComputedStyle(view.one(".nol-code-editor-sizer")).opacity;
   const setTokenizer = (view: EditorFixture, tokenizer: WatchedTokenizer): void => view.fixture.componentRef.setInput("language",
     FixedHighlighter.register(TestBed.inject(CodeEditorRegistries).registries, () => Promise.resolve(tokenizer)));
@@ -50,6 +50,107 @@ describe("CodeEditorComponent coloring the lines in view", () => {
     view.fixture.componentRef.setInput("history", new UndoHistory(opened));
     view.fixture.detectChanges();
   };
+
+  // The texts a person sees in the view's box, whether the view or its picture of the last document draws them.
+  const seenTexts = (view: EditorFixture): readonly string[] => {
+    const box: DOMRect = view.host.getBoundingClientRect();
+
+    return view.all(".nol-code-editor-line").filter(t => {
+      const line: DOMRect = t.getBoundingClientRect();
+
+      return line.bottom > box.top + 1 && line.top < box.bottom - 1 && t.checkVisibility({ opacityProperty: true });
+    }).map(t => t.textContent);
+  };
+  const paintedAsync = async (): Promise<void> => {
+    await EditorFixture.nextFrameAsync();
+    await new Promise<void>(resolve => setTimeout(resolve));
+    await new Promise<void>(resolve => setTimeout(resolve));
+  };
+
+  it("draws no frame without text on a switch: the last document's lines stay, where they were, until the next one's are colored", async () => {
+    const first: string = EditorFixture.code(1_000, "const old = 0;").replaceAll("value", "old");
+    const seen: (readonly string[])[] = [];
+    let view: EditorFixture | null = null;
+    const watch = (): void => {
+      if (!Object.isNull(view))
+        seen.push(seenTexts(view));
+    };
+    const shown: EditorFixture = await EditorFixture.renderAsync(first, new RenderOptions(new WatchedTokenizer(() => {
+      watch();
+      vi.advanceTimersByTime(Resources.firstColoringMilliseconds);
+    })));
+    await shown.scrollToAsync(2_000);
+    await paintedAsync();
+    const last: readonly string[] = seenTexts(shown);
+    view = shown;
+    let isOn: boolean = true;
+    const draw = (): void => {
+      watch();
+      if (isOn)
+        requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+
+    open(shown);
+    const drawn: readonly string[] = seenTexts(shown);
+    const covered: boolean = shown.all(".nol-code-editor-scroller[inert]").length === 1;
+    await shown.stableAsync();
+    await paintedAsync();
+    isOn = false;
+
+    expect(last.length).toBeGreaterThan(3);
+    expect(last.every(t => t.startsWith("const old"))).toBe(true);
+    expect([drawn, covered]).toEqual([last, true]);
+    expect(seen.length).toBeGreaterThan(last.length);
+    expect(seen.filter(t => t.length === 0)).toEqual([]);
+    expect(seen.filter(t => t.some(n => n.startsWith("const old")) && t.some(n => !n.startsWith("const old")))).toEqual([]);
+    expect(seenTexts(shown).some(t => t.startsWith("const old"))).toBe(false);
+    expect([shown.all(".nol-code-editor-scroller").length, opacity(shown)]).toEqual([1, "1"]);
+    expect(colored(shown)).toBe(shown.all(".nol-code-editor-line").length);
+    shown.fixture.destroy();
+  });
+
+  it("never goes back to the last document once a frame showed the next one plain, when its tokenizer comes right after that frame", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("let old;", new RenderOptions(new KeywordTokenizer()));
+    await paintedAsync();
+    const loaded: PromiseWithResolvers<WatchedTokenizer> = Promise.withResolvers<WatchedTokenizer>();
+    const seen: (readonly string[])[] = [];
+    const watch = (): number => seen.push(seenTexts(view));
+    const opened: TextDocument = TextDocument.fromText(EditorFixture.code(20_000, "const first = 0;"));
+
+    view.fixture.componentRef.setInput("language", FixedHighlighter.register(TestBed.inject(CodeEditorRegistries).registries, () => loaded.promise));
+    view.fixture.componentRef.setInput("document", opened);
+    view.fixture.componentRef.setInput("history", new UndoHistory(opened));
+    // After Angular's own callback of this frame, so its next rendering is a task after the paint, and before the view's, which come with its rendering here.
+    requestAnimationFrame(() => loaded.resolve(new WatchedTokenizer(() => {
+      watch();
+      vi.advanceTimersByTime(Resources.firstColoringMilliseconds);
+    })));
+    view.fixture.detectChanges();
+    watch();
+    await DomWait.untilAsync("the lines are colored", () => colored(view) > 0);
+    watch();
+
+    expect(seen.length).toBeGreaterThan(3);
+    expect(seen.filter(t => t[0] !== "const first = 0;")).toEqual([]);
+    view.fixture.destroy();
+  });
+
+  it("keeps the picture of the last document seen through two switches in a row", async () => {
+    const tokenizer: WatchedTokenizer = new WatchedTokenizer(() => vi.advanceTimersByTime(Resources.firstColoringMilliseconds));
+    const view: EditorFixture = await EditorFixture.renderAsync("let old;", new RenderOptions(tokenizer));
+    await paintedAsync();
+
+    open(view);
+    open(view);
+    const seen: readonly string[] = seenTexts(view);
+    await view.stableAsync();
+
+    expect(seen).toEqual(["let old;"]);
+    expect([view.all(".nol-code-editor-scroller").length, opacity(view)]).toEqual([1, "1"]);
+    expect(seenTexts(view)).not.toContain("let old;");
+    view.fixture.destroy();
+  });
 
   it("shows a document already on the screen plain while a slow tokenizer reads it, a line in each task, and colors its lines all at once", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.code(20_000, "const first = 0;"));

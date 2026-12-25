@@ -126,6 +126,7 @@ export class Resources {
   public static readonly numberClass: string = "nol-code-editor-number";
   public static readonly findFieldClass: string = "nol-find-bar-field";
   public static readonly codeEditorClass: string = "nol-code-editor";
+  public static readonly pictureClass: string = "nol-code-editor-picture";
   public static readonly focusedClass: string = "nol-code-editor-focused";
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
   public static readonly textOnlyClass: string = "nol-code-editor-text-only";

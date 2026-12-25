@@ -94,7 +94,11 @@ export class CodeEditorComponent {
   protected readonly held: WritableSignal<boolean> = signal<boolean>(false);
   private readonly window: Window = Required.value(inject(DOCUMENT).defaultView);
   private holdTimer: number | null = null;
-  private shownDocument: TextDocument | null = null;
+  private isHoldSpent: boolean = false;
+  private isSeen: boolean = false;
+  private picture: HTMLDivElement | null = null;
+  private pictureTop: number = 0;
+  private pictureLeft: number = 0;
   private isTokenizerUsed: boolean = false;
   private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
@@ -272,6 +276,11 @@ export class CodeEditorComponent {
     const destroyRef: DestroyRef = inject(DestroyRef);
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
+    // Runs before the coloring below and before the template draws the new document, so the lines on the screen are still the last one's.
+    effect(() => {
+      this.document();
+      untracked(() => this.keepPicture());
+    });
     effect(onCleanup => onCleanup(this.document().onChange(() => {
       this.releaseTop();
       this.version.update(t => t + 1);
@@ -320,21 +329,27 @@ export class CodeEditorComponent {
         this.highlightTicker?.resume();
       });
     });
-    // A frame's callbacks run before its paint, and a tokenizer can still arrive among them, so the document counts as shown from the task after it.
+    // An observer reports after a frame's callbacks, among which a tokenizer can still arrive, and right before its paint: the lines drawn then are seen.
     effect(onCleanup => {
-      const document: TextDocument = this.document();
-      if (!this.hasRows())
+      this.document();
+      if (!this.hasRows() || this.held())
         return;
-      let painted: number | undefined;
-      const frame: number = this.window.requestAnimationFrame(() => {
-        painted = this.window.setTimeout(() => {
-          this.shownDocument = document;
-        });
+      const observer: ResizeObserver = new ResizeObserver(() => {
+        observer.disconnect();
+        this.isSeen = true;
+        this.isHoldSpent = true;
+        this.picture = null;
       });
-      onCleanup(() => {
-        this.window.cancelAnimationFrame(frame);
-        this.window.clearTimeout(painted);
-      });
+      observer.observe(this.scroller().nativeElement);
+      onCleanup(() => observer.disconnect());
+    });
+    afterRenderEffect(onCleanup => {
+      const picture: HTMLDivElement | null = this.held() ? this.picture : null;
+      if (Object.isNull(picture))
+        return;
+      this.scroller().nativeElement.after(picture);
+      picture.scrollTo(this.pictureLeft, this.pictureTop);
+      onCleanup(() => picture.remove());
     });
     effect(onCleanup => {
       const results: SearchResults | null = this.results();
@@ -1047,10 +1062,26 @@ export class CodeEditorComponent {
   // A document no frame has shown yet stays unseen, for a moment at most, so its colors come with its text rather than a frame or more after it.
   private awaitColors(): void {
     this.endColoring ??= this.pendingTasks.add();
-    if (this.held() || this.shownDocument === this.document())
+    if (this.isHoldSpent)
       return;
+    this.isHoldSpent = true;
     this.held.set(true);
     this.holdTimer = this.window.setTimeout(() => this.release(), Resources.coloringHoldMilliseconds);
+  }
+
+  // The last document's lines stay in view as a picture while the next one is unseen, so a switch never draws an empty view.
+  private keepPicture(): void {
+    this.isHoldSpent = false;
+    if (!this.isSeen)
+      return;
+    this.isSeen = false;
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    const picture: HTMLDivElement = scroller.ownerDocument.importNode(scroller, true);
+    picture.classList.add(Resources.pictureClass);
+    picture.inert = true;
+    this.picture = picture;
+    this.pictureTop = this.scrollTop();
+    this.pictureLeft = this.scrollLeft();
   }
 
   private release(): void {
