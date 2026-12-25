@@ -38,6 +38,15 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
   }
 }
 
+declare module "@noldova/code.editor/models/text/line-breaks.js" {
+  export class LineBreaks {
+    public readonly count: number;
+    public readonly tailLength: number;
+    private constructor();
+    public static of(text: string): LineBreaks;
+  }
+}
+
 declare module "@noldova/code.editor/models/tokens/stale-state.js" {
   import type { ITokenizerState } from "@noldova/code.editor";
 

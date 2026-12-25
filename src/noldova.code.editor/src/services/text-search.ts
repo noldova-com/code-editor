@@ -57,8 +57,10 @@ export class TextSearch {
       const end: number = match.index + Required.at(match, 0).length;
       if (end === match.index)
         pattern.lastIndex = end + ((text.codePointAt(end) ?? 0) >= TextSearch.SURROGATE_PAIR_START ? Resources.surrogatePairLength : 1);
+      else if (Object.isNull(columns))
+        columns = [match.index, end];
       else
-        (columns ??= []).push(match.index, end);
+        columns.push(match.index, end);
     }
 
     return columns ?? TextSearch.NO_COLUMNS;
