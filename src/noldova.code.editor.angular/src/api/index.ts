@@ -27,6 +27,7 @@ export { CodeTextComponent } from "../app/components/code-text/code-text.compone
 export type { ICodeDecorations } from "../app/interfaces/i-code-decorations.ts";
 export type { ICodeNumbering } from "../app/interfaces/i-code-numbering.ts";
 export { BackgroundJobFailedException } from "../app/exceptions/background-job-failed.exception.ts";
+export { ColoringScope } from "../app/services/coloring-scope.ts";
 export { KeyScope } from "../app/services/key-scope.ts";
 export { LanguageTokenizer } from "../app/models/language-tokenizer.ts";
 export { LineIndex } from "../app/models/rows/line-index.ts";

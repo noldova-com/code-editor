@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal,
   untracked, viewChild, type WritableSignal } from "@angular/core";
 import { type ILanguageDefinition, Required, TextDocument, type TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
-import { CodeBarAction, type CodeBarActionEvent, type CodeDecorations, CodeEditorComponent, KeyScope } from "@noldova/code.editor.angular";
+import { CodeBarAction, type CodeBarActionEvent, type CodeDecorations, CodeEditorComponent, ColoringScope, KeyScope } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictMarkersException, ConflictState, type MergeConflict, MergeDocument } from "@noldova/code.editor.merge";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { ButtonComponent, ButtonSize, ButtonVariant, IconButtonComponent } from "@noldova/ui.components.angular";
@@ -26,7 +26,7 @@ import { MergeOpening } from "../../models/merge-opening.ts";
 @Component({
   selector: "noldova-merge-editor",
   imports: [ButtonComponent, CodeEditorComponent, IconButtonComponent],
-  providers: [KeyScope],
+  providers: [ColoringScope, KeyScope],
   templateUrl: "./merge-editor.component.html",
   styleUrl: "./merge-editor.component.css",
   host: {

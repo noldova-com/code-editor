@@ -13,7 +13,7 @@ import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef,
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
 import { BackgroundTicker, type CodeBarActionEvent, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeGutterActionEvent, type CodeInsertedRows,
-  type ICodeDecorations, KeyScope,
+  ColoringScope, type ICodeDecorations, KeyScope,
   LanguageTokenizer } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
 import { type Enumerable, HashSet, type IReadOnlyList, type IReadOnlySet, List } from "@noldova/context.collections";
@@ -40,7 +40,7 @@ import { DiffEditorSettings } from "../../services/diff-editor-settings.ts";
 @Component({
   selector: "noldova-diff-editor",
   imports: [CodeEditorComponent],
-  providers: [KeyScope],
+  providers: [ColoringScope, KeyScope],
   templateUrl: "./diff-editor.component.html",
   styleUrl: "./diff-editor.component.css",
   host: {

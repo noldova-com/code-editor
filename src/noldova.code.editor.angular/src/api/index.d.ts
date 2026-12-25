@@ -254,6 +254,40 @@ export declare class KeyScope {
 }
 
 /**
+ * Gives the code views inside a view, such as the two sides of a diff, their
+ * first colors in the same frame, so none is in color while another is plain.
+ *
+ * @remarks
+ * A host view provides it, and the code views inside find it by themselves.
+ * Each still tokenizes its own lines in view, and waits with their colors
+ * until the others are ready too. A view without a language, or without lines
+ * in view, holds up no other.
+ *
+ * @example
+ * ```ts
+ * import { Component } from "@angular/core";
+ * import { CodeEditorComponent, ColoringScope } from "@noldova/code.editor.angular";
+ *
+ * @Component({ selector: "app-pair", imports: [CodeEditorComponent], providers: [ColoringScope], template: "" })
+ * export class PairComponent {
+ * }
+ * ```
+ */
+export declare class ColoringScope {
+  /**
+   * Whether a view inside is still tokenizing the lines it shows first.
+   */
+  readonly isColoring: Signal<boolean>;
+  /**
+   * Adds a view that colors code itself; the code views join by themselves.
+   *
+   * @param isColoring Whether the view is still tokenizing its first lines.
+   * @returns Removes the view, to call when it is destroyed.
+   */
+  join(isColoring: Signal<boolean>): () => void;
+}
+
+/**
  * Makes a language's tokenizer for a view, in the background, through the
  * highlighters of the app's {@link CodeEditorRegistries}, which make each
  * language's tokenizer once for the app.

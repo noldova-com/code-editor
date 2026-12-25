@@ -50,8 +50,10 @@ import { TextMeasure } from "../../models/text-measure.ts";
 import { TopRow } from "../../models/rows/top-row.ts";
 import { CaretBlink } from "../../models/caret-blink.ts";
 import { CodeEditorView } from "../../models/code-editor-view.ts";
+import { ViewColors } from "../../models/view-colors.ts";
 import { BackgroundTicker } from "../../services/background-ticker.ts";
 import { CodeEditorFeatures } from "../../services/code-editor-features.ts";
+import { ColoringScope } from "../../services/coloring-scope.ts";
 import { KeyScope } from "../../services/key-scope.ts";
 import { CodeEditorRegistries } from "../../services/code-editor-registries.ts";
 import { TokenStyleSheet } from "../../services/token-style-sheet.ts";
@@ -87,8 +89,10 @@ export class CodeEditorComponent {
   protected readonly tokenTypes: TokenTypeRegistry = this.registries.tokenTypes;
   private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
-  private readonly cache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
-  private readonly colored: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private readonly colors: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
+  private readonly prepared: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
+  private readonly colored: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
+  private readonly coloring: ColoringScope | null = inject(ColoringScope, { optional: true });
   private readonly pendingTasks: PendingTasks = inject(PendingTasks);
   private endColoring: (() => void) | null = null;
   protected readonly held: WritableSignal<boolean> = signal<boolean>(false);
@@ -202,6 +206,13 @@ export class CodeEditorComponent {
     return Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
   private readonly hasRows: Signal<boolean> = computed(() => this.lastRow() > 0);
+  // Compares with the inputs, since the views beside this one read it before this view's effects make the colors of a new document.
+  private readonly isColoring: Signal<boolean> = computed(() => {
+    const tokenizer: ILineTokenizer | null = this.tokenizer();
+    const prepared: ViewColors | null = this.prepared();
+
+    return !Object.isNull(tokenizer) && this.hasRows() && (prepared?.document !== this.document() || prepared.tokenizer !== tokenizer);
+  });
   private readonly endRow: Signal<LayoutRow | null> = computed(() => {
     const lastRow: number = this.lastRow();
 
@@ -276,6 +287,8 @@ export class CodeEditorComponent {
     const destroyRef: DestroyRef = inject(DestroyRef);
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
+    if (!Object.isNull(this.coloring))
+      destroyRef.onDestroy(this.coloring.join(this.isColoring));
     // Runs before the coloring below and before the template draws the new document, so the lines on the screen are still the last one's.
     effect(() => {
       this.document();
@@ -290,14 +303,15 @@ export class CodeEditorComponent {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
       const document: TextDocument = this.document();
       if (Object.isNull(tokenizer)) {
-        this.cache.set(null);
+        this.colors.set(null);
 
         return;
       }
       const cache: TokenCache = new TokenCache(document, tokenizer);
+      const colors: ViewColors = new ViewColors(document, tokenizer, cache);
       const ticker: BackgroundTicker = new BackgroundTicker(document, hasTime => {
-        if (this.awaitsColors(cache)) {
-          if (!this.colorWithin(cache, hasTime))
+        if (this.awaitsColors(colors)) {
+          if (!this.prepareWithin(colors, hasTime))
             return true;
           CodeEditorComponent.USED_TOKENIZERS.add(tokenizer);
         }
@@ -307,26 +321,39 @@ export class CodeEditorComponent {
 
         return more;
       });
-      this.cache.set(cache);
+      this.colors.set(colors);
       this.isTokenizerUsed = CodeEditorComponent.USED_TOKENIZERS.has(tokenizer);
       this.highlightTicker = ticker;
       onCleanup(() => {
         this.highlightTicker = null;
+        this.prepared.set(null);
         this.colorWith(null);
         ticker[Symbol.dispose]();
         cache[Symbol.dispose]();
       });
     });
     effect(() => {
-      const cache: TokenCache | null = this.cache();
+      const colors: ViewColors | null = this.colors();
       this.highlightEnd();
       if (!this.hasRows())
         return;
       untracked(() => {
         const deadline: number = performance.now() + Resources.firstColoringMilliseconds;
-        if (!Object.isNull(cache) && this.awaitsColors(cache) && !(this.isTokenizerUsed && this.colorWithin(cache, () => performance.now() < deadline)))
+        if (!Object.isNull(colors) && this.awaitsColors(colors) && !(this.isTokenizerUsed && this.prepareWithin(colors, () => performance.now() < deadline)))
           this.awaitColors();
         this.highlightTicker?.resume();
+      });
+    });
+    effect(() => {
+      const prepared: ViewColors | null = this.prepared();
+      const isWaiting: boolean = this.coloring?.isColoring() === true;
+      untracked(() => {
+        if (Object.isNull(prepared) || this.colored() === prepared)
+          return;
+        if (isWaiting)
+          this.awaitColors();
+        else
+          this.colorWith(prepared);
       });
     });
     // An observer reports after a frame's callbacks, among which a tokenizer can still arrive, and right before its paint: the lines drawn then are seen.
@@ -1037,23 +1064,24 @@ export class CodeEditorComponent {
     return items;
   }
 
-  // A new cache tokenizes the lines in view in slices, since a grammar's first lines take long, and all of them are colored together once ready.
+  // A new cache tokenizes the lines in view in slices, since a grammar's first lines take long, and all of them are colored together once ready,
+  // in the same frame as those of the other views in its coloring scope.
   // Once a view was colored by a tokenizer, the next one's first slice runs before it is drawn, so lines ready within it are drawn once.
   // A view not measured yet has no lines to color.
-  private awaitsColors(cache: TokenCache): boolean {
-    return untracked(this.colored) !== cache && untracked(this.hasRows);
+  private awaitsColors(colors: ViewColors): boolean {
+    return untracked(this.prepared) !== colors && untracked(this.hasRows);
   }
 
-  private colorWithin(cache: TokenCache, hasTime: () => boolean): boolean {
-    if (cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime))
+  private prepareWithin(colors: ViewColors, hasTime: () => boolean): boolean {
+    if (colors.cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime))
       return false;
-    this.colorWith(cache);
+    this.prepared.set(colors);
 
     return true;
   }
 
-  private colorWith(cache: TokenCache | null): void {
-    this.colored.set(cache);
+  private colorWith(colors: ViewColors | null): void {
+    this.colored.set(colors);
     this.release();
     this.endColoring?.();
     this.endColoring = null;
@@ -1098,9 +1126,9 @@ export class CodeEditorComponent {
 
   private rowsOf(): readonly CodeRow[] {
     this.tokensVersion();
-    const cache: TokenCache | null = this.cache();
+    const colors: ViewColors | null = this.colors();
 
-    return new RowBuilder(this.document(), cache, this.decorations(), this.openFolds(), this.wraps(), this.colored() !== cache).rowsOf(this.itemsInView());
+    return new RowBuilder(this.document(), colors?.cache ?? null, this.decorations(), this.openFolds(), this.wraps(), this.colored() !== colors).rowsOf(this.itemsInView());
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
