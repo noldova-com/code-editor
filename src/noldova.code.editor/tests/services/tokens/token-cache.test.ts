@@ -203,6 +203,22 @@ export class TokenCacheTests {
   }
 
   @TestMethod
+  public preparesALineWithProvisionalTokensAgainOnceItIsCloseToTheLinesRead(): void {
+    const document = TextDocument.fromText(Array.from({ length: 200 }, (_, i) => `line ${i}`).join("\n"));
+    const tokenizer = new DepthTokenizer();
+    using cache = new TokenCache(document, tokenizer);
+    cache.prepare(new List([60, 61, 62]), () => true);
+    tokenizer.seen.length = 0;
+
+    Assert.areEqual(false, cache.prepare(new List([40, 61]), () => true));
+
+    Assert.areEqual(62, cache.validLineCount);
+    Assert.areEqual(62, tokenizer.seen.length);
+    cache.tokensOf(61);
+    Assert.areEqual(62, tokenizer.seen.length);
+  }
+
+  @TestMethod
   public dropsTheProvisionalTokensASettledEditPassesAndKeepsThosePastTheNextEditedLine(): void {
     const document = TextDocument.fromText(Array.from({ length: 300 }, (_, i) => `line ${i}`).join("\n"));
     const tokenizer = new DepthTokenizer();

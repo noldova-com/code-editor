@@ -44,7 +44,7 @@ export class TokenCache implements Disposable {
   }
 
   public tokensOf(line: number): LineTokens {
-    if (line - this.validLines >= Resources.provisionalLines)
+    if (this.isFar(line))
       return this.provisionalOf(line);
     while (this.validLines <= line)
       this.tokenizeNext();
@@ -67,11 +67,11 @@ export class TokenCache implements Disposable {
     const count: number = this.results.items.count();
     let isWorking: boolean = false;
     for (const line of lines.where(t => t < count))
-      while (this.validLines <= line && !this.provisional.has(line)) {
+      while (this.validLines <= line && !(this.isFar(line) && this.provisional.has(line))) {
         if (isWorking && !hasTime())
           return true;
         isWorking = true;
-        if (line - this.validLines >= Resources.provisionalLines)
+        if (this.isFar(line))
           this.provisionalOf(line);
         else
           this.tokenizeNext();
@@ -82,6 +82,10 @@ export class TokenCache implements Disposable {
 
   public [Symbol.dispose](): void {
     this.stop();
+  }
+
+  private isFar(line: number): boolean {
+    return line - this.validLines >= Resources.provisionalLines;
   }
 
   private provisionalOf(line: number): LineTokens {

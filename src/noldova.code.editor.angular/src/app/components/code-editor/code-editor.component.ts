@@ -91,6 +91,10 @@ export class CodeEditorComponent {
   private readonly colored: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
   private readonly pendingTasks: PendingTasks = inject(PendingTasks);
   private endColoring: (() => void) | null = null;
+  protected readonly held: WritableSignal<boolean> = signal<boolean>(false);
+  private readonly window: Window = Required.value(inject(DOCUMENT).defaultView);
+  private holdTimer: number | null = null;
+  private shownDocument: TextDocument | null = null;
   private isTokenizerUsed: boolean = false;
   private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
@@ -142,7 +146,7 @@ export class CodeEditorComponent {
   protected readonly version: WritableSignal<number> = signal<number>(0);
   private readonly tokensVersion: WritableSignal<number> = signal<number>(0);
   protected readonly focused: WritableSignal<boolean> = signal<boolean>(false);
-  protected readonly blink: CaretBlink = new CaretBlink(Required.value(inject(DOCUMENT).defaultView));
+  protected readonly blink: CaretBlink = new CaretBlink(this.window);
   protected readonly composing: WritableSignal<string | null> = signal<string | null>(null);
   protected readonly session: Signal<EditorSession> = computed(() => new EditorSession(this.document(), this.history()));
   protected readonly selections: Signal<IReadOnlyList<TextSelection>> = computed(() => {
@@ -193,6 +197,7 @@ export class CodeEditorComponent {
 
     return Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
+  private readonly hasRows: Signal<boolean> = computed(() => this.lastRow() > 0);
   private readonly endRow: Signal<LayoutRow | null> = computed(() => {
     const lastRow: number = this.lastRow();
 
@@ -306,11 +311,29 @@ export class CodeEditorComponent {
     effect(() => {
       const cache: TokenCache | null = this.cache();
       this.highlightEnd();
+      if (!this.hasRows())
+        return;
       untracked(() => {
-        const deadline: number = performance.now() + Resources.backgroundSliceMilliseconds;
+        const deadline: number = performance.now() + Resources.firstColoringMilliseconds;
         if (!Object.isNull(cache) && this.awaitsColors(cache) && !(this.isTokenizerUsed && this.colorWithin(cache, () => performance.now() < deadline)))
-          this.endColoring ??= this.pendingTasks.add();
+          this.awaitColors();
         this.highlightTicker?.resume();
+      });
+    });
+    // A frame's callbacks run before its paint, and a tokenizer can still arrive among them, so the document counts as shown from the task after it.
+    effect(onCleanup => {
+      const document: TextDocument = this.document();
+      if (!this.hasRows())
+        return;
+      let painted: number | undefined;
+      const frame: number = this.window.requestAnimationFrame(() => {
+        painted = this.window.setTimeout(() => {
+          this.shownDocument = document;
+        });
+      });
+      onCleanup(() => {
+        this.window.cancelAnimationFrame(frame);
+        this.window.clearTimeout(painted);
       });
     });
     effect(onCleanup => {
@@ -999,11 +1022,11 @@ export class CodeEditorComponent {
     return items;
   }
 
-  // A new cache tokenizes the lines in view in slices, and the view shows them plain until all are ready, since a grammar's first lines take long.
-  // Once a view was colored by a tokenizer, the next one's first slice runs before it is drawn, so lines ready within it never show plain.
+  // A new cache tokenizes the lines in view in slices, since a grammar's first lines take long, and all of them are colored together once ready.
+  // Once a view was colored by a tokenizer, the next one's first slice runs before it is drawn, so lines ready within it are drawn once.
   // A view not measured yet has no lines to color.
   private awaitsColors(cache: TokenCache): boolean {
-    return untracked(this.colored) !== cache && untracked(this.lastRow) > 0;
+    return untracked(this.colored) !== cache && untracked(this.hasRows);
   }
 
   private colorWithin(cache: TokenCache, hasTime: () => boolean): boolean {
@@ -1016,8 +1039,25 @@ export class CodeEditorComponent {
 
   private colorWith(cache: TokenCache | null): void {
     this.colored.set(cache);
+    this.release();
     this.endColoring?.();
     this.endColoring = null;
+  }
+
+  // A document no frame has shown yet stays unseen, for a moment at most, so its colors come with its text rather than a frame or more after it.
+  private awaitColors(): void {
+    this.endColoring ??= this.pendingTasks.add();
+    if (this.held() || this.shownDocument === this.document())
+      return;
+    this.held.set(true);
+    this.holdTimer = this.window.setTimeout(() => this.release(), Resources.coloringHoldMilliseconds);
+  }
+
+  private release(): void {
+    this.held.set(false);
+    if (!Object.isNull(this.holdTimer))
+      this.window.clearTimeout(this.holdTimer);
+    this.holdTimer = null;
   }
 
   private onTokens(from: number, to: number): void {

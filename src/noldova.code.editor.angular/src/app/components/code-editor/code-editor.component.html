@@ -9,7 +9,7 @@ LICENSE file in the root directory of this source tree.
   [attr.aria-description]="description()"
   [attr.tabindex]="regionTabIndex()" (scroll)="onScroll()" (keydown)="onScrollerKeyDown($event)" (copy)="onScrollerCopy($event)"
   (mousedown)="onMouseDown($event)" (mousemove)="hoverAt($event.clientY)" (mouseleave)="hoverAt(null)" (dragover)="onDragOver($event)" (dragleave)="dropCaret.set(null)" (drop)="onDrop($event)">
-  <div #sizer class="nol-code-editor-sizer" [style.height.px]="height()" [style.--nol-code-editor-digits]="digits()" [style.--nol-code-editor-reach]="reach() + 'px'">
+  <div #sizer class="nol-code-editor-sizer" [class.nol-code-editor-held]="held()" [style.height.px]="height()" [style.--nol-code-editor-digits]="digits()" [style.--nol-code-editor-reach]="reach() + 'px'">
     @if (!textOnly()) {
       <div class="nol-code-editor-gutter" [class.nol-code-editor-gutter-strip]="actionStrip()" [attr.aria-hidden]="actionStrip() ? null : true">
         <div class="nol-code-editor-numbers" [style.transform]="'translateY(' + offset() + 'px)'">
