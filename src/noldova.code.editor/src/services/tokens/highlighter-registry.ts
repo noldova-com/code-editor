@@ -59,6 +59,12 @@ export class HighlighterRegistry {
     return made;
   }
 
+  // A tokenizer may leave part of its own preparation for its first line, such as a grammar's deeper patterns, so it reads an empty one.
+  public async prepareAsync(language: ILanguageDefinition): Promise<void> {
+    const tokenizer: ILineTokenizer | null = await this.tokenizerAsync(language);
+    tokenizer?.tokenizeLine(String.empty, tokenizer.initialState);
+  }
+
   private changed(registration: Disposable): Disposable {
     this.tokenizers.clear();
 

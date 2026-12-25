@@ -2454,6 +2454,33 @@ export declare class HighlighterRegistry {
    * ```
    */
   tokenizerAsync(language: ILanguageDefinition): Promise<ILineTokenizer | null>;
+  /**
+   * Gets a language's tokenizer ready before anything shows a file in it, so
+   * the language's first file has its colors sooner.
+   *
+   * @param language The language; one that no highlighter supports needs
+   * nothing.
+   * @returns When the tokenizer is made. A TextMate one goes on preparing its
+   * grammar in the page's idle time after that.
+   * @throws The highlighter's own error when the load failed; the next call
+   * loads again.
+   * @remarks
+   * For an app that knows its next files, such as a list of changed ones. The
+   * tokenizer is made in small steps, but right away, so call it once the page
+   * has drawn what the person waits for, and for one language after another.
+   * @example
+   * ```ts
+   * import type { EditorRegistries } from "@noldova/code.editor";
+   *
+   * declare const registries: EditorRegistries;
+   * for (const path of ["src/main.ts", "index.html"]) {
+   *   const language = registries.languages.forFile(path);
+   *   if (language !== null)
+   *     await registries.highlighters.prepareAsync(language);
+   * }
+   * ```
+   */
+  prepareAsync(language: ILanguageDefinition): Promise<void>;
 }
 
 /**
