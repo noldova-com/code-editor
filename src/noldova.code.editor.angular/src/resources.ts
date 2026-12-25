@@ -56,6 +56,8 @@ export class Resources {
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;
   public static readonly backgroundSliceMilliseconds: number = 5;
+  public static readonly firstColoringMilliseconds: number = 16;
+  public static readonly coloringHoldMilliseconds: number = 250;
   public static readonly wrapChunkLines: number = 512;
   public static readonly wrapAtOnceLines: number = 10_000;
   public static readonly highlightAheadLines: number = 1_000;
@@ -124,6 +126,7 @@ export class Resources {
   public static readonly numberClass: string = "nol-code-editor-number";
   public static readonly findFieldClass: string = "nol-find-bar-field";
   public static readonly codeEditorClass: string = "nol-code-editor";
+  public static readonly pictureClass: string = "nol-code-editor-picture";
   public static readonly focusedClass: string = "nol-code-editor-focused";
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
   public static readonly textOnlyClass: string = "nol-code-editor-text-only";

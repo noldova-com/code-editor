@@ -9,7 +9,7 @@
 import "@noldova/context.core";
 
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
-  type OutputEmitterRef, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
+  type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
@@ -74,6 +74,7 @@ export class CodeEditorComponent {
   private static readonly NO_DECORATIONS: IReadOnlyList<ICodeDecorations> = new List<ICodeDecorations>();
   private static readonly NO_FOLDS: IReadOnlyList<CodeFold> = new List<CodeFold>();
   private static readonly NO_SELECTIONS: IReadOnlyList<TextSelection> = new List<TextSelection>();
+  private static readonly USED_TOKENIZERS: WeakSet<ILineTokenizer> = new WeakSet<ILineTokenizer>();
   private readonly scroller: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("scroller");
   private readonly content: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("content");
   private readonly textInput: Signal<ElementRef<HTMLTextAreaElement>> = viewChild.required<ElementRef<HTMLTextAreaElement>>("input");
@@ -87,6 +88,18 @@ export class CodeEditorComponent {
   private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly cache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private readonly colored: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private readonly pendingTasks: PendingTasks = inject(PendingTasks);
+  private endColoring: (() => void) | null = null;
+  protected readonly held: WritableSignal<boolean> = signal<boolean>(false);
+  private readonly window: Window = Required.value(inject(DOCUMENT).defaultView);
+  private holdTimer: number | null = null;
+  private isHoldSpent: boolean = false;
+  private isSeen: boolean = false;
+  private picture: HTMLDivElement | null = null;
+  private pictureTop: number = 0;
+  private pictureLeft: number = 0;
+  private isTokenizerUsed: boolean = false;
   private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
   private pendingMatch: MatchRequest | null = null;
@@ -137,7 +150,7 @@ export class CodeEditorComponent {
   protected readonly version: WritableSignal<number> = signal<number>(0);
   private readonly tokensVersion: WritableSignal<number> = signal<number>(0);
   protected readonly focused: WritableSignal<boolean> = signal<boolean>(false);
-  protected readonly blink: CaretBlink = new CaretBlink(Required.value(inject(DOCUMENT).defaultView));
+  protected readonly blink: CaretBlink = new CaretBlink(this.window);
   protected readonly composing: WritableSignal<string | null> = signal<string | null>(null);
   protected readonly session: Signal<EditorSession> = computed(() => new EditorSession(this.document(), this.history()));
   protected readonly selections: Signal<IReadOnlyList<TextSelection>> = computed(() => {
@@ -188,6 +201,7 @@ export class CodeEditorComponent {
 
     return Math.min(this.layout().rowCount, Math.ceil((this.top() + this.viewportHeight()) / lineHeight) + Resources.marginLines);
   });
+  private readonly hasRows: Signal<boolean> = computed(() => this.lastRow() > 0);
   private readonly endRow: Signal<LayoutRow | null> = computed(() => {
     const lastRow: number = this.lastRow();
 
@@ -262,6 +276,11 @@ export class CodeEditorComponent {
     const destroyRef: DestroyRef = inject(DestroyRef);
     inject(TokenStyleSheet).apply(inject(CodeEditorRegistries).registries.tokenTypes, Resources.tokenClassPrefix);
     this.keys.listen(t => this.keySequencePending.emit(t));
+    // Runs before the coloring below and before the template draws the new document, so the lines on the screen are still the last one's.
+    effect(() => {
+      this.document();
+      untracked(() => this.keepPicture());
+    });
     effect(onCleanup => onCleanup(this.document().onChange(() => {
       this.releaseTop();
       this.version.update(t => t + 1);
@@ -270,8 +289,18 @@ export class CodeEditorComponent {
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
       const document: TextDocument = this.document();
-      const cache: TokenCache | null = Object.isNull(tokenizer) ? null : new TokenCache(document, tokenizer);
-      const ticker: BackgroundTicker | null = Object.isNull(cache) ? null : new BackgroundTicker(document, hasTime => {
+      if (Object.isNull(tokenizer)) {
+        this.cache.set(null);
+
+        return;
+      }
+      const cache: TokenCache = new TokenCache(document, tokenizer);
+      const ticker: BackgroundTicker = new BackgroundTicker(document, hasTime => {
+        if (this.awaitsColors(cache)) {
+          if (!this.colorWithin(cache, hasTime))
+            return true;
+          CodeEditorComponent.USED_TOKENIZERS.add(tokenizer);
+        }
         const from: number = cache.validLineCount;
         const more: boolean = cache.advance(hasTime, untracked(this.highlightEnd));
         this.onTokens(from, cache.validLineCount);
@@ -279,16 +308,48 @@ export class CodeEditorComponent {
         return more;
       });
       this.cache.set(cache);
+      this.isTokenizerUsed = CodeEditorComponent.USED_TOKENIZERS.has(tokenizer);
       this.highlightTicker = ticker;
       onCleanup(() => {
         this.highlightTicker = null;
-        ticker?.[Symbol.dispose]();
-        cache?.[Symbol.dispose]();
+        this.colorWith(null);
+        ticker[Symbol.dispose]();
+        cache[Symbol.dispose]();
       });
     });
     effect(() => {
+      const cache: TokenCache | null = this.cache();
       this.highlightEnd();
-      untracked(() => this.highlightTicker?.resume());
+      if (!this.hasRows())
+        return;
+      untracked(() => {
+        const deadline: number = performance.now() + Resources.firstColoringMilliseconds;
+        if (!Object.isNull(cache) && this.awaitsColors(cache) && !(this.isTokenizerUsed && this.colorWithin(cache, () => performance.now() < deadline)))
+          this.awaitColors();
+        this.highlightTicker?.resume();
+      });
+    });
+    // An observer reports after a frame's callbacks, among which a tokenizer can still arrive, and right before its paint: the lines drawn then are seen.
+    effect(onCleanup => {
+      this.document();
+      if (!this.hasRows() || this.held())
+        return;
+      const observer: ResizeObserver = new ResizeObserver(() => {
+        observer.disconnect();
+        this.isSeen = true;
+        this.isHoldSpent = true;
+        this.picture = null;
+      });
+      observer.observe(this.scroller().nativeElement);
+      onCleanup(() => observer.disconnect());
+    });
+    afterRenderEffect(onCleanup => {
+      const picture: HTMLDivElement | null = this.held() ? this.picture : null;
+      if (Object.isNull(picture))
+        return;
+      this.scroller().nativeElement.after(picture);
+      picture.scrollTo(this.pictureLeft, this.pictureTop);
+      onCleanup(() => picture.remove());
     });
     effect(onCleanup => {
       const results: SearchResults | null = this.results();
@@ -320,13 +381,7 @@ export class CodeEditorComponent {
       });
     });
     effect(() => {
-      const layout: RowLayout = this.layout();
-      const lines: number[] = [];
-      for (let row: number = this.firstRow(); row < this.lastRow(); row++) {
-        const item: LayoutRow = layout.rowAt(row);
-        if (Object.isNull(item.block))
-          lines.push(item.line);
-      }
+      const lines: readonly number[] = this.linesInView();
       untracked(() => this.wraps()?.ensureLines(lines));
     });
     effect(() => {
@@ -969,6 +1024,73 @@ export class CodeEditorComponent {
     return row >= this.firstRow() && row < this.lastRow();
   }
 
+  private linesInView(): readonly number[] {
+    return this.itemsInView().filter(t => Object.isNull(t.block)).map(t => t.line);
+  }
+
+  private itemsInView(): readonly LayoutRow[] {
+    const layout: RowLayout = this.layout();
+    const items: LayoutRow[] = [];
+    for (let row: number = this.firstRow(); row < this.lastRow(); row++)
+      items.push(layout.rowAt(row));
+
+    return items;
+  }
+
+  // A new cache tokenizes the lines in view in slices, since a grammar's first lines take long, and all of them are colored together once ready.
+  // Once a view was colored by a tokenizer, the next one's first slice runs before it is drawn, so lines ready within it are drawn once.
+  // A view not measured yet has no lines to color.
+  private awaitsColors(cache: TokenCache): boolean {
+    return untracked(this.colored) !== cache && untracked(this.hasRows);
+  }
+
+  private colorWithin(cache: TokenCache, hasTime: () => boolean): boolean {
+    if (cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime))
+      return false;
+    this.colorWith(cache);
+
+    return true;
+  }
+
+  private colorWith(cache: TokenCache | null): void {
+    this.colored.set(cache);
+    this.release();
+    this.endColoring?.();
+    this.endColoring = null;
+  }
+
+  // A document no frame has shown yet stays unseen, for a moment at most, so its colors come with its text rather than a frame or more after it.
+  private awaitColors(): void {
+    this.endColoring ??= this.pendingTasks.add();
+    if (this.isHoldSpent)
+      return;
+    this.isHoldSpent = true;
+    this.held.set(true);
+    this.holdTimer = this.window.setTimeout(() => this.release(), Resources.coloringHoldMilliseconds);
+  }
+
+  // The last document's lines stay in view as a picture while the next one is unseen, so a switch never draws an empty view.
+  private keepPicture(): void {
+    this.isHoldSpent = false;
+    if (!this.isSeen)
+      return;
+    this.isSeen = false;
+    const scroller: HTMLDivElement = this.scroller().nativeElement;
+    const picture: HTMLDivElement = scroller.ownerDocument.importNode(scroller, true);
+    picture.classList.add(Resources.pictureClass);
+    picture.inert = true;
+    this.picture = picture;
+    this.pictureTop = this.scrollTop();
+    this.pictureLeft = this.scrollLeft();
+  }
+
+  private release(): void {
+    this.held.set(false);
+    if (!Object.isNull(this.holdTimer))
+      this.window.clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+  }
+
   private onTokens(from: number, to: number): void {
     if (this.rows().some(t => !Object.isNull(t.line) && t.line >= from && t.line < to))
       this.refreshTokens();
@@ -976,12 +1098,9 @@ export class CodeEditorComponent {
 
   private rowsOf(): readonly CodeRow[] {
     this.tokensVersion();
-    const layout: RowLayout = this.layout();
-    const items: LayoutRow[] = [];
-    for (let row: number = this.firstRow(); row < this.lastRow(); row++)
-      items.push(layout.rowAt(row));
+    const cache: TokenCache | null = this.cache();
 
-    return new RowBuilder(this.document(), this.cache(), this.decorations(), this.openFolds(), this.wraps()).rowsOf(items);
+    return new RowBuilder(this.document(), cache, this.decorations(), this.openFolds(), this.wraps(), this.colored() !== cache).rowsOf(this.itemsInView());
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
