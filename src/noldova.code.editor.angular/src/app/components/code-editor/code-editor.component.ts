@@ -9,7 +9,7 @@
 import "@noldova/context.core";
 
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
-  type OutputEmitterRef, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
+  type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
   type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
@@ -87,6 +87,9 @@ export class CodeEditorComponent {
   private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly cache: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private readonly colored: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
+  private readonly pendingTasks: PendingTasks = inject(PendingTasks);
+  private endColoring: (() => void) | null = null;
   private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
   private pendingMatch: MatchRequest | null = null;
@@ -272,6 +275,8 @@ export class CodeEditorComponent {
       const document: TextDocument = this.document();
       const cache: TokenCache | null = Object.isNull(tokenizer) ? null : new TokenCache(document, tokenizer);
       const ticker: BackgroundTicker | null = Object.isNull(cache) ? null : new BackgroundTicker(document, hasTime => {
+        if (this.isColoring(cache, hasTime))
+          return true;
         const from: number = cache.validLineCount;
         const more: boolean = cache.advance(hasTime, untracked(this.highlightEnd));
         this.onTokens(from, cache.validLineCount);
@@ -282,13 +287,20 @@ export class CodeEditorComponent {
       this.highlightTicker = ticker;
       onCleanup(() => {
         this.highlightTicker = null;
+        this.colorWith(null);
         ticker?.[Symbol.dispose]();
         cache?.[Symbol.dispose]();
       });
     });
     effect(() => {
+      const cache: TokenCache | null = this.cache();
       this.highlightEnd();
-      untracked(() => this.highlightTicker?.resume());
+      untracked(() => {
+        const deadline: number = performance.now() + Resources.backgroundSliceMilliseconds;
+        if (!Object.isNull(cache))
+          this.isColoring(cache, () => performance.now() < deadline);
+        this.highlightTicker?.resume();
+      });
     });
     effect(onCleanup => {
       const results: SearchResults | null = this.results();
@@ -320,13 +332,7 @@ export class CodeEditorComponent {
       });
     });
     effect(() => {
-      const layout: RowLayout = this.layout();
-      const lines: number[] = [];
-      for (let row: number = this.firstRow(); row < this.lastRow(); row++) {
-        const item: LayoutRow = layout.rowAt(row);
-        if (Object.isNull(item.block))
-          lines.push(item.line);
-      }
+      const lines: readonly number[] = this.linesInView();
       untracked(() => this.wraps()?.ensureLines(lines));
     });
     effect(() => {
@@ -969,6 +975,40 @@ export class CodeEditorComponent {
     return row >= this.firstRow() && row < this.lastRow();
   }
 
+  private linesInView(): readonly number[] {
+    return this.itemsInView().filter(t => Object.isNull(t.block)).map(t => t.line);
+  }
+
+  private itemsInView(): readonly LayoutRow[] {
+    const layout: RowLayout = this.layout();
+    const items: LayoutRow[] = [];
+    for (let row: number = this.firstRow(); row < this.lastRow(); row++)
+      items.push(layout.rowAt(row));
+
+    return items;
+  }
+
+  // A new cache tokenizes the lines in view in slices, and the view shows them plain until all are ready, since a grammar's first lines take long.
+  // The first slice runs before the view is drawn, so lines tokenized within it never show plain. A view not measured yet has no lines to tokenize.
+  private isColoring(cache: TokenCache, hasTime: () => boolean): boolean {
+    if (untracked(this.colored) === cache || untracked(this.lastRow) === 0)
+      return false;
+    if (cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime)) {
+      this.endColoring ??= this.pendingTasks.add();
+
+      return true;
+    }
+    this.colorWith(cache);
+
+    return false;
+  }
+
+  private colorWith(cache: TokenCache | null): void {
+    this.colored.set(cache);
+    this.endColoring?.();
+    this.endColoring = null;
+  }
+
   private onTokens(from: number, to: number): void {
     if (this.rows().some(t => !Object.isNull(t.line) && t.line >= from && t.line < to))
       this.refreshTokens();
@@ -976,12 +1016,9 @@ export class CodeEditorComponent {
 
   private rowsOf(): readonly CodeRow[] {
     this.tokensVersion();
-    const layout: RowLayout = this.layout();
-    const items: LayoutRow[] = [];
-    for (let row: number = this.firstRow(); row < this.lastRow(); row++)
-      items.push(layout.rowAt(row));
+    const cache: TokenCache | null = this.cache();
 
-    return new RowBuilder(this.document(), this.cache(), this.decorations(), this.openFolds(), this.wraps()).rowsOf(items);
+    return new RowBuilder(this.document(), cache, this.decorations(), this.openFolds(), this.wraps(), this.colored() !== cache).rowsOf(this.itemsInView());
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
