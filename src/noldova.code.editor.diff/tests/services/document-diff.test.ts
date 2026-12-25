@@ -9,8 +9,8 @@
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
 import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
-import { DiffSide, DocumentDiff, MissingSideNotEmptyException } from "@noldova/code.editor.diff";
-import type { ChangeRanges, LineChange } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff, LineChange, MissingSideNotEmptyException } from "@noldova/code.editor.diff";
+import type { ChangeRanges } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { CancellationCallbacksFailedException } from "@noldova/context.threading";
 
@@ -25,6 +25,30 @@ export class DocumentDiffTests {
     using diff = await DocumentDiffTests.settledDiffAsync("a\nb\nc\nd", "a\nB\nc\nd\ne");
 
     Expect.same(["0:1-2>1-2:1/1", "1:4-4>4-5:0/1"], DocumentDiffTests.shapes(diff));
+  }
+
+  @TestMethod
+  public async showsTheChangesItStartsFromUntilTheFirstRunLandsAndNoneThatCantBeItsTexts(): Promise<void> {
+    using known = await DocumentDiffTests.settledDiffAsync("a\nb\nc", "a\nB\nc\nd");
+    using diff = new DocumentDiff(TextDocument.fromText("a\nb\nc"), TextDocument.fromText("a\nb\nC\nd"));
+    let told: number = 0;
+    diff.onChange(() => told++);
+    const misfits: readonly IReadOnlyList<LineChange>[] = [new List<LineChange>(), new List<LineChange>([new LineChange(0, 1, 1, 0, 1)]),
+      new List<LineChange>([new LineChange(0, 0, 2, 0, 3), new LineChange(1, 1, 1, 2, 2)]), new List<LineChange>([new LineChange(0, 0, 9, 0, 10)])];
+    const refused: readonly boolean[] = misfits.map(t => diff.startFrom(t));
+    const before: readonly unknown[] = [diff.changes.count(), told];
+    const taken: boolean = diff.startFrom(known.changes);
+    const started: readonly unknown[] = [DocumentDiffTests.shapes(diff).join(), diff.pending, told];
+    await diff.settledAsync();
+    const landed: string = DocumentDiffTests.shapes(diff).join();
+    const late: boolean = diff.startFrom(known.changes);
+    using missing = new DocumentDiff(TextDocument.fromText(""), TextDocument.fromText("a\nb"), undefined, undefined, DiffSide.Original);
+
+    Expect.same([false, false, false, false], refused);
+    Expect.same([0, 0], before);
+    Expect.same([true, DocumentDiffTests.shapes(known).join(), true, 1], [taken, ...started]);
+    Expect.same([true, landed, true], [late, DocumentDiffTests.shapes(diff).join(), landed !== DocumentDiffTests.shapes(known).join()]);
+    Assert.isTrue(missing.startFrom(missing.changes));
   }
 
   @TestMethod

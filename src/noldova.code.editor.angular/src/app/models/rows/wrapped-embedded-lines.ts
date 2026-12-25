@@ -36,6 +36,10 @@ export class WrappedEmbeddedLines extends InsertedRows {
     return this.rows.largestNumber;
   }
 
+  public override get firstLine(): number {
+    return this.rows.firstLine;
+  }
+
   public override placeOf(index: number): TextPosition {
     const line: number = Required.at(this.lines, index);
 

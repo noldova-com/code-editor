@@ -13,7 +13,7 @@ import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef,
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
 import { BackgroundTicker, type CodeBarActionEvent, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeGutterActionEvent, type CodeInsertedRows,
-  ColoringScope, type ICodeDecorations, KeyScope,
+  type CodePlace, ColoringScope, type ICodeDecorations, KeyScope,
   LanguageTokenizer } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
 import { type Enumerable, HashSet, type IReadOnlyList, type IReadOnlySet, List } from "@noldova/context.collections";
@@ -30,6 +30,7 @@ import { DiffCaret } from "../../models/diff-caret.ts";
 import { DiffFolds } from "../../models/diff-folds.ts";
 import { DiffLayer } from "../../models/diff-layer.ts";
 import { DiffMarks } from "../../models/diff-marks.ts";
+import { DiffPlace } from "../../models/diff-place.ts";
 import { InlineNumbering } from "../../models/inline-numbering.ts";
 import { PairedRows } from "../../models/paired-rows.ts";
 import { SideScroll } from "../../models/side-scroll.ts";
@@ -67,6 +68,8 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly waitingScroll: WritableSignal<SideScroll | null> = signal<SideScroll | null>(null);
   private readonly edits: WritableSignal<number> = signal<number>(0);
   private levelEdits: number = 0;
+  private readonly placing: WritableSignal<DiffPlace | null> = signal<DiffPlace | null>(null);
+  private isCompared: boolean = false;
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
   public readonly history: InputSignal<UndoHistory> = input.required<UndoHistory>();
@@ -82,6 +85,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly actions: InputSignal<IDiffActions | null> = input<IDiffActions | null>(null);
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
   public readonly headers: InputSignal<boolean> = input<boolean>(false);
+  public readonly startPlace: InputSignal<DiffPlace | null> = input<DiffPlace | null>(null);
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();
 
@@ -186,6 +190,15 @@ export class DiffEditorComponent implements IDiffNavigator {
     effect(onCleanup => onCleanup(this.diff().original.onChange(() => this.onEdit(this.modifiedView()))));
     effect(onCleanup => onCleanup(this.diff().modified.onChange(() => this.onEdit(this.originalView()))));
     effect(() => {
+      const diff: DocumentDiff = this.diff();
+      const start: DiffPlace | null = untracked(this.startPlace);
+      this.isCompared = false;
+      if (Object.isNull(start))
+        this.endPlacing();
+      else
+        this.placeAt(start.fits(diff) ? start : DiffPlace.start);
+    });
+    effect(() => {
       this.diff().characterDiffLimit = this.setting(DiffEditorSettings.characterDiffLimit);
     });
     effect(() => {
@@ -243,6 +256,39 @@ export class DiffEditorComponent implements IDiffNavigator {
         untracked(() => scroll.follow());
       }
     });
+    afterRenderEffect(() => {
+      this.version();
+      const diff: DocumentDiff = this.diff();
+      const place: DiffPlace | null = this.placing();
+      if (this.isCompared || diff.pending)
+        return;
+      this.isCompared = true;
+      if (!Object.isNull(place) && !place.fitsParts(untracked(this.folds).original.select(t => t.startLine)))
+        this.placeAt(DiffPlace.start);
+    });
+    afterRenderEffect(() => {
+      const place: DiffPlace | null = this.placing();
+      const original: CodeEditorComponent | undefined = this.originalView();
+      const modified: CodeEditorComponent = this.modifiedView();
+      if (Object.isNull(place))
+        return;
+      untracked(() => {
+        original?.showPlace(place.original);
+        modified.showPlace(this.inline() ? place.inlineIn(this.diff()) : this.mainSide() === DiffSide.Original ? place.original : place.modified);
+      });
+    });
+    afterRenderEffect({
+      read: () => {
+        this.version();
+        const place: DiffPlace | null = this.placing();
+        const original: CodeEditorComponent | undefined = this.originalView();
+        if (Object.isNull(place) || Object.isUndefined(original) || Object.isNull(this.knownChanges()))
+          return;
+        const scroll: SideScroll = new SideScroll(original, this.modifiedView(), place.lead);
+        if (this.isLevel(scroll) && !scroll.isLevel)
+          untracked(() => scroll.follow());
+      }
+    });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);
     const observer: ResizeObserver = new ResizeObserver(entries => {
@@ -266,14 +312,35 @@ export class DiffEditorComponent implements IDiffNavigator {
     return this.moveToChange(false);
   }
 
+  public place(): DiffPlace | null {
+    return untracked(() => {
+      const changes: IReadOnlyList<LineChange> | null = this.knownChanges();
+      const opened: IReadOnlySet<number> = this.isCompared ? new HashSet<number>(this.folds().original.where(t => !t.collapsed).select(t => t.startLine))
+        : this.opened();
+      const shown: CodePlace | null = this.modifiedView().place();
+      if (this.mainSide() === DiffSide.Original)
+        return DiffPlace.of(shown, null, opened, changes);
+
+      return DiffPlace.of(this.inline() ? this.placeBeside(shown) : this.originalView()?.place() ?? null, shown, opened, changes);
+    });
+  }
+
   protected onScroll(original: CodeEditorComponent, modified: CodeEditorComponent, side: DiffSide): void {
     const scroll: SideScroll = new SideScroll(original, modified, side);
+    const place: DiffPlace | null = this.placing();
+    if (!Object.isNull(place) && place.lead !== side && scroll.isLevel)
+      return;
+    this.endPlacing();
     const isLevel: boolean = this.isLevel(scroll);
     this.waitingScroll.set(isLevel ? null : scroll);
     if (isLevel)
       scroll.follow();
     else
       scroll.keep();
+  }
+
+  protected endPlacing(): void {
+    this.placing.set(null);
   }
 
   protected onBarAction(event: CodeBarActionEvent): void {
@@ -312,7 +379,25 @@ export class DiffEditorComponent implements IDiffNavigator {
       && scroll.original.leastRows() === paired.original && scroll.modified.leastRows() === paired.modified;
   }
 
+  private placeAt(place: DiffPlace): void {
+    this.opened.set(place.opened);
+    this.placing.set(place);
+  }
+
+  private knownChanges(): IReadOnlyList<LineChange> | null {
+    const diff: DocumentDiff = this.diff();
+
+    return diff.pending && !diff.changes.any() ? null : diff.changes;
+  }
+
+  private placeBeside(shown: CodePlace | null): CodePlace | null {
+    const diff: DocumentDiff = this.diff();
+
+    return shown?.at(shown.embeddedLine ?? Math.min(DiffEditorComponent.originalLineAt(diff, shown.line), diff.original.lineCount - 1)) ?? null;
+  }
+
   private onEdit(other: CodeEditorComponent | undefined): void {
+    this.endPlacing();
     this.edits.update(t => t + 1);
     other?.releaseTop();
   }

@@ -9,6 +9,8 @@
 import type { CodeEditorComponent } from "@noldova/code.editor.angular";
 import { DiffSide } from "@noldova/code.editor.diff";
 
+import { Resources } from "../../resources.ts";
+
 export class SideScroll {
   public readonly original: CodeEditorComponent;
   public readonly modified: CodeEditorComponent;
@@ -18,6 +20,10 @@ export class SideScroll {
     this.original = original;
     this.modified = modified;
     this.side = side;
+  }
+
+  public get isLevel(): boolean {
+    return Math.abs(this.original.scrollPosition() - this.modified.scrollPosition()) < Resources.levelPixels;
   }
 
   public keep(): void {

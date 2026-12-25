@@ -561,6 +561,14 @@ export declare class DiffWorker {
 }
 
 /**
+ * What a diff view shows, as {@link DiffEditorComponent.place} tells it: the line at each side's top, the unchanged regions a person expanded and the line ranges of the changes.
+ * It holds no pixels and none of the text, so another font size, width or wrap shows the same line at the top; an app keeps it as it is and gives it back unread.
+ */
+export declare class DiffPlace {
+  private constructor();
+}
+
+/**
  * The `noldova-diff-editor` component: the diff view, which compares an
  * original and a modified text, side by side or inline, with the modified
  * side editable unless it is read-only, and the original when asked.
@@ -675,6 +683,15 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly wrap: InputSignal<boolean>;
 
   /**
+   * The place the view opens at, as {@link place} told it in an earlier view of the same two texts.
+   * With null, or when not bound, a new view opens at the start, and one that already shows another diff stays where it is.
+   * It is read once, when {@link diff} is given, and the first frame shows it already, with the changes the place holds until the texts are compared.
+   * Those can come from older texts, so an app applies a change, such as to stage or revert it, only once the diff's `pending` is false.
+   * A place that no longer fits the texts, since the numbers of lines differ or an expanded region is gone, is left out, and the view goes to the start with no region expanded.
+   */
+  readonly startPlace: InputSignal<DiffPlace | null>;
+
+  /**
    * The number of changes, for a "Change n of m" an app shows.
    */
   readonly changeCount: Signal<number>;
@@ -750,4 +767,22 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * ```
    */
   previousChange(): boolean;
+
+  /**
+   * Tells what the view shows: the text at each side's top and the unchanged regions a person expanded, to open a later view there with {@link startPlace}.
+   * Call it while the view is drawn, such as before another diff takes its place.
+   *
+   * @returns The place, or null while the view shows its start with no region expanded.
+   * @example
+   * ```ts
+   * import type { DiffEditorComponent, DiffPlace } from "@noldova/code.editor.diff.angular";
+   *
+   * const places: Map<string, DiffPlace | null> = new Map<string, DiffPlace | null>();
+   *
+   * function leave(file: string, view: DiffEditorComponent): void {
+   *   places.set(file, view.place());
+   * }
+   * ```
+   */
+  place(): DiffPlace | null;
 }

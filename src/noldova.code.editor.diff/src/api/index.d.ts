@@ -483,7 +483,7 @@ export declare class DocumentDiff implements Disposable {
 
   /**
    * The current changed line ranges, in document order. It is empty until the
-   * first run lands. A new array replaces it after each edit, moved through
+   * first run lands or {@link DocumentDiff.startFrom} gives known ones. A new array replaces it after each edit, moved through
    * the edit, and again when the next run lands.
    *
    * @remarks
@@ -552,6 +552,27 @@ export declare class DocumentDiff implements Disposable {
    * ```
    */
   settledAsync(): Promise<void>;
+
+  /**
+   * Shows known changes until the first run lands, such as those an earlier diff of the same two texts found, so a view of them doesn't change when it does.
+   * It changes nothing once a run has landed.
+   * Only the numbers of lines are checked, so a known change can name lines that differ in these texts: apply one, such as to stage or revert it, only once {@link DocumentDiff.pending} is false.
+   *
+   * @param changes The changes, in order, as {@link DocumentDiff.changes} listed them.
+   * @returns False, with nothing changed, when they can't be the changes of texts with these numbers of lines; otherwise true.
+   * @example
+   * ```ts
+   * import { TextDocument } from "@noldova/code.editor";
+   * import { DocumentDiff } from "@noldova/code.editor.diff";
+   *
+   * using first = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"));
+   * await first.settledAsync();
+   * using second = new DocumentDiff(TextDocument.fromText("a"), TextDocument.fromText("b"));
+   * second.startFrom(first.changes); // true
+   * second.changes.count(); // 1, while second.pending is still true
+   * ```
+   */
+  startFrom(changes: IReadOnlyList<LineChange>): boolean;
 
   /**
    * Finds the changed words and signs inside one changed line range.

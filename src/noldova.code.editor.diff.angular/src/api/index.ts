@@ -21,4 +21,5 @@ export { DiffEditorContribution } from "../app/services/diff-editor-contribution
 export { DiffEditorFeatures } from "../app/services/diff-editor-features.ts";
 export { DiffEditorRegistries } from "../app/services/diff-editor-registries.ts";
 export { DiffEditorSettings } from "../app/services/diff-editor-settings.ts";
+export { DiffPlace } from "../app/models/diff-place.ts";
 export { DiffWorker } from "../app/services/diff-worker.ts";

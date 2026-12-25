@@ -830,6 +830,62 @@ export declare class CodeBarActionEvent {
 }
 
 /**
+ * The text at the top of a code view, as {@link CodeEditorComponent.place} tells it: a line of the document, the column its first row in view starts at,
+ * and how far the view is scrolled sideways. It holds no pixels, so another font size, width or wrap shows the same text at the top.
+ */
+export declare class CodePlace {
+  private constructor();
+
+  /**
+   * The line's index, from 0; for rows a decoration inserts, the line they stand before.
+   */
+  readonly line: number;
+
+  /**
+   * Whether the row at the top is blank, such as a {@link CodeSpacer}'s, so {@link line} is the one after it.
+   */
+  readonly isBlank: boolean;
+
+  /**
+   * The line's index in its own document, from 0, when the row at the top is one of {@link CodeEmbeddedLines}; otherwise null.
+   */
+  readonly embeddedLine: number | null;
+
+  /**
+   * Gives the place of another line, at the same column and with the same scrolling sideways and inside the row, such as for a view that lies beside this one.
+   *
+   * @param line The line's index, from 0.
+   * @returns The new place.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function showBeside(place: CodePlace, other: CodeEditorComponent, line: number): void {
+   *   other.showPlace(place.at(line));
+   * }
+   * ```
+   */
+  at(line: number): CodePlace;
+
+  /**
+   * Gives the place of a line of {@link CodeEmbeddedLines}, at the same column and with the same scrolling sideways and inside the row.
+   *
+   * @param beforeLine The line the embedded ones stand before, from 0; the document's line count for ones after its last line.
+   * @param embeddedLine The line's index in its own document, from 0.
+   * @returns The new place; a view without that embedded line shows the closest one above it there, or else the line they stand before.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function showRemoved(place: CodePlace, view: CodeEditorComponent): void {
+   *   view.showPlace(place.atEmbedded(4, 9));
+   * }
+   * ```
+   */
+  atEmbedded(beforeLine: number, embeddedLine: number): CodePlace;
+}
+
+/**
  * Filler rows between two lines, such as the shorter side of a change side
  * by side: striped, or painted with a background, with an optional gutter
  * sign.
@@ -1596,7 +1652,7 @@ export declare class CodeEditorComponent {
 
   /**
    * Where the view is scrolled to, in pixels from the first line, as {@link scrollTo} takes it.
-   * It changes with {@link scrollChange}, and also when the view keeps the text at its top while the rows above it change, which {@link scrollChange} doesn't tell.
+   * It changes with {@link scrollChange}, and also when the view keeps the text at its top while the rows above it change or shows a place given to {@link showPlace}, which {@link scrollChange} doesn't tell.
    */
   readonly scrollPosition: Signal<number>;
 
@@ -1721,6 +1777,38 @@ export declare class CodeEditorComponent {
    * ```
    */
   scrollTo(top: number): void;
+
+  /**
+   * Tells the text at the view's top, to show it again with {@link showPlace}, in this view or in a later one on the same text.
+   *
+   * @returns The place, or null while the view shows its start or isn't drawn yet.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function lineAtTop(view: CodeEditorComponent): number {
+   *   const place: CodePlace | null = view.place();
+   *   return place?.line ?? 0;
+   * }
+   * ```
+   */
+  place(): CodePlace | null;
+
+  /**
+   * Shows a place at the view's top from the view's next frame on, which in a new view is its first one, and keeps it there as {@link keepTop} does, until a scroll or an edit.
+   * {@link scrollChange} doesn't tell this move. A place on a line the document doesn't have is left out.
+   *
+   * @param place The place, as {@link place} told it, or null for the document's start.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function goOn(from: CodeEditorComponent, to: CodeEditorComponent): void {
+   *   to.showPlace(from.place());
+   * }
+   * ```
+   */
+  showPlace(place: CodePlace | null): void;
 
   /**
    * Keeps the text at the view's top there when the rows above it change next, as the view does by itself through a change of {@link wrap} or of the width.

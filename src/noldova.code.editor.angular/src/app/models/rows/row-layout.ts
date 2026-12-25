@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { Required, type TextPosition } from "@noldova/code.editor";
+import { Required, TextPosition } from "@noldova/code.editor";
 import { BinarySearchService } from "@noldova/context.collections";
 
 import type { CodeBlock } from "../folding/code-block.ts";
@@ -65,6 +65,13 @@ export class RowLayout {
     const block: CodeBlock | undefined = this.blocks[at];
 
     return Object.isUndefined(block) || Object.isNull(block.rows) || block.line !== line ? null : Required.at(this.starts, at) + block.rows.rowOf(place);
+  }
+
+  public rowOfEmbedded(line: number, embedded: TextPosition): number | null {
+    const firstLines: readonly number[] = this.blocks.filter(t => t.line === line).map(t => t.rows?.firstLine ?? Number.POSITIVE_INFINITY);
+    const index: number = firstLines.findLastIndex(t => t <= embedded.line);
+
+    return index < 0 ? null : this.rowOfInserted(line, index, new TextPosition(embedded.line - Required.at(firstLines, index), embedded.column));
   }
 
   private hidingAt(line: number, count: number): boolean {

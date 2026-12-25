@@ -41,6 +41,7 @@ export class DocumentDiff implements Disposable {
   private running: CancellationTokenSource | null = null;
   private waiting: boolean = false;
   private lastFailed: boolean = false;
+  private compared: boolean = false;
   private whitespaceShown: boolean = false;
   private whitespaceOnly: boolean = false;
   private disposed: boolean = false;
@@ -105,6 +106,17 @@ export class DocumentDiff implements Disposable {
       await settled.promise;
       stop();
     }
+  }
+
+  public startFrom(changes: IReadOnlyList<LineChange>): boolean {
+    if (!this.fits(changes))
+      return false;
+    if (!this.compared && !this.disposed) {
+      this.changeList = changes;
+      this.notify();
+    }
+
+    return true;
   }
 
   public rangesOf(change: LineChange): ChangeRanges {
@@ -215,10 +227,24 @@ export class DocumentDiff implements Disposable {
     this.waiting = false;
     this.lastFailed = Object.isNull(changes);
     if (!Object.isNull(changes)) {
+      this.compared = true;
       this.changeList = changes;
       this.whitespaceOnly = !this.whitespaceShown && !changes.any() && this.anyLineDiffers();
     }
     this.notify();
+  }
+
+  private fits(changes: IReadOnlyList<LineChange>): boolean {
+    let original: number = 0;
+    let modified: number = 0;
+    for (const change of changes) {
+      if (change.originalStart < original || change.originalStart - original !== change.modifiedStart - modified)
+        return false;
+      original = change.originalEnd;
+      modified = change.modifiedEnd;
+    }
+
+    return !Object.isNull(this.missingSide) || original <= this.original.lineCount && this.original.lineCount - original === this.modified.lineCount - modified;
   }
 
   private comparedLines(document: TextDocument): readonly string[] {

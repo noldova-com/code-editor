@@ -54,6 +54,11 @@ export class CodeEmbeddedLines extends InsertedRows {
   }
 
   /** @internal */
+  public override get firstLine(): number {
+    return this.startLine;
+  }
+
+  /** @internal */
   public override rowAt(builder: RowBuilder, _line: number, index: number): CodeRow {
     return builder.embeddedRow(this, this.startLine + index);
   }
