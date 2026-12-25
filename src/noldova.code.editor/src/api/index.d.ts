@@ -413,7 +413,11 @@ export interface ITokenizerState {
  *
  * @remarks
  * A {@link TextChange} lists its applied edits in document order. All
- * members are read-only and set once by the constructor.
+ * members are read-only. {@link AppliedEdit.oldText} and
+ * {@link AppliedEdit.text} are getters: after a change to many lines each
+ * read makes the whole text again, so keep it when you need it more than
+ * once. A spread copy of an edit, its JSON or the edit posted to a worker
+ * doesn't carry them.
  */
 export declare class AppliedEdit {
   /**
@@ -426,13 +430,23 @@ export declare class AppliedEdit {
    */
   readonly newRange: TextRange;
   /**
-   * The text that {@link AppliedEdit.oldRange} held before the change.
+   * The text that {@link AppliedEdit.oldRange} held before the change, made
+   * at each read.
    */
-  readonly oldText: string;
+  get oldText(): string;
   /**
-   * The text inserted in its place.
+   * The text inserted in its place, made at each read.
    */
-  readonly text: string;
+  get text(): string;
+  /**
+   * The length of {@link AppliedEdit.oldText} in UTF-16 units. Unlike the
+   * text's own length, it costs nothing to read after a change to many lines.
+   */
+  readonly oldLength: number;
+  /**
+   * The length of {@link AppliedEdit.text} in UTF-16 units, as cheap to read.
+   */
+  readonly length: number;
   /**
    * The zero-based UTF-16 offset of {@link AppliedEdit.oldRange}'s start, in
    * the document before the change.
@@ -453,7 +467,7 @@ export declare class AppliedEdit {
    * import { AppliedEdit, TextRange } from "@noldova/code.editor";
    *
    * const edit = new AppliedEdit(TextRange.of(0, 1, 0, 3), TextRange.of(0, 1, 0, 2), "bc", "X", 1);
-   * edit.text.length - edit.oldText.length; // -1
+   * edit.length - edit.oldLength; // -1
    * ```
    */
   constructor(oldRange: TextRange, newRange: TextRange, oldText: string, text: string, oldOffset: number);

@@ -38,6 +38,10 @@ describe("Code editor on a 10,000,000-line document", () => {
     record("10,000,000 lines", await LargeFileRun.highlightedAsync(LINES));
   }, TIMEOUT);
 
+  it("measures deleting nearly every line, its undo and the typing after it", async () => {
+    record("10,000,000 lines", await LargeFileRun.deleteAsync(LINES));
+  }, TIMEOUT);
+
   it("measures each step's time and longest task with wrapped lines", async () => {
     record("10,000,000 lines", await LargeFileRun.wrappedAsync(LINES));
   }, TIMEOUT);

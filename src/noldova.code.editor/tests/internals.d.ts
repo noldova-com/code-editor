@@ -7,11 +7,12 @@
  */
 
 declare module "@noldova/code.editor/models/text/line-replacement.js" {
+  import type { LineChunk } from "@noldova/code.editor/models/text/line-chunk.js";
+
   export class LineReplacement {
     public readonly start: number;
     public readonly deleteCount: number;
-    public readonly texts: readonly string[];
-    public readonly endings: readonly string[];
+    public readonly lines: readonly LineChunk[];
   }
 }
 
@@ -19,9 +20,9 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
   import type { LineReplacement } from "@noldova/code.editor/models/text/line-replacement.js";
 
   export class LineChunk {
-    public length: number;
+    public readonly length: number;
     private constructor();
-    public static ofLines(texts: string[], endings: string[]): LineChunk;
+    public static ofLines(texts: readonly string[], endings: readonly string[]): LineChunk;
     public static ofSource(source: string, lineCount: number): LineChunk;
     public get lineCount(): number;
     public get texts(): readonly string[];
@@ -30,7 +31,7 @@ declare module "@noldova/code.editor/models/text/line-chunk.js" {
     public endingAt(line: number): string;
     public text(): string;
     public linesText(from: number, to: number): string;
-    public replace(replacements: readonly LineReplacement[]): void;
+    public replace(replacements: readonly LineReplacement[]): readonly LineChunk[];
     public offsetOf(line: number): number;
     public lineAt(offset: number): number;
     public index(source: string): void;

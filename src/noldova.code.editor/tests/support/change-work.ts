@@ -18,6 +18,7 @@ import { LineChunk } from "@noldova/code.editor/models/text/line-chunk.js";
 export class ChangeWork {
   public chunkReads: number = 0;
   public chunkCopies: number = 0;
+  public linesCopied: number = 0;
   public textSplits: number = 0;
   public listPasses: number = 0;
 
@@ -28,6 +29,7 @@ export class ChangeWork {
     if (Object.isUndefined(lineCount) || Object.isUndefined(readLineCount))
       throw new InvalidOperationException("LineChunk has no lineCount getter to count.");
     const replace: LineChunk["replace"] = LineChunk.prototype.replace;
+    const ofLines: typeof LineChunk.ofLines = LineChunk.ofLines;
     const of: typeof LineSplit.of = LineSplit.of;
     const insertRange: ChunkedList<null>["insertRange"] = ChunkedList.prototype.insertRange;
     const removeRange: ChunkedList<null>["removeRange"] = ChunkedList.prototype.removeRange;
@@ -40,9 +42,15 @@ export class ChangeWork {
         return readLineCount.call(this);
       }
     });
-    LineChunk.prototype.replace = function (this: LineChunk, ...replacing: Parameters<LineChunk["replace"]>): void {
+    LineChunk.prototype.replace = function (this: LineChunk, ...replacing: Parameters<LineChunk["replace"]>): readonly LineChunk[] {
       counted.chunkCopies++;
-      replace.apply(this, replacing);
+
+      return replace.apply(this, replacing);
+    };
+    LineChunk.ofLines = (...copying: Parameters<typeof LineChunk.ofLines>): LineChunk => {
+      counted.linesCopied += copying[0].length;
+
+      return ofLines.apply(LineChunk, copying);
     };
     LineSplit.of = (...splitting: Parameters<typeof LineSplit.of>): LineSplit => {
       counted.textSplits++;
@@ -68,6 +76,7 @@ export class ChangeWork {
     finally {
       Object.defineProperty(LineChunk.prototype, "lineCount", lineCount);
       LineChunk.prototype.replace = replace;
+      LineChunk.ofLines = ofLines;
       LineSplit.of = of;
       ChunkedList.prototype.insertRange = insertRange;
       ChunkedList.prototype.removeRange = removeRange;

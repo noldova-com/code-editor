@@ -15,15 +15,15 @@ import { Required } from "../../services/required.js";
 import type { LineReplacement } from "./line-replacement.js";
 
 export class LineChunk {
-  public length: number;
+  public readonly length: number;
   private source: string | null;
   private starts: readonly number[] = [];
   private textEnds: readonly number[] = [];
-  private lineTexts: string[];
-  private lineEndings: string[];
-  private count: number;
+  private lineTexts: readonly string[];
+  private lineEndings: readonly string[];
+  private readonly count: number;
 
-  private constructor(source: string | null, count: number, texts: string[], endings: string[]) {
+  private constructor(source: string | null, count: number, texts: readonly string[], endings: readonly string[]) {
     this.source = source;
     this.lineTexts = texts;
     this.lineEndings = endings;
@@ -31,7 +31,7 @@ export class LineChunk {
     this.length = Object.isNull(source) ? LineChunk.measure(texts, endings) : source.length;
   }
 
-  public static ofLines(texts: string[], endings: string[]): LineChunk {
+  public static ofLines(texts: readonly string[], endings: readonly string[]): LineChunk {
     return new LineChunk(null, texts.length, texts, endings);
   }
 
@@ -88,28 +88,47 @@ export class LineChunk {
     return parts.join(String.empty);
   }
 
+  public part(from: number, to: number): LineChunk {
+    return from === 0 && to === this.count ? this : LineChunk.ofLines(this.texts.slice(from, to), this.endings.slice(from, to));
+  }
+
+  public withFirstLine(text: string): LineChunk {
+    return LineChunk.ofLines([text, ...this.texts.slice(1)], this.endings);
+  }
+
+  public joined(next: LineChunk): LineChunk {
+    return LineChunk.ofLines(this.texts.concat(next.texts), this.endings.concat(next.endings));
+  }
+
+  // The lines with the replacements in their place, as one chunk, or as more where a replacement brings lines enough for chunks of their own.
   // The replacements stand in the order of their lines, none touching a line of another.
-  public replace(replacements: readonly LineReplacement[]): void {
-    this.split();
-    const texts: string[] = [];
-    const endings: string[] = [];
+  public replace(replacements: readonly LineReplacement[]): readonly LineChunk[] {
+    const chunks: LineChunk[] = [];
+    let texts: string[] = [];
+    let endings: string[] = [];
     let line: number = 0;
     for (const replacement of replacements) {
       for (; line < replacement.start; line++) {
-        texts.push(Required.at(this.lineTexts, line));
-        endings.push(Required.at(this.lineEndings, line));
+        texts.push(Required.at(this.texts, line));
+        endings.push(Required.at(this.endings, line));
       }
-      for (const text of replacement.texts)
-        texts.push(text);
-      for (const ending of replacement.endings)
-        endings.push(ending);
+      for (const lines of replacement.lines)
+        if (lines.lineCount < Resources.smallChunkLines) {
+          texts.push(...lines.texts);
+          endings.push(...lines.endings);
+        }
+        else {
+          if (texts.length > 0)
+            chunks.push(LineChunk.ofLines(texts, endings));
+          chunks.push(lines);
+          texts = [];
+          endings = [];
+        }
       line = replacement.end;
     }
-    this.lineTexts = texts.concat(this.lineTexts.slice(line));
-    this.lineEndings = endings.concat(this.lineEndings.slice(line));
-    this.count = this.lineTexts.length;
-    this.length = LineChunk.measure(this.lineTexts, this.lineEndings);
-    this.starts = [];
+    chunks.push(LineChunk.ofLines(texts.concat(this.texts.slice(line)), endings.concat(this.endings.slice(line))));
+
+    return chunks;
   }
 
   public offsetOf(line: number): number {

@@ -16,9 +16,10 @@ import { Resources } from "../../resources.js";
 import { NextTask } from "../../services/background/next-task.js";
 import { Required } from "../../services/required.js";
 import { AppliedEdit } from "../editing/applied-edit.js";
+import { KeptEdit } from "./kept-edit.js";
 import { LineChunk } from "./line-chunk.js";
 import { LineReplacement } from "./line-replacement.js";
-import { LineSplit } from "./line-split.js";
+import { LineRun } from "./line-run.js";
 import { TextChange } from "./text-change.js";
 import type { TextEdit } from "./text-edit.js";
 import { TextPosition } from "./text-position.js";
@@ -145,12 +146,13 @@ export class TextDocument {
       if (current.range.start.compareTo(previous.range.end) < 0)
         throw new EditsOverlapException(previous.range, current.range);
     }
-    const oldTexts: readonly string[] = sorted.map(t => this.textIn(t.range));
+    const removed: readonly (string | LineRun)[] = sorted.map(t => this.contentIn(t.range));
     const oldOffsets: readonly number[] = sorted.map(t => this.offsetAt(t.range.start));
-    const splits: readonly LineSplit[] = sorted.map(t => LineSplit.of(t.text));
-    this.replaceLines(TextDocument.replacementsOf(this, sorted, splits));
+    const inserted: readonly (string | LineRun)[] = sorted.map(t => KeptEdit.contentOf(t));
+    const runs: readonly LineRun[] = inserted.map(t => LineRun.of(t));
+    this.replaceLines(TextDocument.replacementsOf(this, sorted, runs));
     this.currentVersion++;
-    const change: TextChange = new TextChange(this.currentVersion, TextDocument.applied(sorted, splits, oldTexts, oldOffsets));
+    const change: TextChange = new TextChange(this.currentVersion, TextDocument.applied(sorted, inserted, runs, removed, oldOffsets));
     for (const listener of this.listeners)
       listener(change);
 
@@ -167,8 +169,28 @@ export class TextDocument {
     return this.textIn(new TextRange(this.positionAt(start), this.positionAt(end)));
   }
 
-  private static applied(sorted: readonly TextEdit[], splits: readonly LineSplit[], oldTexts: readonly string[],
-    oldOffsets: readonly number[]): List<AppliedEdit> {
+  // A long removed text stays the lines it was, shared with the document's chunks; its text is made only when somebody reads it.
+  private contentIn(range: TextRange): string | LineRun {
+    const { start, end } = range;
+    if (end.line - start.line <= Resources.chunkLines)
+      return this.textIn(range);
+    const chunks: LineChunk[] = [];
+    let line: number = start.line;
+    while (line < end.line) {
+      const index: number = this.chunkIndexOf(line);
+      const first: number = Required.at(this.lineStarts, index);
+      const chunk: LineChunk = Required.at(this.chunks, index);
+      const next: number = Math.min(end.line, first + chunk.lineCount);
+      const part: LineChunk = chunk.part(line - first, next - first);
+      chunks.push(line === start.line && start.column > 0 ? part.withFirstLine(part.textAt(0).slice(start.column)) : part);
+      line = next;
+    }
+
+    return new LineRun(chunks, this.lineText(end.line).slice(0, end.column));
+  }
+
+  private static applied(sorted: readonly TextEdit[], inserted: readonly (string | LineRun)[], runs: readonly LineRun[],
+    removed: readonly (string | LineRun)[], oldOffsets: readonly number[]): List<AppliedEdit> {
     const applied: List<AppliedEdit> = new List<AppliedEdit>();
     let lineDelta: number = 0;
     let columnDelta: number = 0;
@@ -178,13 +200,11 @@ export class TextDocument {
       const { start, end } = edit.range;
       const startLine: number = start.line + lineDelta;
       const startColumn: number = start.line === lastEndLine ? start.column + columnDelta : start.column;
-      const inserted: LineSplit = Required.at(splits, index);
-      const lastText: string = inserted.texts.get(inserted.texts.count() - 1);
-      const newEnd: TextPosition = inserted.texts.count() === 1
-        ? new TextPosition(startLine, startColumn + lastText.length)
-        : new TextPosition(startLine + inserted.texts.count() - 1, lastText.length);
-      applied.add(new AppliedEdit(edit.range, new TextRange(new TextPosition(startLine, startColumn), newEnd), Required.at(oldTexts, index), edit.text, Required.at(oldOffsets, index)));
-      lineDelta += inserted.texts.count() - 1 - (end.line - start.line);
+      const { lineBreaks, tail }: LineRun = Required.at(runs, index);
+      const newRange: TextRange = new TextRange(new TextPosition(startLine, startColumn), new TextPosition(startLine + lineBreaks, lineBreaks === 0 ? startColumn + tail.length : tail.length));
+      const newEnd: TextPosition = newRange.end;
+      applied.add(new AppliedEdit(edit.range, newRange, Required.at(removed, index), Required.at(inserted, index), Required.at(oldOffsets, index)));
+      lineDelta += lineBreaks - (end.line - start.line);
       columnDelta = newEnd.column - end.column;
       lastEndLine = end.line;
     }
@@ -193,11 +213,10 @@ export class TextDocument {
   }
 
   // Edits that share a line become one replacement of the lines they reach.
-  private static replacementsOf(document: TextDocument, sorted: readonly TextEdit[], splits: readonly LineSplit[]): readonly LineReplacement[] {
+  private static replacementsOf(document: TextDocument, sorted: readonly TextEdit[], runs: readonly LineRun[]): readonly LineReplacement[] {
     const replacements: LineReplacement[] = [];
     let start: number = 0;
-    let texts: string[] = [];
-    let endings: string[] = [];
+    let lines: LineChunk[] = [];
     let open: string[] = [];
     for (let index = 0; index < sorted.length; index++) {
       const { range }: TextEdit = Required.at(sorted, index);
@@ -205,26 +224,22 @@ export class TextDocument {
       const joined: number | null = !Object.isUndefined(previous) && previous.line === range.start.line ? previous.column : null;
       if (Object.isNull(joined)) {
         start = range.start.line;
-        texts = [];
-        endings = [];
+        lines = [];
         open = [];
       }
       open.push(document.lineText(range.start.line).slice(joined ?? 0, range.start.column));
-      const split: LineSplit = Required.at(splits, index);
-      const breaks: number = split.texts.count() - 1;
-      for (let line = 0; line < breaks; line++) {
-        open.push(split.texts.get(line));
-        texts.push(open.join(String.empty));
-        endings.push(split.endings.get(line));
+      const run: LineRun = Required.at(runs, index);
+      for (const chunk of run.chunks) {
+        const before: string = open.join(String.empty);
+        lines.push(String.isNullOrEmpty(before) ? chunk : chunk.withFirstLine(before + chunk.textAt(0)));
         open = [];
       }
-      open.push(split.texts.get(breaks));
+      open.push(run.tail);
       if (sorted[index + 1]?.range.start.line === range.end.line)
         continue;
       open.push(document.lineText(range.end.line).slice(range.end.column));
-      texts.push(open.join(String.empty));
-      endings.push(document.lineEnding(range.end.line));
-      replacements.push(new LineReplacement(start, range.end.line - start + 1, texts, endings));
+      lines.push(LineChunk.ofLines([open.join(String.empty)], [document.lineEnding(range.end.line)]));
+      replacements.push(new LineReplacement(start, range.end.line - start + 1, lines));
     }
 
     return replacements;
@@ -246,27 +261,25 @@ export class TextDocument {
         taken -= count;
         continue;
       }
-      const reaching: LineReplacement[] = taken === 0 ? [] : [new LineReplacement(0, taken, [], [])];
+      const reaching: LineReplacement[] = taken === 0 ? [] : [new LineReplacement(0, taken, [])];
       taken = 0;
       for (; at < replacements.length && Required.at(replacements, at).start < first + count; at++) {
-        const { start, deleteCount, texts, endings }: LineReplacement = Required.at(replacements, at);
+        const { start, deleteCount, lines }: LineReplacement = Required.at(replacements, at);
         const here: number = Math.min(deleteCount, first + count - start);
-        reaching.push(new LineReplacement(start - first, here, texts, endings));
+        reaching.push(new LineReplacement(start - first, here, lines));
         taken = deleteCount - here;
       }
-      if (reaching.length > 0)
-        chunk.replace(reaching);
-      if (!Object.isNull(small) && small.lineCount + chunk.lineCount <= Resources.chunkLines) {
-        small.replace([new LineReplacement(small.lineCount, 0, chunk.texts, chunk.endings)]);
-        small = small.lineCount < Resources.smallChunkLines ? small : null;
-        continue;
+      for (const piece of reaching.length === 0 ? [chunk] : chunk.replace(reaching)) {
+        if (!Object.isNull(small) && small.lineCount + piece.lineCount <= Resources.chunkLines) {
+          const joined: LineChunk = small.joined(piece);
+          chunks[chunks.length - 1] = joined;
+          small = joined.lineCount < Resources.smallChunkLines ? joined : null;
+          continue;
+        }
+        small = reaching.length > 0 && piece.lineCount < Resources.smallChunkLines ? piece : null;
+        for (let start = 0; start < piece.lineCount; start += Resources.chunkLines)
+          chunks.push(piece.part(start, Math.min(piece.lineCount, start + Resources.chunkLines)));
       }
-      small = reaching.length > 0 && chunk.lineCount < Resources.smallChunkLines ? chunk : null;
-      if (chunk.lineCount > Resources.chunkLines)
-        for (const piece of TextDocument.chunk(chunk.texts, chunk.endings))
-          chunks.push(piece);
-      else
-        chunks.push(chunk);
     }
     this.chunks = this.chunks.slice(0, from).concat(chunks, this.chunks.slice(index));
     this.reindex();
@@ -344,14 +357,6 @@ export class TextDocument {
       }
     }
     chunks.push(LineChunk.ofSource(text.slice(chunkStart), lines + 1));
-
-    return chunks;
-  }
-
-  private static chunk(texts: readonly string[], endings: readonly string[]): LineChunk[] {
-    const chunks: LineChunk[] = [];
-    for (let start = 0; start < texts.length; start += Resources.chunkLines)
-      chunks.push(LineChunk.ofLines(texts.slice(start, start + Resources.chunkLines), endings.slice(start, start + Resources.chunkLines)));
 
     return chunks;
   }

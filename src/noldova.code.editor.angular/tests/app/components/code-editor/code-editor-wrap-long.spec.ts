@@ -8,6 +8,8 @@
 
 import "@noldova/context.core";
 
+import { effect, Injector } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
 import { TextEdit, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
@@ -146,6 +148,28 @@ describe("CodeEditorComponent with wrapped lines in a long document", () => {
 
     expect(steps).toBeGreaterThan(8);
     expect(rows).toEqual([0, 0]);
+  });
+
+  it("goes on from the row in view when a person scrolls after the last lines are broken and before they are drawn", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 12_000 }, (_, i) => `${i} ${WrapFixture.words}`).join("\n"));
+    const lineHeight: number = view.lineBox(0).height;
+    await view.scrollToAsync(9_000 * lineHeight);
+    let scrolls: number = 0;
+    // An effect runs after the lines are broken and before the view draws them.
+    effect(() => {
+      if (view.editor.wrappedLines().size < 12_000 || scrolls > 0)
+        return;
+      scrolls++;
+      view.scroller.scrollTop -= 2 * lineHeight;
+      view.scroller.dispatchEvent(new Event("scroll"));
+    }, { injector: TestBed.inject(Injector) });
+    view.fixture.componentRef.setInput("wrap", true);
+    await DomWait.untilAsync("every line is broken", () => scrolls > 0);
+    await view.stableAsync();
+    const row: number = view.texts(".nol-code-editor-number").indexOf("9001");
+
+    expect(row).toBeGreaterThanOrEqual(0);
+    expect(Math.round((view.lineBox(row).top - view.scroller.getBoundingClientRect().top) / lineHeight)).toBe(2);
   });
 
   it("shows the line a person jumped to when a long document's lines are broken before the browser tells of the jump", async () => {

@@ -179,6 +179,25 @@ export class LargeFileRun {
     return measures;
   }
 
+  // Every line but the first and the last goes in one step and comes back, with typing after each.
+  public static async deleteAsync(lines: number): Promise<readonly StepMeasure[]> {
+    const shown: EditorFixture = await EditorFixture.renderDocumentAsync(TextDocument.fromText(LargeFileRun.textOf(lines)));
+    const measures: StepMeasure[] = [];
+    const length: number = shown.document.length;
+    shown.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0), new TextPosition(lines - 1, 0))]));
+    shown.editor.focus();
+    await shown.stableAsync();
+    measures.push(await LargeFileRun.measureAsync("delete nearly every line", () => LargeFileRun.changeAsync(shown, () => userEvent.keyboard("{Delete}"))));
+    measures.push(await LargeFileRun.measureAsync("undo the deletion", () => LargeFileRun.changeAsync(shown, () => LargeFileRun.undoAsync())));
+    LargeFileRun.requireLength("The undo", shown.document.length, length);
+    await LargeFileRun.selectAsync(shown, Math.floor(lines / 2));
+    measures.push(await LargeFileRun.measureAsync("the first keystroke after the undo", () => LargeFileRun.typeAsync(shown, "y")));
+    measures.push(await LargeFileRun.keystrokeFramesAsync("a keystroke after the undo, the slowest of 20, work before the frame", shown));
+    shown.fixture.destroy();
+
+    return measures;
+  }
+
   // One step that edits many places at once, and its undo: 4 of 10 lines hold a match, 9 of 10 get an indent.
   public static async manyEditsAsync(lines: number): Promise<readonly StepMeasure[]> {
     const text: string = LargeFileRun.textOf(lines);

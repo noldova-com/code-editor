@@ -134,9 +134,9 @@ export class MergeDocument {
   private static mapStart(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {
     let delta: number = 0;
     for (const edit of edits) {
-      const end: number = edit.oldOffset + edit.oldText.length;
-      if (end < position || (end === position && (!String.isNullOrEmpty(edit.oldText) || !isEmpty)))
-        delta += edit.text.length - edit.oldText.length;
+      const end: number = edit.oldOffset + edit.oldLength;
+      if (end < position || (end === position && (edit.oldLength > 0 || !isEmpty)))
+        delta += edit.length - edit.oldLength;
       else if (edit.oldOffset < position)
         return edit.oldOffset + delta;
       else
@@ -149,11 +149,11 @@ export class MergeDocument {
   private static mapEnd(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {
     let delta: number = 0;
     for (const edit of edits) {
-      const end: number = edit.oldOffset + edit.oldText.length;
-      if (end < position || (end === position && (!String.isNullOrEmpty(edit.oldText) || isEmpty)))
-        delta += edit.text.length - edit.oldText.length;
+      const end: number = edit.oldOffset + edit.oldLength;
+      if (end < position || (end === position && (edit.oldLength > 0 || isEmpty)))
+        delta += edit.length - edit.oldLength;
       else if (edit.oldOffset < position)
-        return edit.oldOffset + delta + edit.text.length;
+        return edit.oldOffset + delta + edit.length;
       else
         break;
     }
