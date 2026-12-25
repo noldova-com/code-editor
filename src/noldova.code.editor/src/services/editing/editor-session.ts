@@ -150,10 +150,13 @@ export class EditorSession {
   }
 
   public paste(text: string, time: number): boolean {
-    const lines: LineSplit = LineSplit.of(text);
-    const each: boolean = this.current.count() > 1 && lines.texts.count() === this.current.count();
+    if (this.current.count() > 1) {
+      const { texts }: LineSplit = LineSplit.of(text);
+      if (texts.count() === this.current.count())
+        return this.apply(TextEditing.insertEach(this.current, texts, time));
+    }
 
-    return this.apply(each ? TextEditing.insertEach(this.current, lines.texts, time) : TextEditing.insert(this.current, text, EditKind.Other, time));
+    return this.apply(TextEditing.insert(this.current, text, EditKind.Other, time));
   }
 
   public replace(edits: IReadOnlyList<TextEdit>, time: number): boolean {

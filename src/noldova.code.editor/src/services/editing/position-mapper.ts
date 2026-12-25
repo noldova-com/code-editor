@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { BinarySearchService, type IReadOnlyList } from "@noldova/context.collections";
 
 import { MappedEdit } from "../../models/editing/mapped-edit.js";
-import { LineSplit } from "../../models/text/line-split.js";
+import { LineBreaks } from "../../models/text/line-breaks.js";
 import type { TextEdit } from "../../models/text/text-edit.js";
 import { TextPosition } from "../../models/text/text-position.js";
 import { Required } from "../required.js";
@@ -39,10 +39,8 @@ export class PositionMapper {
 
   private static after(previous: MappedEdit | null, edit: TextEdit): MappedEdit {
     const start: TextPosition = Object.isNull(previous) ? edit.range.start : PositionMapper.shifted(edit.range.start, previous);
-    const { texts }: LineSplit = LineSplit.of(edit.text);
-    const breaks: number = texts.count() - 1;
-    const length: number = texts.get(breaks).length;
-    const newEnd: TextPosition = new TextPosition(start.line + breaks, breaks === 0 ? start.column + length : length);
+    const { count, tailLength }: LineBreaks = LineBreaks.of(edit.text);
+    const newEnd: TextPosition = new TextPosition(start.line + count, count === 0 ? start.column + tailLength : tailLength);
 
     return new MappedEdit(edit, newEnd, newEnd.line - edit.range.end.line);
   }
