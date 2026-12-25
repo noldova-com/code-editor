@@ -156,12 +156,12 @@ export class KeptLinesTests {
   @TestMethod
   public putsBackTheSameLinesThroughRandomShortEditsUndosAndRedosWithEveryLineBreak(): void {
     const random: SeededRandom = new SeededRandom(23);
-    const parts: readonly string[] = ["", "x", "\r", "\n", "\r\n", "y\rz"];
+    const parts: readonly string[] = ["", "\r", "\n", "x\ry\nz"];
     const document: TextDocument = TextDocument.fromText("a\rb\nc\r\nd\re\nf\r\ng\rh\ni");
     const history: UndoHistory = new UndoHistory(document);
     const states: (readonly string[])[] = [KeptLinesTests.linesOf(document)];
     let at: number = 0;
-    for (let round: number = 0; round < 500; round++) {
+    for (let round: number = 0; round < 1_000; round++) {
       const turn: number = random.next(4);
       if (turn === 0 && at > 0) {
         history.undo();
