@@ -15,12 +15,15 @@ import { IdentityState } from "./identity-state.fixture.js";
 export class NamedTokenizer implements ILineTokenizer {
   public readonly initialState: ITokenizerState = new IdentityState();
   public readonly name: string;
+  public readonly read: string[] = [];
 
   public constructor(name: string) {
     this.name = name;
   }
 
-  public tokenizeLine(_text: string, state: ITokenizerState): LineTokens {
+  public tokenizeLine(text: string, state: ITokenizerState): LineTokens {
+    this.read.push(text);
+
     return new LineTokens(new List<LineToken>(), state);
   }
 }

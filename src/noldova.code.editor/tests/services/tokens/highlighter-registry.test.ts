@@ -71,6 +71,24 @@ export class HighlighterRegistryTests {
   }
 
   @TestMethod
+  public async preparesALanguagesTokenizerSoItIsMadeAndHasReadAnEmptyLineBeforeItsFirstUse(): Promise<void> {
+    const registries = new EditorRegistries();
+    const highlighter = new FakeHighlighter("textmate", ["python", "rust"], 1);
+    registries.highlighters.register(highlighter);
+
+    const failed: string = await registries.highlighters.prepareAsync(HighlighterRegistryTests.PYTHON).then(() => "made", (error: unknown) => String(error));
+    await registries.highlighters.prepareAsync(HighlighterRegistryTests.PYTHON);
+    await registries.highlighters.prepareAsync(HighlighterRegistryTests.COBOL);
+    const made: readonly string[] = [...highlighter.made];
+    const tokenizer: ILineTokenizer | null = await registries.highlighters.tokenizerAsync(HighlighterRegistryTests.PYTHON);
+
+    Assert.areEqual("Error: textmate failed to load python.", failed);
+    Expect.same(["python", "python"], made);
+    Expect.same(made, highlighter.made);
+    Expect.same([""], tokenizer instanceof NamedTokenizer ? tokenizer.read : []);
+  }
+
+  @TestMethod
   public async letsAChildSetTakeALanguageOverAndFallsBackToItsParentsHighlightersAndPins(): Promise<void> {
     const app = new EditorRegistries();
     app.highlighters.register(new FakeHighlighter("textmate", ["python", "rust"]));
