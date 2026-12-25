@@ -27,6 +27,11 @@ export abstract class InsertedRows {
   public abstract readonly rowCount: number;
 
   /** @internal */
+  public get firstLine(): number | null {
+    return null;
+  }
+
+  /** @internal */
   public placeOf(_index: number): TextPosition | null {
     return null;
   }

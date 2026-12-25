@@ -561,7 +561,7 @@ export declare class DiffWorker {
 }
 
 /**
- * What a diff view shows, as {@link DiffEditorComponent.place} tells it: the line at each side's top and the unchanged regions a person expanded.
+ * What a diff view shows, as {@link DiffEditorComponent.place} tells it: the line at each side's top, the unchanged regions a person expanded and the line ranges of the changes.
  * It holds no pixels and none of the text, so another font size, width or wrap shows the same line at the top; an app keeps it as it is and gives it back unread.
  */
 export declare class DiffPlace {
@@ -683,9 +683,10 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly wrap: InputSignal<boolean>;
 
   /**
-   * The place the view opens at, as {@link place} told it in an earlier view of the same two texts, or null, when not bound, for their start.
-   * It is read once, when {@link diff} is given, and the first frame shows it already.
-   * A place that no longer fits the texts, since a side has fewer lines or an expanded region is gone, is left out, and the view opens at the start.
+   * The place the view opens at, as {@link place} told it in an earlier view of the same two texts.
+   * With null, or when not bound, a new view opens at the start, and one that already shows another diff stays where it is.
+   * It is read once, when {@link diff} is given, and the first frame shows it already, with the changes the place holds until the texts are compared.
+   * A place that no longer fits the texts, since the numbers of lines differ or an expanded region is gone, is left out, and the view goes to the start with no region expanded.
    */
   readonly startPlace: InputSignal<DiffPlace | null>;
 

@@ -34,4 +34,12 @@ describe("CodePlace", () => {
     expect(places.map(t => [t.line, t.isBlank, t.rest, t.left])).toEqual([[0, false, 0.5, 4], [1, true, 0, 4], [1, false, 0.5, 4], [2, true, 0, 4]]);
     expect(places.map(t => t.top.rowIn(layout, null))).toEqual([0, 2, 2, 3]);
   });
+
+  it("gives the place of another line or an embedded one, at the same column and scrolled as far", () => {
+    const place: CodePlace = CodePlace.of(TopRow.ofLine(4, 12), 9, 0.5, 3);
+    const places: readonly CodePlace[] = [place.at(7), place.atEmbedded(5, 2), place.atEmbedded(5, 2).at(1)];
+
+    expect(places.map(t => [t.line, t.embeddedLine, t.isBlank, t.top.column, t.rest, t.left])).toEqual([
+      [7, null, false, 12, 0.5, 3], [5, 2, false, 12, 0.5, 3], [1, null, false, 12, 0.5, 3]]);
+  });
 });

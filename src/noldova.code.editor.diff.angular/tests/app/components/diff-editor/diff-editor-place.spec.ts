@@ -9,16 +9,21 @@
 import "@noldova/context.core";
 
 import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
+import type { CodeBarAction } from "@noldova/code.editor.angular";
 import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
+import { DiffBar } from "../../../../src/app/models/diff-bar.ts";
 import type { DiffPlace } from "../../../../src/app/models/diff-place.ts";
 import { DiffEditorSettings } from "../../../../src/app/services/diff-editor-settings.ts";
+import { ChangeBars } from "../../../fixtures/change-bars.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
+import { DiffInputs } from "../../../fixtures/diff-inputs.fixture.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
+import { LeftPlace } from "../../../fixtures/left-place.fixture.ts";
 import { OtherLook } from "../../../fixtures/other-look.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
 import { SeenFrames } from "../../../fixtures/seen-frames.fixture.ts";
@@ -30,6 +35,19 @@ const GONE: readonly string[] = Array.from({ length: 30 }, (_, i) => `gone ${i} 
 const BEFORE: string = [...LINES.slice(0, 40), ...GONE, ...LINES.slice(40)].join("\n");
 const AFTER: string = LINES.map((t, i) => i === 100 ? `new ${LONG}\n${t}` : t).join("\n");
 const EDITED: string = LINES.map((t, i) => i === 60 ? `${t} edited` : t).join("\n");
+const AFTER_GONE: string = LINES.join("\n");
+const LEFT: readonly LeftPlace[] = [
+  new LeftPlace("a line of both sides, side by side", BEFORE, AFTER, 90, DiffLayout.SideBySide, DiffLayout.SideBySide, "line 60 | line 60"),
+  new LeftPlace("a line of both sides, left inline and opened side by side", BEFORE, AFTER, 90, DiffLayout.Inline, DiffLayout.SideBySide, "line 60 | line 60"),
+  new LeftPlace("a line of both sides, left side by side and opened inline", BEFORE, AFTER, 90, DiffLayout.SideBySide, DiffLayout.Inline, "line 60"),
+  new LeftPlace("a removed line, side by side", BEFORE, AFTER, 50, DiffLayout.SideBySide, DiffLayout.SideBySide, "gone 10 | "),
+  new LeftPlace("a removed line, left inline and opened side by side", BEFORE, AFTER, 50, DiffLayout.Inline, DiffLayout.SideBySide, "gone 10 | "),
+  new LeftPlace("a removed line, left side by side and opened inline", BEFORE, AFTER, 50, DiffLayout.SideBySide, DiffLayout.Inline, "gone 10"),
+  new LeftPlace("a removed line, inline", BEFORE, AFTER, 50, DiffLayout.Inline, DiffLayout.Inline, "gone 10"),
+  new LeftPlace("an added line, side by side", AFTER_GONE, BEFORE, 50, DiffLayout.SideBySide, DiffLayout.SideBySide, " | gone 10"),
+  new LeftPlace("an added line, left inline and opened side by side", AFTER_GONE, BEFORE, 50, DiffLayout.Inline, DiffLayout.SideBySide, " | gone 10"),
+  new LeftPlace("an added line, left side by side and opened inline", AFTER_GONE, BEFORE, 50, DiffLayout.SideBySide, DiffLayout.Inline, "gone 10")
+];
 const LOOKS: readonly OtherLook[] = [
   new OtherLook("the same look", false, "40rem", ""),
   new OtherLook("wrapped lines", true, "40rem", ""),
@@ -41,6 +59,11 @@ describe("DiffEditorComponent's place", () => {
   const whole = (): void => DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 100_000 });
   const tops = (view: DiffFixture): readonly string[] => WrappedSides.topTexts(view).map(t => t.split(" ").slice(0, 2).join(" "));
   const positions = (view: DiffFixture): number => new Set(WrappedSides.scrollers(view).map(t => Math.round(t.scrollTop))).size;
+  const linesOf = (view: DiffFixture): readonly unknown[] => {
+    const place: DiffPlace | null = view.fixture.componentInstance.place();
+
+    return [place?.original?.line, place?.modified?.line, place?.modified?.embeddedLine];
+  };
   const leftAt = async (view: DiffFixture, row: number): Promise<DiffPlace | null> => {
     await WrappedSides.settledAsync(view);
     await WrappedSides.scrollToRowAsync(view, row);
@@ -63,13 +86,15 @@ describe("DiffEditorComponent's place", () => {
     const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(BEFORE, AFTER, DiffLayout.SideBySide), 90);
     const diff: DocumentDiff = await settledDiff(BEFORE, AFTER);
     document.documentElement.style.setProperty("--nol-code-editor-font-size", fontSize);
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("--nol-code-editor-font-size");
+    });
     const frames: SeenFrames = new SeenFrames();
     const view: DiffFixture = await openAt(diff, DiffLayout.SideBySide, place, { wrap });
     view.host.style.width = width;
     await WrappedSides.settledAsync(view);
     const shown: readonly string[] = tops(view);
     const seen: readonly string[] = await frames.endAsync();
-    document.documentElement.style.removeProperty("--nol-code-editor-font-size");
 
     expect(shown).toEqual(["line 60", "line 60"]);
     expect(seen).toEqual(["line 60 | line 60"]);
@@ -102,20 +127,6 @@ describe("DiffEditorComponent's place", () => {
     expect(await frames.endAsync()).toEqual(["gone 10"]);
   });
 
-  it("shows the same line when it was left in one column and opens side by side, and the other way round", async () => {
-    whole();
-    const shown: (readonly string[])[] = [];
-    for (const [from, to] of [[DiffLayout.Inline, DiffLayout.SideBySide], [DiffLayout.SideBySide, DiffLayout.Inline]] as const) {
-      const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(BEFORE, AFTER, from), 90);
-      const view: DiffFixture = await openAt(await settledDiff(BEFORE, AFTER), to, place);
-      await WrappedSides.settledAsync(view);
-      shown.push(tops(view));
-      view.fixture.destroy();
-    }
-
-    expect(shown).toEqual([["line 60", "line 60"], ["line 60"]]);
-  });
-
   it.each([DiffSide.Original, DiffSide.Modified])("opens the only side of a diff whose %s side is missing where it was left", async missing => {
     const [before, after]: readonly string[] = missing === DiffSide.Original ? ["", AFTER] : [AFTER, ""];
     const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(before ?? "", after ?? "", DiffLayout.SideBySide, null, undefined, {}, missing), 70);
@@ -146,24 +157,68 @@ describe("DiffEditorComponent's place", () => {
       [RowKind.Fold, RowKind.Fold, RowKind.Fold], ["line 0", "line 0", "line 0 | line 0"], ["line 20", "line 20", "line 20 | line 20"]]);
   });
 
-  it("shows the line before the texts are compared and doesn't move when they are, telling the same place all along", async () => {
+  it.each(LEFT)("shows $name at once while the texts are still compared, and doesn't move when they are, wrapped or not", async left => {
     whole();
-    const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(BEFORE, AFTER, DiffLayout.SideBySide), 90);
-    const runner: HeldRunner = new HeldRunner();
-    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(BEFORE), TextDocument.fromText(AFTER), undefined, runner);
-    const frames: SeenFrames = new SeenFrames();
-    const view: DiffFixture = await openAt(diff, DiffLayout.SideBySide, place);
-    await WrappedSides.settledAsync(view);
-    const pending: DiffPlace | null = view.fixture.componentInstance.place();
-    const before: readonly string[] = tops(view);
-    runner.release();
-    await diff.settledAsync();
+    const shown: (readonly unknown[])[] = [];
+    for (const wrap of [false, true]) {
+      const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(left.before, left.after, left.from), left.row);
+      const runner: HeldRunner = new HeldRunner();
+      const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(left.before), TextDocument.fromText(left.after), undefined, runner);
+      const frames: SeenFrames = new SeenFrames();
+      const view: DiffFixture = await openAt(diff, left.to, place, { wrap });
+      await WrappedSides.settledAsync(view);
+      const pending: readonly unknown[] = [diff.pending, tops(view).join(SeenFrames.SEPARATOR), linesOf(view)];
+      runner.release();
+      await diff.settledAsync();
+      await WrappedSides.settledAsync(view);
+      shown.push([...pending, tops(view).join(SeenFrames.SEPARATOR), await frames.endAsync()]);
+      expect(linesOf(view)).toEqual(pending[2]);
+      view.fixture.destroy();
+    }
+
+    const expected: readonly unknown[] = [true, left.shown, expect.anything(), left.shown, [left.shown]];
+    expect(shown).toEqual([expected, expected]);
+  });
+
+  it("opens inline at the change whose bar row was at the top side by side", async () => {
+    whole();
+    const bars: ChangeBars = new ChangeBars([new DiffBar(DiffSide.Original, "Was", null, new List<CodeBarAction>())]);
+    const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(AFTER_GONE, BEFORE, DiffLayout.SideBySide, null, undefined,
+      { [DiffInputs.bars]: bars }), 40);
+    const view: DiffFixture = await openAt(await settledDiff(AFTER_GONE, BEFORE), DiffLayout.Inline, place);
     await WrappedSides.settledAsync(view);
 
-    expect(pending).toBe(place);
-    expect([before, tops(view)]).toEqual([["line 60", "line 60"], ["line 60", "line 60"]]);
-    expect(await frames.endAsync()).toEqual(["line 60 | line 60"]);
-    expect([WrappedSides.uneven(view), positions(view)]).toEqual([[], 1]);
+    expect(tops(view)).toEqual(["gone 0"]);
+  });
+
+  it("keeps the opened parts when a person scrolls and leaves before the texts are compared", async () => {
+    const texts: readonly string[] = [LINES.join("\n"), EDITED];
+    const heldDiff = (runner: HeldRunner): DocumentDiff =>
+      new DocumentDiff(TextDocument.fromText(texts[0] ?? ""), TextDocument.fromText(texts[1] ?? ""), undefined, runner);
+    const first: DiffFixture = await DiffFixture.renderAsync(texts[0] ?? "", texts[1] ?? "", DiffLayout.SideBySide);
+    first.click(0, 0);
+    await WrappedSides.settledAsync(first);
+    const place: DiffPlace | null = first.fixture.componentInstance.place();
+    first.fixture.componentRef.setInput(DiffInputs.diff, heldDiff(new HeldRunner()));
+    const unknown: DiffPlace | null = await leftAt(first, 30);
+    const known: DiffPlace | null = await leftAt(await openAt(heldDiff(new HeldRunner()), DiffLayout.SideBySide, place), 30);
+    const shown: (readonly string[])[] = [];
+    for (const left of [unknown, known]) {
+      const runner: HeldRunner = new HeldRunner();
+      const diff: DocumentDiff = heldDiff(runner);
+      const view: DiffFixture = await openAt(diff, DiffLayout.SideBySide, left);
+      await WrappedSides.settledAsync(view);
+      const pending: readonly string[] = tops(view);
+      runner.release();
+      await diff.settledAsync();
+      await WrappedSides.settledAsync(view);
+      shown.push([...pending, ...tops(view)]);
+      view.fixture.destroy();
+    }
+
+    expect([unknown?.changes, known?.changes?.count()]).toEqual([null, 1]);
+    expect([unknown, known].map(t => t?.opened.toArray())).toEqual([[0], [0]]);
+    expect(shown).toEqual([["line 30", "line 30", "line 30", "line 30"], ["line 30", "line 30", "line 30", "line 30"]]);
   });
 
   it("opens at the start when a side has fewer lines or an open part is gone, before or after the texts are compared", async () => {
@@ -247,5 +302,38 @@ describe("DiffEditorComponent's place", () => {
     await WrappedSides.settledAsync(view);
 
     expect(tops(view)).toEqual(["line 60", "line 60"]);
+  });
+
+  it("goes to the start with no part open when the next diff in the same view has fewer lines than its place", async () => {
+    const first: DiffFixture = await DiffFixture.renderAsync(LINES.join("\n"), EDITED, DiffLayout.SideBySide);
+    first.click(0, 0);
+    await WrappedSides.settledAsync(first);
+    await WrappedSides.scrollToRowAsync(first, 46);
+    const place: DiffPlace | null = first.fixture.componentInstance.place();
+    const short: readonly string[] = LINES.slice(0, 43);
+    first.fixture.componentRef.setInput("startPlace", place);
+    first.fixture.componentRef.setInput(DiffInputs.diff, await settledDiff(short.join("\n"), short.map((t, i) => i === 40 ? `${t} edited` : t).join("\n")));
+    await WrappedSides.settledAsync(first);
+
+    expect(place?.modified?.line).toBe(46);
+    expect(tops(first).map(t => t.startsWith("Show"))).toEqual([true, true]);
+    expect([WrappedSides.scrollers(first).map(t => t.scrollTop), first.fixture.componentInstance.place()]).toEqual([[0, 0], null]);
+  });
+
+  it.each([DiffLayout.SideBySide, DiffLayout.Inline])("has no place at its start in layout %s", async layout => {
+    whole();
+    const view: DiffFixture = await DiffFixture.renderAsync(BEFORE, AFTER, layout);
+
+    expect(view.fixture.componentInstance.place()).toBeNull();
+  });
+
+  it("stays where it is when the next diff in the same view comes without a place", async () => {
+    whole();
+    const view: DiffFixture = await DiffFixture.renderAsync(LINES.join("\n"), EDITED, DiffLayout.SideBySide);
+    await WrappedSides.scrollToRowAsync(view, 20);
+    view.fixture.componentRef.setInput(DiffInputs.diff, await settledDiff(LINES.join("\n"), LINES.map((t, i) => i === 80 ? `${t} edited` : t).join("\n")));
+    await WrappedSides.settledAsync(view);
+
+    expect(tops(view)).toEqual(["line 20", "line 20"]);
   });
 });

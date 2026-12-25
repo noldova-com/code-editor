@@ -73,4 +73,17 @@ describe("TopRow", () => {
       rowOf5(layoutOf(null, [...all.slice(0, 1), new CodeSpacer(2, 1)]), null)]).toEqual([1, 1, 2, 2, 2]);
     expect([rowOf5(layoutOf(wraps, shorter), wraps), rowOf5(layoutOf(null, shorter), null)]).toEqual([2, 2]);
   });
+
+  it("finds an embedded line by its line in its own document, in whichever rows hold it, and goes to the closest one above it or to the line below", () => {
+    using wraps = wrapsOf(20);
+    const wrapped: RowLayout = layoutOf(wraps, all);
+    const parts: RowLayout = layoutOf(null, [...all.slice(0, 1), new CodeEmbeddedLines(1, other, 0, 1), new CodeEmbeddedLines(1, other, 2, 1)]);
+    const top: TopRow = TopRow.of(wrapped, wraps, 4);
+
+    expect([top.embeddedLine, top.column, TopRow.of(wrapped, wraps, 1).embeddedLine, TopRow.of(wrapped, wraps, 0).embeddedLine]).toEqual([1, 20, null, null]);
+    expect([TopRow.ofEmbedded(1, 1, 20).rowIn(wrapped, wraps), TopRow.ofEmbedded(1, 1, 0).rowIn(wrapped, wraps)]).toEqual([4, 3]);
+    expect([0, 1, 2].map(t => TopRow.ofEmbedded(1, t, 0).rowIn(parts, null))).toEqual([2, 2, 3]);
+    expect([TopRow.ofEmbedded(3, 1, 0).rowIn(parts, null), TopRow.ofEmbedded(2, 1, 0).rowIn(parts, null)]).toEqual([6, 5]);
+    expect(TopRow.of(wrapped, wraps, wrapped.rowCount - 2).column).toBe(0);
+  });
 });

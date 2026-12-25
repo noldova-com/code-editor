@@ -11,6 +11,7 @@ import { TopRow } from "./top-row.ts";
 export class CodePlace {
   public readonly line: number;
   public readonly isBlank: boolean;
+  public readonly embeddedLine: number | null;
 
   /** @internal */
   public readonly top: TopRow;
@@ -24,9 +25,18 @@ export class CodePlace {
   private constructor(top: TopRow, line: number, isBlank: boolean, rest: number, left: number) {
     this.line = line;
     this.isBlank = isBlank;
+    this.embeddedLine = top.embeddedLine;
     this.top = top;
     this.rest = rest;
     this.left = left;
+  }
+
+  public at(line: number): CodePlace {
+    return new CodePlace(TopRow.ofLine(line, this.top.column), line, false, this.rest, this.left);
+  }
+
+  public atEmbedded(beforeLine: number, embeddedLine: number): CodePlace {
+    return new CodePlace(TopRow.ofEmbedded(beforeLine, embeddedLine, this.top.column), beforeLine, false, this.rest, this.left);
   }
 
   /** @internal */

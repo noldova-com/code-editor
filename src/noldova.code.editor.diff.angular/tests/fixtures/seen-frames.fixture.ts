@@ -6,12 +6,14 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { onTestFinished } from "vitest";
+
 import { DiffSelectors } from "./diff-selectors.fixture.ts";
 
 export class SeenFrames {
   private static readonly LAST: number = 3;
   private static readonly EMPTY: string = "an empty frame";
-  private static readonly SEPARATOR: string = " | ";
+  public static readonly SEPARATOR: string = " | ";
   private readonly seen: string[] = [];
   private readonly painted: MessageChannel = new MessageChannel();
   private readonly enough: PromiseWithResolvers<void> = Promise.withResolvers<void>();
@@ -34,15 +36,20 @@ export class SeenFrames {
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
+    onTestFinished(() => this.stop());
   }
 
   public async endAsync(): Promise<readonly string[]> {
     this.left = SeenFrames.LAST;
     await this.enough.promise;
-    this.isOver = true;
-    this.painted.port1.close();
+    this.stop();
 
     return [...new Set(this.seen)];
+  }
+
+  private stop(): void {
+    this.isOver = true;
+    this.painted.port1.close();
   }
 
   private static topOf(pane: HTMLElement): string {

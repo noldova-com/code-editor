@@ -845,6 +845,44 @@ export declare class CodePlace {
    * Whether the row at the top is blank, such as a {@link CodeSpacer}'s, so {@link line} is the one after it.
    */
   readonly isBlank: boolean;
+
+  /**
+   * The line's index in its own document, from 0, when the row at the top is one of {@link CodeEmbeddedLines}; otherwise null.
+   */
+  readonly embeddedLine: number | null;
+
+  /**
+   * Gives the place of another line, at the same column and with the same scrolling sideways and inside the row, such as for a view that lies beside this one.
+   *
+   * @param line The line's index, from 0.
+   * @returns The new place.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function showBeside(place: CodePlace, other: CodeEditorComponent, line: number): void {
+   *   other.showPlace(place.at(line));
+   * }
+   * ```
+   */
+  at(line: number): CodePlace;
+
+  /**
+   * Gives the place of a line of {@link CodeEmbeddedLines}, at the same column and with the same scrolling sideways and inside the row.
+   *
+   * @param beforeLine The line the embedded ones stand before, from 0.
+   * @param embeddedLine The line's index in its own document, from 0.
+   * @returns The new place; a view without that embedded line shows the closest one above it there, or else the line they stand before.
+   * @example
+   * ```ts
+   * import type { CodeEditorComponent, CodePlace } from "@noldova/code.editor.angular";
+   *
+   * function showRemoved(place: CodePlace, view: CodeEditorComponent): void {
+   *   view.showPlace(place.atEmbedded(4, 9));
+   * }
+   * ```
+   */
+  atEmbedded(beforeLine: number, embeddedLine: number): CodePlace;
 }
 
 /**
