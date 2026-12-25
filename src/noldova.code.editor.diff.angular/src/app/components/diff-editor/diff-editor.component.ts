@@ -258,8 +258,9 @@ export class DiffEditorComponent implements IDiffNavigator {
     });
     afterRenderEffect(() => {
       this.version();
+      const diff: DocumentDiff = this.diff();
       const place: DiffPlace | null = this.placing();
-      if (this.isCompared || this.diff().pending)
+      if (this.isCompared || diff.pending)
         return;
       this.isCompared = true;
       if (!Object.isNull(place) && !place.fitsParts(untracked(this.folds).original.select(t => t.startLine)))

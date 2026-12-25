@@ -362,6 +362,21 @@ describe("DiffEditorComponent's place", () => {
     expect(view.fixture.componentInstance.place()).toBeNull();
   });
 
+  it("tells none of the last diff's opened parts for the next one in the same view, compared already and without a place", async () => {
+    const first: DiffFixture = await DiffFixture.renderAsync(LINES.join("\n"), EDITED, DiffLayout.SideBySide);
+    first.click(0, 0);
+    await WrappedSides.settledAsync(first);
+    const view: DiffFixture = await openAt(await settledDiff(LINES.join("\n"), EDITED), DiffLayout.SideBySide, await leftAt(first, 20));
+    await WrappedSides.settledAsync(view);
+    await WrappedSides.scrollToRowAsync(view, 5);
+    const opened: readonly number[] | undefined = view.fixture.componentInstance.place()?.opened.toArray();
+    view.fixture.componentRef.setInput("startPlace", null);
+    view.fixture.componentRef.setInput(DiffInputs.diff, await settledDiff(LINES.join("\n"), LINES.map((t, i) => i === 3 ? `${t} edited` : t).join("\n")));
+    await WrappedSides.settledAsync(view);
+
+    expect([opened, view.fixture.componentInstance.place()?.opened.toArray() ?? []]).toEqual([[0], []]);
+  });
+
   it("stays where it is when the next diff in the same view comes without a place", async () => {
     whole();
     const view: DiffFixture = await DiffFixture.renderAsync(LINES.join("\n"), EDITED, DiffLayout.SideBySide);
