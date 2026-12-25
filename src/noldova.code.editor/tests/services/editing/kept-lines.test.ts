@@ -145,7 +145,7 @@ export class KeptLinesTests {
 
     Assert.areEqual(text, document.text());
     Assert.isTrue(work.linesCopied < 20_000, `The four changes copied ${work.linesCopied} lines.`);
-    Assert.areEqual(3, work.textSplits);
+    Assert.areEqual(2, work.textSplits);
   }
 
   @TestMethod
