@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { List } from "@noldova/context.collections";
+import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 import type { ILineTokenizer } from "../../interfaces/tokens/i-line-tokenizer.js";
 import type { ITokenizerState } from "../../interfaces/tokens/i-tokenizer-state.js";
@@ -44,7 +44,7 @@ export class TokenCache implements Disposable {
   }
 
   public tokensOf(line: number): LineTokens {
-    if (line - this.validLines >= Resources.provisionalLines)
+    if (this.isFar(line))
       return this.provisionalOf(line);
     while (this.validLines <= line)
       this.tokenizeNext();
@@ -63,8 +63,29 @@ export class TokenCache implements Disposable {
     return this.validLines < end;
   }
 
+  public prepare(lines: IReadOnlyList<number>, hasTime: () => boolean): boolean {
+    const count: number = this.results.items.count();
+    let isWorking: boolean = false;
+    for (const line of lines.where(t => t < count))
+      while (this.validLines <= line && !(this.isFar(line) && this.provisional.has(line))) {
+        if (isWorking && !hasTime())
+          return true;
+        isWorking = true;
+        if (this.isFar(line))
+          this.provisionalOf(line);
+        else
+          this.tokenizeNext();
+      }
+
+    return false;
+  }
+
   public [Symbol.dispose](): void {
     this.stop();
+  }
+
+  private isFar(line: number): boolean {
+    return line - this.validLines >= Resources.provisionalLines;
   }
 
   private provisionalOf(line: number): LineTokens {

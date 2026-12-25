@@ -3860,6 +3860,30 @@ export declare class TokenCache implements Disposable {
   advance(hasTime: () => boolean, endLine?: number): boolean;
 
   /**
+   * Gets the tokens of lines about to be drawn ready, so that
+   * {@link TokenCache.tokensOf} then gives them without tokenizing.
+   *
+   * @param lines The zero-based lines, from the top down; one past the
+   * document's end is left out. A line far past {@link TokenCache.validLineCount} gets
+   * provisional tokens, as `tokensOf` gives it.
+   * @param hasTime Called after each line tokenized while more remain;
+   * returning false stops the work. At least one line is tokenized when any
+   * isn't ready.
+   * @returns True while some of the lines aren't ready.
+   * @example
+   * ```ts
+   * import { TextDocument, TokenCache, type ILineTokenizer } from "@noldova/code.editor";
+   * import { List } from "@noldova/context.collections";
+   *
+   * declare const tokenizer: ILineTokenizer;
+   * using cache = new TokenCache(TextDocument.fromText("let a;\nlet b;"), tokenizer);
+   * const deadline = performance.now() + 5;
+   * cache.prepare(new List([0, 1]), () => performance.now() < deadline); // false once both are ready
+   * ```
+   */
+  prepare(lines: IReadOnlyList<number>, hasTime: () => boolean): boolean;
+
+  /**
    * Stops following the document's edits; the tokenizer is left open.
    *
    * @example

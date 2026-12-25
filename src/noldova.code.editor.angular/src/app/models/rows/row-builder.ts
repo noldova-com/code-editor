@@ -39,15 +39,18 @@ export class RowBuilder {
   private readonly layers: IReadOnlyList<ICodeDecorations>;
   private readonly openFolds: ReadonlyMap<number, CodeFold>;
   private readonly wraps: LineWraps | null;
+  private readonly isPlain: boolean;
   private readonly numbering: ICodeNumbering | null;
 
+  // Plain rows show their text without its tokens, for a view whose lines aren't tokenized yet.
   public constructor(document: TextDocument, cache: TokenCache | null, layers: IReadOnlyList<ICodeDecorations>, openFolds: ReadonlyMap<number, CodeFold>,
-    wraps: LineWraps | null = null) {
+    wraps: LineWraps | null = null, isPlain: boolean = false) {
     this.document = document;
     this.cache = cache;
     this.layers = layers;
     this.openFolds = openFolds;
     this.wraps = wraps;
+    this.isPlain = isPlain;
     this.numbering = layers.lastOrDefault(t => !Object.isNull(t.numbering))?.numbering ?? null;
   }
 
@@ -63,7 +66,7 @@ export class RowBuilder {
   private lineRow(line: number, index: number, found: readonly LayerLines[]): CodeRow {
     const text: string = this.document.lineText(line);
     const piece: RowPiece = RowPiece.at(this.wraps?.startsOf(line) ?? LineBreaker.unbroken, index, text.length);
-    const segments: IReadOnlyList<LineSegment> = RowBuilder.segmentsOf(text, this.cache, line);
+    const segments: IReadOnlyList<LineSegment> = this.segmentsOf(text, this.cache, line);
 
     return RowBuilder.painted(line + 1, this.numbering?.numberOf(line) ?? null, text, segments, CodeRowKind.Line, line, found,
       this.openFolds.get(line) ?? null, piece, line);
@@ -99,7 +102,7 @@ export class RowBuilder {
     const found: readonly LayerLines[] = Object.isNull(rows.decorations) ? [] : [new LayerLines(rows.decorations, line, line + 1)];
     const paired: boolean = !Object.isNull(this.numbering);
 
-    return RowBuilder.painted(paired ? null : line + 1, paired ? line + 1 : null, text, RowBuilder.segmentsOf(text, rows.tokens, line), CodeRowKind.Embedded,
+    return RowBuilder.painted(paired ? null : line + 1, paired ? line + 1 : null, text, this.segmentsOf(text, rows.tokens, line), CodeRowKind.Embedded,
       line, found, null, piece ?? RowPiece.at(LineBreaker.unbroken, 0, text.length), null);
   }
 
@@ -139,7 +142,7 @@ export class RowBuilder {
       .toList();
   }
 
-  private static segmentsOf(text: string, cache: TokenCache | null, line: number): IReadOnlyList<LineSegment> {
-    return TokenSegments.fill(text.length, Object.isNull(cache) ? RowBuilder.NO_TOKENS : cache.tokensOf(line).tokens);
+  private segmentsOf(text: string, cache: TokenCache | null, line: number): IReadOnlyList<LineSegment> {
+    return TokenSegments.fill(text.length, this.isPlain || Object.isNull(cache) ? RowBuilder.NO_TOKENS : cache.tokensOf(line).tokens);
   }
 }
