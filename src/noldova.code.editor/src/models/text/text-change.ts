@@ -9,7 +9,7 @@
 import type { IReadOnlyList } from "@noldova/context.collections";
 
 import type { AppliedEdit } from "../editing/applied-edit.js";
-import { TextEdit } from "./text-edit.js";
+import type { TextEdit } from "./text-edit.js";
 
 export class TextChange {
   public readonly version: number;
@@ -21,6 +21,6 @@ export class TextChange {
   }
 
   public inverse(): IReadOnlyList<TextEdit> {
-    return this.edits.select(t => new TextEdit(t.newRange, t.oldText)).toList();
+    return this.edits.select(t => t.inverse()).toList();
   }
 }

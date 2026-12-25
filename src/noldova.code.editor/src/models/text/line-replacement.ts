@@ -6,17 +6,17 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { LineChunk } from "./line-chunk.js";
+
 export class LineReplacement {
   public readonly start: number;
   public readonly deleteCount: number;
-  public readonly texts: readonly string[];
-  public readonly endings: readonly string[];
+  public readonly lines: readonly LineChunk[];
 
-  public constructor(start: number, deleteCount: number, texts: readonly string[], endings: readonly string[]) {
+  public constructor(start: number, deleteCount: number, lines: readonly LineChunk[]) {
     this.start = start;
     this.deleteCount = deleteCount;
-    this.texts = texts;
-    this.endings = endings;
+    this.lines = lines;
   }
 
   public get end(): number {

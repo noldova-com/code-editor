@@ -434,6 +434,15 @@ export declare class AppliedEdit {
    */
   readonly text: string;
   /**
+   * The length of {@link AppliedEdit.oldText} in UTF-16 units. Unlike the
+   * text's own length, it costs nothing to read after a change to many lines.
+   */
+  readonly oldLength: number;
+  /**
+   * The length of {@link AppliedEdit.text} in UTF-16 units, as cheap to read.
+   */
+  readonly length: number;
+  /**
    * The zero-based UTF-16 offset of {@link AppliedEdit.oldRange}'s start, in
    * the document before the change.
    */
@@ -453,7 +462,7 @@ export declare class AppliedEdit {
    * import { AppliedEdit, TextRange } from "@noldova/code.editor";
    *
    * const edit = new AppliedEdit(TextRange.of(0, 1, 0, 3), TextRange.of(0, 1, 0, 2), "bc", "X", 1);
-   * edit.text.length - edit.oldText.length; // -1
+   * edit.length - edit.oldLength; // -1
    * ```
    */
   constructor(oldRange: TextRange, newRange: TextRange, oldText: string, text: string, oldOffset: number);
