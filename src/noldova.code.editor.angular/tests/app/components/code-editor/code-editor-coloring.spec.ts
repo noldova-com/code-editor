@@ -32,6 +32,12 @@ describe("CodeEditorComponent coloring the lines in view", () => {
   const colored = (view: EditorFixture): number => view.all(".nol-code-editor-token-keyword").length;
   const setTokenizer = (view: EditorFixture, tokenizer: WatchedTokenizer): void => view.fixture.componentRef.setInput("language",
     FixedHighlighter.register(TestBed.inject(CodeEditorRegistries).registries, () => Promise.resolve(tokenizer)));
+  const open = (view: EditorFixture): void => {
+    const opened: TextDocument = TextDocument.fromText(EditorFixture.code(20_000, "const first = 0;"));
+    view.fixture.componentRef.setInput("document", opened);
+    view.fixture.componentRef.setInput("history", new UndoHistory(opened));
+    view.fixture.detectChanges();
+  };
 
   it("shows them plain while a slow tokenizer reads them, a line in each task, and colors them all at once", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.code(20_000, "const first = 0;"));
@@ -55,17 +61,27 @@ describe("CodeEditorComponent coloring the lines in view", () => {
     view.fixture.destroy();
   });
 
-  it("draws them colored from the first when the tokenizer reads them within one slice", async () => {
+  it("draws them colored from the first when a tokenizer used before reads them within one slice", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync("let old;", new RenderOptions(new KeywordTokenizer()));
-    const opened: TextDocument = TextDocument.fromText(EditorFixture.code(20_000, "const first = 0;"));
 
-    view.fixture.componentRef.setInput("document", opened);
-    view.fixture.componentRef.setInput("history", new UndoHistory(opened));
-    view.fixture.detectChanges();
+    open(view);
 
     expect(view.texts(".nol-code-editor-line")[0]).toBe("const first = 0;");
     expect(colored(view)).toBe(view.all(".nol-code-editor-line").length);
     await view.stableAsync();
+    view.fixture.destroy();
+  });
+
+  it("draws them plain first when a tokenizer used before takes longer than one slice, and colors them all at once", async () => {
+    const tokenizer: WatchedTokenizer = new WatchedTokenizer(() => vi.advanceTimersByTime(Resources.backgroundSliceMilliseconds));
+    const view: EditorFixture = await EditorFixture.renderAsync("let old;", new RenderOptions(tokenizer));
+
+    open(view);
+    const drawn: number = colored(view);
+    await view.stableAsync();
+
+    expect([drawn, view.texts(".nol-code-editor-line")[0]]).toEqual([0, "const first = 0;"]);
+    expect(colored(view)).toBe(view.all(".nol-code-editor-line").length);
     view.fixture.destroy();
   });
 

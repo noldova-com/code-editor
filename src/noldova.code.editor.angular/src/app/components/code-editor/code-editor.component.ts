@@ -74,6 +74,7 @@ export class CodeEditorComponent {
   private static readonly NO_DECORATIONS: IReadOnlyList<ICodeDecorations> = new List<ICodeDecorations>();
   private static readonly NO_FOLDS: IReadOnlyList<CodeFold> = new List<CodeFold>();
   private static readonly NO_SELECTIONS: IReadOnlyList<TextSelection> = new List<TextSelection>();
+  private static readonly USED_TOKENIZERS: WeakSet<ILineTokenizer> = new WeakSet<ILineTokenizer>();
   private readonly scroller: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("scroller");
   private readonly content: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("content");
   private readonly textInput: Signal<ElementRef<HTMLTextAreaElement>> = viewChild.required<ElementRef<HTMLTextAreaElement>>("input");
@@ -90,6 +91,7 @@ export class CodeEditorComponent {
   private readonly colored: WritableSignal<TokenCache | null> = signal<TokenCache | null>(null);
   private readonly pendingTasks: PendingTasks = inject(PendingTasks);
   private endColoring: (() => void) | null = null;
+  private isTokenizerUsed: boolean = false;
   private highlightTicker: BackgroundTicker | null = null;
   private readonly searchProgress: WritableSignal<number> = signal<number>(0);
   private pendingMatch: MatchRequest | null = null;
@@ -273,10 +275,18 @@ export class CodeEditorComponent {
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
       const document: TextDocument = this.document();
-      const cache: TokenCache | null = Object.isNull(tokenizer) ? null : new TokenCache(document, tokenizer);
-      const ticker: BackgroundTicker | null = Object.isNull(cache) ? null : new BackgroundTicker(document, hasTime => {
-        if (this.isColoring(cache, hasTime))
-          return true;
+      if (Object.isNull(tokenizer)) {
+        this.cache.set(null);
+
+        return;
+      }
+      const cache: TokenCache = new TokenCache(document, tokenizer);
+      const ticker: BackgroundTicker = new BackgroundTicker(document, hasTime => {
+        if (this.awaitsColors(cache)) {
+          if (!this.colorWithin(cache, hasTime))
+            return true;
+          CodeEditorComponent.USED_TOKENIZERS.add(tokenizer);
+        }
         const from: number = cache.validLineCount;
         const more: boolean = cache.advance(hasTime, untracked(this.highlightEnd));
         this.onTokens(from, cache.validLineCount);
@@ -284,12 +294,13 @@ export class CodeEditorComponent {
         return more;
       });
       this.cache.set(cache);
+      this.isTokenizerUsed = CodeEditorComponent.USED_TOKENIZERS.has(tokenizer);
       this.highlightTicker = ticker;
       onCleanup(() => {
         this.highlightTicker = null;
         this.colorWith(null);
-        ticker?.[Symbol.dispose]();
-        cache?.[Symbol.dispose]();
+        ticker[Symbol.dispose]();
+        cache[Symbol.dispose]();
       });
     });
     effect(() => {
@@ -297,8 +308,8 @@ export class CodeEditorComponent {
       this.highlightEnd();
       untracked(() => {
         const deadline: number = performance.now() + Resources.backgroundSliceMilliseconds;
-        if (!Object.isNull(cache))
-          this.isColoring(cache, () => performance.now() < deadline);
+        if (!Object.isNull(cache) && this.awaitsColors(cache) && !(this.isTokenizerUsed && this.colorWithin(cache, () => performance.now() < deadline)))
+          this.endColoring ??= this.pendingTasks.add();
         this.highlightTicker?.resume();
       });
     });
@@ -989,18 +1000,18 @@ export class CodeEditorComponent {
   }
 
   // A new cache tokenizes the lines in view in slices, and the view shows them plain until all are ready, since a grammar's first lines take long.
-  // The first slice runs before the view is drawn, so lines tokenized within it never show plain. A view not measured yet has no lines to tokenize.
-  private isColoring(cache: TokenCache, hasTime: () => boolean): boolean {
-    if (untracked(this.colored) === cache || untracked(this.lastRow) === 0)
-      return false;
-    if (cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime)) {
-      this.endColoring ??= this.pendingTasks.add();
+  // Once a view was colored by a tokenizer, the next one's first slice runs before it is drawn, so lines ready within it never show plain.
+  // A view not measured yet has no lines to color.
+  private awaitsColors(cache: TokenCache): boolean {
+    return untracked(this.colored) !== cache && untracked(this.lastRow) > 0;
+  }
 
-      return true;
-    }
+  private colorWithin(cache: TokenCache, hasTime: () => boolean): boolean {
+    if (cache.prepare(new List<number>(untracked(() => this.linesInView())), hasTime))
+      return false;
     this.colorWith(cache);
 
-    return false;
+    return true;
   }
 
   private colorWith(cache: TokenCache | null): void {
