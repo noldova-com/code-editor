@@ -40,6 +40,7 @@ import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EmulatedMediaFixture } from "../../../fixtures/emulated-media.fixture.ts";
 import { GutterEdge } from "../../../fixtures/gutter-edge.fixture.ts";
+import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
 import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts";
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
@@ -478,14 +479,18 @@ describe(DiffEditorComponent.name, () => {
 
   it("diffs in a worker, marking an edit at once and every change when the result lands", async () => {
     using runner = DiffWorker.create();
+    const held: HeldRunner = new HeldRunner(runner);
+    held.release();
     const original: string[] = [...DiffFixture.lines(100001)];
     const modified: string[] = [...original];
     modified[1] = "changed";
-    const view: DiffFixture = await DiffFixture.renderAsync(original.join("\n"), modified.join("\n"), DiffLayout.SideBySide, null, runner);
+    const view: DiffFixture = await DiffFixture.renderAsync(original.join("\n"), modified.join("\n"), DiffLayout.SideBySide, null, held);
 
+    held.hold();
     view.diff.modified.apply(new List<TextEdit>([new TextEdit(TextRange.of(3, 0, 3, 4), "edited")]));
     await view.stableAsync();
     expect([view.diff.pending, view.kinds(1)[3]]).toEqual([true, RowKind.Added]);
+    held.release();
     await view.diff.settledAsync();
     await view.stableAsync();
 
