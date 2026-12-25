@@ -132,6 +132,59 @@ export class KeptLinesTests {
   }
 
   @TestMethod
+  public putsBackEachLineWhenADeletionLeftALoneCarriageReturnBeforeALineFeed(): void {
+    const document: TextDocument = TextDocument.fromText("a\rx\nb");
+    const history: UndoHistory = new UndoHistory(document);
+
+    KeptLinesTests.edit(history, [TextDocumentFixture.edit(1, 0, 1, 1, "")]);
+    const between: readonly string[] = KeptLinesTests.linesOf(document);
+    KeptLinesTests.edit(history, [TextDocumentFixture.edit(0, 0, 2, 0, "")]);
+    history.undo();
+    Expect.same(["a\r", "\n", "b"], between);
+    Expect.same(between, KeptLinesTests.linesOf(document));
+    history.undo();
+    Assert.areEqual("a\rx\nb", document.text());
+    history.redo();
+    history.redo();
+    Assert.areEqual("b", document.text());
+    history.undo();
+    history.undo();
+
+    Assert.areEqual("a\rx\nb", document.text());
+  }
+
+  @TestMethod
+  public putsBackTheSameLinesThroughRandomShortEditsUndosAndRedosWithEveryLineBreak(): void {
+    const random: SeededRandom = new SeededRandom(23);
+    const parts: readonly string[] = ["", "x", "\r", "\n", "\r\n", "y\rz"];
+    const document: TextDocument = TextDocument.fromText("a\rb\nc\r\nd\re\nf\r\ng\rh\ni");
+    const history: UndoHistory = new UndoHistory(document);
+    const states: (readonly string[])[] = [KeptLinesTests.linesOf(document)];
+    let at: number = 0;
+    for (let round: number = 0; round < 500; round++) {
+      const turn: number = random.next(4);
+      if (turn === 0 && at > 0) {
+        history.undo();
+        at--;
+      }
+      else if (turn === 1 && at < states.length - 1) {
+        history.redo();
+        at++;
+      }
+      else {
+        const first: number = random.next(document.lineCount);
+        const last: number = Math.min(document.lineCount - 1, first + random.next(3));
+        const startColumn: number = random.next(document.lineText(first).length + 1);
+        const endColumn: number = first === last ? document.lineText(last).length : random.next(document.lineText(last).length + 1);
+        KeptLinesTests.edit(history, [TextDocumentFixture.edit(first, startColumn, last, endColumn, parts[random.next(parts.length)] ?? "")]);
+        at++;
+        states.splice(at, states.length, KeptLinesTests.linesOf(document));
+      }
+      Expect.same(states[at], KeptLinesTests.linesOf(document));
+    }
+  }
+
+  @TestMethod
   public deletesNearlyAllOf100000LinesAndPutsThemBackCopyingOnlyTheLinesAroundTheEdges(): void {
     const text: string = ReferenceText.lines(100_000);
     const document: TextDocument = TextDocument.fromText(text);
@@ -201,7 +254,11 @@ export class KeptLinesTests {
     TextDocumentFixture.checkLines(document, text);
     const breaks: readonly string[] = [...text.matchAll(/\r\n|\r|\n/g)].map(t => t[0]);
     const lines: readonly string[] = text.split(/\r\n|\r|\n/).map((t, i) => t + (breaks[i] ?? ""));
-    Expect.same(lines, Array.from({ length: document.lineCount }, (_, i) => document.lineText(i) + document.lineEnding(i)));
+    Expect.same(lines, KeptLinesTests.linesOf(document));
+  }
+
+  private static linesOf(document: TextDocument): readonly string[] {
+    return Array.from({ length: document.lineCount }, (_, i) => document.lineText(i) + document.lineEnding(i));
   }
 
   private static rangeText(range: TextRange): string {
