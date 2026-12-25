@@ -4,6 +4,16 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.19
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.126 and `@noldova/diff` 0.0.4.
+
+**New:**
+
+- An app can open a diff where the person left it: the diff view tells its place with `place()`, and a later view of the same two texts opens there through its new `startPlace` input. For one code view there are `place()` and `showPlace()` (#303, #302).
+  A place names a line, not pixels, so it holds with another font size, width or wrap, side by side or inline. One that no longer fits is dropped quietly.
+- `DocumentDiff.startFrom` shows a place's changes until the texts are compared, so nothing moves when the comparison ends. An app applies a change, such as to stage it, only once the diff's `pending` is false (#303, #302).
+
 ## 0.0.18
 
 The seven packages over CONTEXT 0.0.22, the kit 0.0.125 and `@noldova/diff` 0.0.4.
