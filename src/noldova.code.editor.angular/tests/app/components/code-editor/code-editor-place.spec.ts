@@ -8,9 +8,15 @@
 
 import "@noldova/context.core";
 
+import { TextDocument } from "@noldova/code.editor";
+import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 
+import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
+import { CodeEmbeddedLines } from "../../../../src/app/models/rows/code-embedded-lines.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
 import type { CodePlace } from "../../../../src/app/models/rows/code-place.ts";
+import { EmbeddedFixture } from "../../../fixtures/embedded.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { WrapFixture } from "../../../fixtures/wrap.fixture.ts";
 
@@ -46,6 +52,20 @@ describe("CodeEditorComponent's place", () => {
 
     await second.scrollToAsync(0);
     expect(told).toEqual([0]);
+  });
+
+  it("shows an embedded line that stands after the last line", async () => {
+    const first: EditorFixture = await EditorFixture.renderAsync(text);
+    await first.scrollToAsync(40 * first.lineBox(0).height);
+    const place: CodePlace | null = first.editor.place()?.atEmbedded(1, 30) ?? null;
+    const rows: List<CodeInsertedRows> = new List<CodeInsertedRows>([new CodeEmbeddedLines(1, TextDocument.fromText(text), 0, 60)]);
+    const view: EmbeddedFixture = await EmbeddedFixture.renderAsync("only", [new CodeDecorations(undefined, undefined, undefined, rows)]);
+    view.editor.showPlace(place);
+    await view.stableAsync();
+    await EditorFixture.nextFrameAsync();
+    const shown: CodePlace | null = view.editor.place();
+
+    expect([place?.line, shown?.line, shown?.embeddedLine]).toEqual([1, 0, 30]);
   });
 
   it("goes to the start for no place, and stays where it is for a place on a line the text doesn't have", async () => {

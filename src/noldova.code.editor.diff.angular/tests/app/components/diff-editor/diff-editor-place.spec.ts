@@ -36,6 +36,8 @@ const BEFORE: string = [...LINES.slice(0, 40), ...GONE, ...LINES.slice(40)].join
 const AFTER: string = LINES.map((t, i) => i === 100 ? `new ${LONG}\n${t}` : t).join("\n");
 const EDITED: string = LINES.map((t, i) => i === 60 ? `${t} edited` : t).join("\n");
 const AFTER_GONE: string = LINES.join("\n");
+const TAIL: string = LINES.slice(0, 40).join("\n");
+const GONE_TAIL: string = [...LINES.slice(0, 40), ...GONE].join("\n");
 const LEFT: readonly LeftPlace[] = [
   new LeftPlace("a line of both sides, side by side", BEFORE, AFTER, 90, DiffLayout.SideBySide, DiffLayout.SideBySide, "line 60 | line 60"),
   new LeftPlace("a line of both sides, left inline and opened side by side", BEFORE, AFTER, 90, DiffLayout.Inline, DiffLayout.SideBySide, "line 60 | line 60"),
@@ -46,7 +48,11 @@ const LEFT: readonly LeftPlace[] = [
   new LeftPlace("a removed line, inline", BEFORE, AFTER, 50, DiffLayout.Inline, DiffLayout.Inline, "gone 10"),
   new LeftPlace("an added line, side by side", AFTER_GONE, BEFORE, 50, DiffLayout.SideBySide, DiffLayout.SideBySide, " | gone 10"),
   new LeftPlace("an added line, left inline and opened side by side", AFTER_GONE, BEFORE, 50, DiffLayout.Inline, DiffLayout.SideBySide, " | gone 10"),
-  new LeftPlace("an added line, left side by side and opened inline", AFTER_GONE, BEFORE, 50, DiffLayout.SideBySide, DiffLayout.Inline, "gone 10")
+  new LeftPlace("an added line, left side by side and opened inline", AFTER_GONE, BEFORE, 50, DiffLayout.SideBySide, DiffLayout.Inline, "gone 10"),
+  new LeftPlace("a removed last line, side by side", GONE_TAIL, TAIL, 45, DiffLayout.SideBySide, DiffLayout.SideBySide, "gone 5 | "),
+  new LeftPlace("a removed last line, left inline and opened side by side", GONE_TAIL, TAIL, 45, DiffLayout.Inline, DiffLayout.SideBySide, "gone 5 | "),
+  new LeftPlace("a removed last line, left side by side and opened inline", GONE_TAIL, TAIL, 45, DiffLayout.SideBySide, DiffLayout.Inline, "gone 5"),
+  new LeftPlace("a removed last line, inline", GONE_TAIL, TAIL, 45, DiffLayout.Inline, DiffLayout.Inline, "gone 5")
 ];
 const LOOKS: readonly OtherLook[] = [
   new OtherLook("the same look", false, "40rem", ""),
@@ -302,6 +308,35 @@ describe("DiffEditorComponent's place", () => {
     await WrappedSides.settledAsync(view);
 
     expect(tops(view)).toEqual(["line 60", "line 60"]);
+  });
+
+  it("keeps a part after a change of whitespace alone when the texts were compared without such changes before", async () => {
+    DiffFixture.useSettings({ [DiffEditorSettings.showWhitespaceChanges.id]: true });
+    const spaced: string = LINES.map((t, i) => i === 20 ? `  ${t}` : i === 60 ? `${t} edited` : t).join("\n");
+    const first: DiffFixture = await DiffFixture.renderAsync(LINES.join("\n"), spaced, DiffLayout.SideBySide);
+    await first.diff.settledAsync();
+    await WrappedSides.settledAsync(first);
+    first.click(0, first.kinds(0).indexOf(RowKind.Fold, 1));
+    await WrappedSides.settledAsync(first);
+    await WrappedSides.scrollToRowAsync(first, 20);
+    const left: readonly string[] = tops(first);
+    const place: DiffPlace | null = await leftAt(first, 20);
+    const runner: HeldRunner = new HeldRunner();
+    runner.release();
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText(LINES.join("\n")), TextDocument.fromText(spaced), undefined, runner);
+    await diff.settledAsync();
+    runner.hold();
+    const view: DiffFixture = await openAt(diff, DiffLayout.SideBySide, place);
+    await WrappedSides.settledAsync(view);
+    const pending: readonly unknown[] = [diff.pending, view.fixture.componentInstance.place()?.opened.toArray()];
+    runner.release();
+    await diff.settledAsync();
+    await WrappedSides.settledAsync(view);
+
+    expect(place?.opened.count()).toBe(1);
+    expect(pending).toEqual([true, place?.opened.toArray()]);
+    expect([tops(view), view.fixture.componentInstance.place()?.opened.toArray()]).toEqual([left, place?.opened.toArray()]);
+    expect(left[0]?.startsWith("line ")).toBe(true);
   });
 
   it("goes to the start with no part open when the next diff in the same view has fewer lines than its place", async () => {

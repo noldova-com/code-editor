@@ -686,6 +686,7 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * The place the view opens at, as {@link place} told it in an earlier view of the same two texts.
    * With null, or when not bound, a new view opens at the start, and one that already shows another diff stays where it is.
    * It is read once, when {@link diff} is given, and the first frame shows it already, with the changes the place holds until the texts are compared.
+   * Those can come from older texts, so an app applies a change, such as to stage or revert it, only once the diff's `pending` is false.
    * A place that no longer fits the texts, since the numbers of lines differ or an expanded region is gone, is left out, and the view goes to the start with no region expanded.
    */
   readonly startPlace: InputSignal<DiffPlace | null>;

@@ -1058,7 +1058,7 @@ export class CodeEditorComponent {
 
   private showWaiting(place: CodePlace): void {
     this.waitingPlace.set(null);
-    if (place.line >= this.document().lineCount)
+    if (place.line >= this.document().lineCount + (Object.isNull(place.embeddedLine) ? 0 : 1))
       return;
     this.scrollTop.set(this.scroller().nativeElement.scrollTop);
     this.breakAround(place.line);

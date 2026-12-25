@@ -69,7 +69,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly edits: WritableSignal<number> = signal<number>(0);
   private levelEdits: number = 0;
   private readonly placing: WritableSignal<DiffPlace | null> = signal<DiffPlace | null>(null);
-  private isPlacingSettled: boolean = false;
+  private isCompared: boolean = false;
 
   public readonly diff: InputSignal<DocumentDiff> = input.required<DocumentDiff>();
   public readonly history: InputSignal<UndoHistory> = input.required<UndoHistory>();
@@ -192,7 +192,7 @@ export class DiffEditorComponent implements IDiffNavigator {
     effect(() => {
       const diff: DocumentDiff = this.diff();
       const start: DiffPlace | null = untracked(this.startPlace);
-      this.isPlacingSettled = false;
+      this.isCompared = false;
       if (Object.isNull(start))
         this.endPlacing();
       else
@@ -259,10 +259,10 @@ export class DiffEditorComponent implements IDiffNavigator {
     afterRenderEffect(() => {
       this.version();
       const place: DiffPlace | null = this.placing();
-      if (Object.isNull(place) || this.isPlacingSettled || Object.isNull(this.knownChanges()))
+      if (this.isCompared || this.diff().pending)
         return;
-      this.isPlacingSettled = !this.diff().pending;
-      if (!place.fitsParts(untracked(this.folds).original.select(t => t.startLine)))
+      this.isCompared = true;
+      if (!Object.isNull(place) && !place.fitsParts(untracked(this.folds).original.select(t => t.startLine)))
         this.placeAt(DiffPlace.start);
     });
     afterRenderEffect(() => {
@@ -314,8 +314,8 @@ export class DiffEditorComponent implements IDiffNavigator {
   public place(): DiffPlace | null {
     return untracked(() => {
       const changes: IReadOnlyList<LineChange> | null = this.knownChanges();
-      const opened: IReadOnlySet<number> = Object.isNull(changes) ? this.opened()
-        : new HashSet<number>(this.folds().original.where(t => !t.collapsed).select(t => t.startLine));
+      const opened: IReadOnlySet<number> = this.isCompared ? new HashSet<number>(this.folds().original.where(t => !t.collapsed).select(t => t.startLine))
+        : this.opened();
       const shown: CodePlace | null = this.modifiedView().place();
       if (this.mainSide() === DiffSide.Original)
         return DiffPlace.of(shown, null, opened, changes);
