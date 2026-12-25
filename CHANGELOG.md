@@ -4,6 +4,19 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.18
+
+The seven packages over CONTEXT 0.0.22, the kit 0.0.125 and `@noldova/diff` 0.0.4.
+
+**New:**
+
+- `HighlighterRegistry.prepareAsync(language)` prepares a language before its first file opens, for an app that knows the languages of its next files, such as from a list of changed files. On Windows, a page's first short diff then has its colors after about 80 ms instead of 270 to 280. Nothing calls it by itself (#293, #284).
+- `ColoringScope`: a view that hosts several code views provides it, and they get their first colors in the same frame. The diff and merge editors provide it (#290, #289).
+
+**Fixed:**
+
+- Both sides of a diff, and the panes of a merge view, get their first colors in the same frame, also when they switch to another file. Before, at a language's first use, one side could show a frame in color while the other was still plain (#290, #289).
+
 ## 0.0.17
 
 The seven packages over CONTEXT 0.0.22, the kit 0.0.125 and `@noldova/diff` 0.0.4.
