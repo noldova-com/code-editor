@@ -11,10 +11,17 @@ import "@noldova/context.core";
 import { Resources } from "../resources.js";
 import { Required } from "./required.js";
 
-// Fills a match into a replacement as String.prototype.replace does, without copying the match's line for each match in it.
+// Fills a match into a replacement as String.prototype.replace does, without copying the match's line for each match in it. Only an expression
+// with a named group takes $<…> for one; without any, that is text, and what is in it is filled in.
 export class ReplacementText {
   public static of(match: RegExpExecArray, replacement: string): string {
-    return replacement.replace(Resources.replacementPattern, t => ReplacementText.partOf(match, t));
+    const groups: Readonly<Record<string, string | undefined>> | undefined = match.groups;
+    if (Object.isUndefined(groups))
+      return replacement.replace(Resources.replacementPattern, t => ReplacementText.partOf(match, t));
+
+    return replacement.replace(Resources.namedReplacementPattern, t => t.startsWith(Resources.replacementOfName)
+      ? groups[t.slice(Resources.replacementOfName.length, -1)] ?? String.empty
+      : ReplacementText.partOf(match, t));
   }
 
   private static partOf(match: RegExpExecArray, part: string): string {
@@ -28,12 +35,8 @@ export class ReplacementText {
       case Resources.replacementOfTextAfter:
         return match.input.slice(match.index + Required.at(match, 0).length);
       default:
-        return part.startsWith(Resources.replacementOfName) ? ReplacementText.namedOf(match, part) : ReplacementText.numberedOf(match, part);
+        return ReplacementText.numberedOf(match, part);
     }
-  }
-
-  private static namedOf(match: RegExpExecArray, part: string): string {
-    return Object.isUndefined(match.groups) ? part : match.groups[part.slice(Resources.replacementOfName.length, -1)] ?? String.empty;
   }
 
   private static numberedOf(match: RegExpExecArray, part: string): string {

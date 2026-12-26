@@ -837,7 +837,9 @@ describe("CodeEditorComponent", () => {
 
     expect(paste.defaultPrevented).toBe(true);
     expect(view.document.text()).toBe("one\ntwo");
-    expect(view.editor.caret()).toEqual(new TextPosition(1, 1));
+    expect(view.carets()).toEqual(["0:0>1:1"]);
+    view.input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "X", cancelable: true }));
+    expect(view.document.text()).toBe("Xwo");
   });
 
   it("copies and cuts the selections and pastes a line at each caret", async () => {

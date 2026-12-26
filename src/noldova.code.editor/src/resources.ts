@@ -24,7 +24,8 @@ export class Resources {
   public static readonly ignoreCaseFlag: string = "i";
   public static readonly unicodeFlag: string = "u";
   public static readonly replaceFlags: string = "uy";
-  public static readonly replacementPattern: RegExp = /\$(?:[$&`']|\d{1,2}|<[^>]*>)/g;
+  public static readonly replacementPattern: RegExp = /\$(?:[$&`']|\d{1,2})/g;
+  public static readonly namedReplacementPattern: RegExp = /\$(?:[$&`']|\d{1,2}|<[^>]*>)/g;
   public static readonly replacementSign: string = "$";
   public static readonly replacementOfSign: string = "$$";
   public static readonly replacementOfMatch: string = "$&";

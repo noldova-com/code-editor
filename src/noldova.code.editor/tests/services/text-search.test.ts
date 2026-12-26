@@ -77,7 +77,7 @@ export class TextSearchTests {
   public fillsInEveryReplacementPatternAsTheLanguagesOwnReplaceDoes(): void {
     const text: string = "one=1, two=, three=33";
     const named: string = "(?<name>[a-z]+)=(?<value>\\d+)?";
-    const templates: readonly string[] = ["$$1", "[$&]", "<$`|$'>", "$1$2", "$01-$02", "$10 $20", "$0 $00 $3 $03 $99", "$<value>:$<name>$<none>", "$ $x $<name"];
+    const templates: readonly string[] = ["$$1", "[$&]", "<$`|$'>", "$1$2", "$01-$02", "$10 $20", "$0 $00 $3 $03 $99", "$<value>:$<name>$<none>", "$<T:$1>", "$<$&$$$2>", "$ $x $<name"];
 
     for (const pattern of [named, "([a-z]+)=(\\d+)?"])
       Expect.same(templates.map(t => text.replace(new RegExp(pattern, "gu"), t)), templates.map(t => TextSearchTests.replaced(text, pattern, t)));
