@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { TextPosition, TextSelection } from "@noldova/code.editor";
+import { EditKind, TextEditing, TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeGutterAction, CodeGutterActionEvent, CodeGutterMarker } from "@noldova/code.editor.angular";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -86,6 +86,46 @@ describe("DiffEditorComponent's actions", () => {
       view.rowPaint(0, 1) === PageStyle.paintOf(Resources.removedBackground, view.pane(0)), view.kinds(1)[3]]).toEqual([1, ["0", "1", "0"], false, true, true, true, RowKind.Added]);
     view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]));
     await DomWait.untilAsync("no change holds the caret", () => Object.isNull(editor.currentIndex()));
+  });
+
+  it("keeps the caret's change the current one when an edit above it is made or undone from outside, and stays with the side the caret is on", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
+    const editor: DiffEditorComponent = view.fixture.componentInstance;
+    const history: UndoHistory = new UndoHistory(view.diff.modified);
+    const currentAsync = async (): Promise<number | null> => {
+      await view.diff.settledAsync();
+      await view.stableAsync();
+
+      return editor.currentIndex();
+    };
+    const insert = (): void => {
+      history.apply(TextEditing.insert(new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]), "x\ny\n", EditKind.Other, 0));
+    };
+    insert();
+    const without: number | null = await currentAsync();
+    history.undo();
+    view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(3, 0))]));
+    const before: number | null = await currentAsync();
+    insert();
+    const inserted: readonly unknown[] = [await currentAsync(), view.view(1).caret().line];
+    history.undo();
+    const undone: readonly unknown[] = [await currentAsync(), view.view(1).caret().line];
+    view.view(0).select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]));
+    const original: number | null = await currentAsync();
+    insert();
+
+    expect([without, before, inserted, undone, original, await currentAsync()]).toEqual([null, 1, [2, 5], [1, 3], 0, 1]);
+  });
+
+  it("takes the change of the last caret for the current one when there are several", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync(ORIGINAL, MODIFIED, DiffLayout.SideBySide);
+    const currentAt = (...lines: readonly number[]): number | null => {
+      view.view(1).select(new List<TextSelection>(lines.map(t => new TextSelection(new TextPosition(t, 0)))));
+
+      return view.fixture.componentInstance.currentIndex();
+    };
+
+    expect([currentAt(1, 3), currentAt(0, 3), currentAt(1, 0), currentAt(0, 1)]).toEqual([1, 1, 0, 0]);
   });
 
   it("emits no action for a click on a marker it didn't draw or an action the change wasn't given", async () => {

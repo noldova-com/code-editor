@@ -1959,7 +1959,12 @@ export declare class EditorSession {
    * than this session, such as another view or an undo of its history, so they
    * stay at their text and inside the document.
    *
+   * @remarks
+   * A change this session is making itself moves nothing here, since the
+   * session sets the selections it ends with.
+   *
    * @param change The change, right after the document made it.
+   * @returns Whether a selection moved.
    * @example
    * ```ts
    * import { EditorSession, TextDocument, TextEdit, TextRange, UndoHistory } from "@noldova/code.editor";
@@ -1972,7 +1977,7 @@ export declare class EditorSession {
    * session.primary.head; // 1:0
    * ```
    */
-  follow(change: TextChange): void;
+  follow(change: TextChange): boolean;
 
   /**
    * Places a caret as a pointer press does, and ends the current undo group.

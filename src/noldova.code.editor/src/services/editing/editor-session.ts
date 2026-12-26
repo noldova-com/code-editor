@@ -32,6 +32,7 @@ export class EditorSession {
   public caretRows: ICaretRows | null = null;
   private current: IReadOnlyList<TextSelection> = new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]);
   private goalColumns: IReadOnlyList<number> | null = null;
+  private isEditing: boolean = false;
 
   public constructor(document: TextDocument, history: UndoHistory) {
     this.document = document;
@@ -51,8 +52,16 @@ export class EditorSession {
     this.goalColumns = null;
   }
 
-  public follow(change: TextChange): void {
-    this.select(this.current.select(t => new TextSelection(change.map(t.anchor), change.map(t.head))).toList());
+  // An edit of the session's own sets its final selections itself, once the document told its listeners.
+  public follow(change: TextChange): boolean {
+    if (this.isEditing)
+      return false;
+    const moved: IReadOnlyList<TextSelection> = this.current.select(t => new TextSelection(change.map(t.anchor), change.map(t.head))).toList();
+    if (TextSelection.allEqual(this.current, moved))
+      return false;
+    this.select(moved);
+
+    return true;
   }
 
   public placeCaret(position: TextPosition, extend: boolean, add: boolean): void {
@@ -143,11 +152,11 @@ export class EditorSession {
   }
 
   public undo(): boolean {
-    return this.restore(this.readOnly ? null : this.history.undo());
+    return this.restore(this.readOnly ? null : this.edit(() => this.history.undo()));
   }
 
   public redo(): boolean {
-    return this.restore(this.readOnly ? null : this.history.redo());
+    return this.restore(this.readOnly ? null : this.edit(() => this.history.redo()));
   }
 
   public type(text: string, time: number): boolean {
@@ -199,11 +208,21 @@ export class EditorSession {
     if (this.readOnly)
       return false;
     if (!Object.isNull(transaction)) {
-      this.history.apply(transaction);
+      this.edit(() => this.history.apply(transaction));
       this.select(transaction.selectionsAfter);
     }
 
     return true;
+  }
+
+  private edit<T>(make: () => T): T {
+    this.isEditing = true;
+    try {
+      return make();
+    }
+    finally {
+      this.isEditing = false;
+    }
   }
 
   private move(to: (selection: TextSelection) => TextSelection): boolean {

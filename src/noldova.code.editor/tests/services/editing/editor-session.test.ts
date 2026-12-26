@@ -42,6 +42,23 @@ export class EditorSessionTests {
   }
 
   @TestMethod
+  public followsOnlyAChangeOfOthersThatMovesASelectionAndLeavesItsOwnEditsUndoAndRedoToTheirFinalSelections(): void {
+    const editor = EditorSessionTests.session("one\ntwo");
+    const follows: string[] = [];
+    editor.document.onChange(t => follows.push(`${editor.follow(t)} ${EditorSessionTests.shown(editor).join()}`));
+    editor.select(new List([new TextSelection(EditorSessionTests.at(0, 1))]));
+
+    editor.type("X", 0);
+    editor.undo();
+    editor.redo();
+    editor.document.apply(new List([new TextEdit(TextRange.of(1, 0, 1, 0), "below ")]));
+    editor.document.apply(new List([new TextEdit(TextRange.of(0, 0, 0, 0), "above\n")]));
+
+    Expect.same(["false 0:1>0:1", "false 0:2>0:2", "false 0:1>0:1", "false 0:2>0:2", "true 1:2>1:2"], follows);
+    Expect.same(["1:2>1:2"], EditorSessionTests.shown(editor));
+  }
+
+  @TestMethod
   public movesEveryCaretByCharactersWordsLinesPagesLineEndsAndTheDocumentsEnds(): void {
     const editor = EditorSessionTests.session("one two\nthree\nfour\nfive");
     const moves: readonly string[] = [

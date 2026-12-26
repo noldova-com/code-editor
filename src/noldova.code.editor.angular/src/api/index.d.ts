@@ -1587,10 +1587,18 @@ export declare class CodeEditorComponent {
   readonly leastRows: InputSignal<ReadonlyMap<number, number>>;
 
   /**
-   * Emits the selections, primary first, after every change to the text or
-   * the selections.
+   * Emits the selections, sorted by start with the primary one last, once
+   * after everything done in the view or by
+   * {@link CodeEditorComponent.select} that edits the text or sets them.
    */
   readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>>;
+
+  /**
+   * Emits the selections, sorted by start with the primary one last, when an
+   * edit made outside the view, such as in another view of the document or by
+   * its history, moved them with their text.
+   */
+  readonly selectionsFollow: OutputEmitterRef<IReadOnlyList<TextSelection>>;
 
   /**
    * Emits the vertical scroll position, in pixels, after every scroll.
@@ -1700,7 +1708,8 @@ export declare class CodeEditorComponent {
   focus(): void;
 
   /**
-   * Replaces the view's selections, the first one primary.
+   * Replaces the view's selections. They are sorted by start, and the last one
+   * is the primary one.
    *
    * @param selections The new selections, at least one.
    * @example
