@@ -44,12 +44,15 @@ export declare enum ConflictChoice {
  *
  * @remarks
  * {@link MergeConflict.stateFor} compares the text in this order: the
- * suggestion, ours, theirs, both ours first, both theirs first, and then the
- * base; text that matches none of them is {@link ConflictState.Edited}.
+ * suggestion, the base, ours, theirs, both ours first, and both theirs first;
+ * text that matches none of them is {@link ConflictState.Edited}. A side that
+ * equals the base, such as an empty one of a conflict with no base text,
+ * counts only once it was chosen.
  */
 export declare enum ConflictState {
   /**
-   * The text still equals the conflict's base text.
+   * The text still equals the conflict's base text, and no side with that
+   * text was chosen.
    */
   Unresolved = "Unresolved",
   /**
@@ -176,6 +179,27 @@ export declare class MergeConflict {
    */
   get suggestion(): string | null;
   /**
+   * The resolution last chosen, or `null` until {@link MergeConflict.choose}
+   * sets one. The text may have been edited since.
+   */
+  get choice(): ConflictChoice | null;
+  /**
+   * Notes the resolution chosen, which tells a side whose text is the base's
+   * from a conflict nobody has looked at. {@link MergeDocument} calls it.
+   *
+   * @param choice The resolution, or `null` for none.
+   * @example
+   * ```ts
+   * import { ConflictChoice, ConflictState, MergeConflict } from "@noldova/code.editor.merge";
+   *
+   * const conflict = new MergeConflict(0, "", "", "Y\n", 0, 0);
+   * conflict.stateFor("") === ConflictState.Unresolved; // true
+   * conflict.choose(ConflictChoice.Ours);
+   * conflict.stateFor("") === ConflictState.Ours; // true
+   * ```
+   */
+  choose(choice: ConflictChoice | null): void;
+  /**
    * Moves the conflict to a new place in the merged document.
    *
    * @param start The new zero-based start offset.
@@ -225,9 +249,10 @@ export declare class MergeConflict {
    *
    * @param text The text the conflict's range now holds.
    * @returns {@link ConflictState.Suggested} when it equals the suggestion;
-   * otherwise the first match of our text, their text, both ours first, and
-   * both theirs first; otherwise {@link ConflictState.Unresolved} when it is
-   * still the base text, or {@link ConflictState.Edited}.
+   * otherwise {@link ConflictState.Unresolved} when it is still the base text
+   * and not that of the resolution chosen; otherwise the first match of our
+   * text, their text, both ours first, and both theirs first, or
+   * {@link ConflictState.Edited}.
    * @example
    * ```ts
    * import { ConflictState, MergeConflict } from "@noldova/code.editor.merge";

@@ -194,6 +194,40 @@ export class MergeDocumentTests {
   }
 
   @TestMethod
+  public startsAConflictWithAnEmptySideAndNoBaseUnresolvedAndKeepsWhatIsChosenForItThroughUndoAndRedo(): void {
+    for (const [ours, theirs, empty, accepted, full] of [
+      ["", "Y\n", ConflictChoice.Ours, ConflictState.Ours, ConflictChoice.Theirs],
+      ["X\n", "", ConflictChoice.Theirs, ConflictState.Theirs, ConflictChoice.Ours]
+    ] as const) {
+      const merge = MergeDocument.fromMarkers(`a\n<<<<<<< ours\n${ours}=======\n${theirs}>>>>>>> theirs\nc\n`);
+      Assert.areEqual(1, merge.unresolvedCount());
+      merge.acceptAll(full, 0);
+      Assert.areEqual(`a\n${ours}${theirs}c\n`, merge.document.text());
+      merge.history.undo();
+      Assert.areEqual(1, merge.unresolvedCount());
+
+      merge.accept(0, empty, 10);
+      Assert.areEqual("a\nc\n", merge.document.text());
+      Expect.same([accepted, 0], [merge.stateOf(0), merge.unresolvedCount()]);
+      merge.history.undo();
+      Assert.areEqual(ConflictState.Unresolved, merge.stateOf(0));
+      merge.history.redo();
+      Assert.areEqual<ConflictState>(accepted, merge.stateOf(0));
+
+      MergeDocumentTests.edit(merge, 20, MergeDocumentTests.replace(merge, 2, 2, "T\n"));
+      Assert.areEqual(ConflictState.Edited, merge.stateOf(0));
+      merge.reset(0, 30);
+      Assert.areEqual(ConflictState.Unresolved, merge.stateOf(0));
+      merge.history.undo();
+      merge.history.undo();
+      Assert.areEqual<ConflictState>(accepted, merge.stateOf(0));
+      merge.setConflictText(0, "S\n", 40);
+      MergeDocumentTests.edit(merge, 50, MergeDocumentTests.replace(merge, 2, 4, ""));
+      Assert.areEqual(ConflictState.Unresolved, merge.stateOf(0));
+    }
+  }
+
+  @TestMethod
   public readsGitsMergedFileIntoAMergeOrGivesBackTheLineItsMarkersBreakAt(): void {
     const merge = MergeDocument.readMarkers("a\n<<<<<<< HEAD\nX\n=======\nY\n>>>>>>> topic\n");
     const refused = MergeDocument.readMarkers("a\n<<<<<<< HEAD\nX\n");

@@ -15,6 +15,7 @@ export class Resources {
   public static readonly tokenChunkLength: number = 1024;
   public static readonly provisionalLines: number = 50;
   public static readonly lineFeed: string = "\n";
+  public static readonly byteOrderMark: string = "\uFEFF";
   public static readonly carriageReturn: string = "\r";
   public static readonly carriageReturnLineFeed: string = "\r\n";
   public static readonly smallChunkLines: number = 128;

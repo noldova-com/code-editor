@@ -6,12 +6,16 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-export class ConflictRange {
+import type { ConflictChoice } from "../enums/conflict-choice.js";
+
+export class ConflictPlace {
   public readonly start: number;
   public readonly end: number;
+  public readonly choice: ConflictChoice | null;
 
-  public constructor(start: number, end: number) {
+  public constructor(start: number, end: number, choice: ConflictChoice | null) {
     this.start = start;
     this.end = end;
+    this.choice = choice;
   }
 }

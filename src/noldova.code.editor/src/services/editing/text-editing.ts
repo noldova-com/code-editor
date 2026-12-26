@@ -40,7 +40,8 @@ export class TextEditing {
     const edits: IReadOnlyList<TextEdit> = merged.select(t => {
       const start: TextPosition = SelectionMoves.startOf(t);
       const text: string = document.lineText(start.line);
-      const indent: string = text.slice(0, Math.min(start.column, text.length - text.trimStart().length));
+      const from: number = TextEditing.firstColumn(text, start.line);
+      const indent: string = text.slice(from, Math.min(start.column, text.length - text.slice(from).trimStart().length));
 
       return new TextEdit(TextEditing.rangeOf(t), lineBreak + indent);
     }).toList();
@@ -67,20 +68,24 @@ export class TextEditing {
   public static indent(document: TextDocument, selections: IReadOnlyList<TextSelection>, unit: string, time: number): EditTransaction {
     if (selections.all(t => t.anchor.line === t.head.line))
       return TextEditing.insert(selections, unit, EditKind.Typing, time);
-    const edits: IReadOnlyList<TextEdit> = TextEditing.linesOf(selections)
-      .where(t => !String.isNullOrEmpty(document.lineText(t)))
-      .select(t => new TextEdit(TextRange.of(t, 0, t, 0), unit))
-      .toList();
+    const edits: IReadOnlyList<TextEdit> = TextEditing.linesOf(selections).selectMany(t => {
+      const text: string = document.lineText(t);
+      const from: number = TextEditing.firstColumn(text, t);
+
+      return text.length === from ? [] : [new TextEdit(TextRange.of(t, from, t, from), unit)];
+    }).toList();
 
     return TextEditing.transaction(edits, EditKind.Other, time, selections, false);
   }
 
   public static outdent(document: TextDocument, selections: IReadOnlyList<TextSelection>, unit: string, time: number): EditTransaction | null {
     const edits: IReadOnlyList<TextEdit> = TextEditing.linesOf(selections).selectMany(t => {
-      const text: string = document.lineText(t);
+      const line: string = document.lineText(t);
+      const from: number = TextEditing.firstColumn(line, t);
+      const text: string = line.slice(from);
       const width: number = text.startsWith(Resources.tab) ? 1 : Math.min(unit.length, text.length - text.trimStart().length);
 
-      return width === 0 ? [] : [new TextEdit(TextRange.of(t, 0, t, width), String.empty)];
+      return width === 0 ? [] : [new TextEdit(TextRange.of(t, from, t, from + width), String.empty)];
     }).toList();
 
     return edits.count() === 0 ? null : TextEditing.transaction(edits, EditKind.Other, time, selections, false);
@@ -148,6 +153,11 @@ export class TextEditing {
     }
 
     return Enumerable.from(lines).orderBy(t => t).toList();
+  }
+
+  // A byte order mark stays the file's first character, and trimStart takes it for a space, so a line's own text starts after it.
+  private static firstColumn(text: string, line: number): number {
+    return line === 0 && text.startsWith(Resources.byteOrderMark) ? Resources.byteOrderMark.length : 0;
   }
 
   private static rangeOf(selection: TextSelection): TextRange {

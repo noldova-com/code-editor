@@ -63,6 +63,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly width: WritableSignal<number> = signal<number>(Number.POSITIVE_INFINITY);
   private readonly caretAt: WritableSignal<DiffCaret | null> = signal<DiffCaret | null>(null);
   private originalTicker: BackgroundTicker | null = null;
+  private visited: LineChange | null = null;
   private readonly originalRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly modifiedRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly waitingScroll: WritableSignal<SideScroll | null> = signal<SideScroll | null>(null);
@@ -442,20 +443,36 @@ export class DiffEditorComponent implements IDiffNavigator {
     const view: CodeEditorComponent = original?.hasFocus() === true ? original : this.modifiedView();
     const side: DiffSide = view === original ? DiffSide.Original : this.mainSide();
     const diff: DocumentDiff = this.diff();
-    const line: number = view.caret().line;
-    const change: LineChange | null = next ? diff.changeAfter(line, side) : diff.changeBefore(line, side);
+    const change: LineChange | null = this.changeFrom(diff, view.caret(), side, next);
     if (Object.isNull(change)) {
       this.announcement.set(diff.hidesOnlyWhitespaceChanges ? Resources.whitespaceOnlyNote : Resources.noChanges);
 
       return false;
     }
-    const lineCount: number = side === DiffSide.Original ? diff.original.lineCount : diff.modified.lineCount;
-    const position: TextPosition = new TextPosition(Math.min(change.startOf(side), lineCount - 1), 0);
+    this.visited = change;
+    const position: TextPosition = DiffEditorComponent.placeOf(diff, change, side);
     view.select(new List<TextSelection>([new TextSelection(position, position)]));
     view.focus();
     this.announcement.set(Resources.formatChange(change.index + 1, diff.changes.count(), change.originalLength, change.modifiedLength));
 
     return true;
+  }
+
+  // A change past a side's last line puts the caret on that line, before the change's own, so from there the next one is told by the change
+  // moved to and not by the caret.
+  private changeFrom(diff: DocumentDiff, caret: TextPosition, side: DiffSide, next: boolean): LineChange | null {
+    const visited: LineChange | null = this.visited;
+    if (Object.isNull(visited) || diff.changes.tryGet(visited.index) !== visited || !DiffEditorComponent.placeOf(diff, visited, side).equals(caret))
+      return next ? diff.changeAfter(caret.line, side) : diff.changeBefore(caret.line, side);
+    const count: number = diff.changes.count();
+
+    return diff.changes.get((visited.index + (next ? 1 : count - 1)) % count);
+  }
+
+  private static placeOf(diff: DocumentDiff, change: LineChange, side: DiffSide): TextPosition {
+    const lineCount: number = side === DiffSide.Original ? diff.original.lineCount : diff.modified.lineCount;
+
+    return new TextPosition(Math.min(change.startOf(side), lineCount - 1), 0);
   }
 
   private static toggled(opened: IReadOnlySet<number>, key: number, open: boolean): IReadOnlySet<number> {

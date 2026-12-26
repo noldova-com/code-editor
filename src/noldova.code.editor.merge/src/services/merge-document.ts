@@ -15,7 +15,7 @@ import { Merge3, MergeRegionKind } from "@noldova/diff";
 import { ConflictChoice } from "../enums/conflict-choice.js";
 import { ConflictState } from "../enums/conflict-state.js";
 import { ConflictMarkersException } from "../exceptions/conflict-markers.exception.js";
-import { ConflictRange } from "../models/conflict-range.js";
+import { ConflictPlace } from "../models/conflict-place.js";
 import { MergeConflict } from "../models/merge-conflict.js";
 import { MergeStart } from "../models/merge-start.js";
 import { ConflictMarkers } from "./conflict-markers.js";
@@ -24,7 +24,9 @@ export class MergeDocument {
   public readonly document: TextDocument;
   public readonly history: UndoHistory;
   private readonly conflictList: IReadOnlyList<MergeConflict>;
-  private readonly rangesBefore: WeakMap<TextChange, ReadonlyMap<number, ConflictRange>> = new WeakMap<TextChange, ReadonlyMap<number, ConflictRange>>();
+  private readonly placesBefore: WeakMap<TextChange, ReadonlyMap<number, ConflictPlace>> = new WeakMap<TextChange, ReadonlyMap<number, ConflictPlace>>();
+  private deciding: ReadonlySet<number> = new Set<number>();
+  private decided: ConflictChoice | null = null;
 
   private constructor(start: MergeStart) {
     this.document = TextDocument.fromText(start.text);
@@ -87,7 +89,7 @@ export class MergeDocument {
   }
 
   public accept(index: number, choice: ConflictChoice, time: number): TextChange {
-    return this.replace(this.conflictList.get(index), this.conflictList.get(index).choiceText(choice), time);
+    return this.replace(this.conflictList.get(index), this.conflictList.get(index).choiceText(choice), choice, time);
   }
 
   public acceptAll(choice: ConflictChoice, time: number): TextChange | null {
@@ -97,23 +99,23 @@ export class MergeDocument {
     const edits: IReadOnlyList<TextEdit> = open.select(t => new TextEdit(new TextRange(this.document.positionAt(t.start), this.document.positionAt(t.end)), t.choiceText(choice))).toList();
     const caret: TextPosition = this.document.positionAt(open.get(0).start);
 
-    return this.history.apply(new EditTransaction(edits, EditKind.Other, time, new List([new TextSelection(caret)]), new List([new TextSelection(caret)])));
+    return this.decide(open, choice, new EditTransaction(edits, EditKind.Other, time, new List([new TextSelection(caret)]), new List([new TextSelection(caret)])));
   }
 
   public setConflictText(index: number, text: string, time: number): TextChange {
     const conflict: MergeConflict = this.conflictList.get(index);
     conflict.suggest(text);
 
-    return this.replace(conflict, text, time);
+    return this.replace(conflict, text, null, time);
   }
 
   public reset(index: number, time: number): TextChange {
     const conflict: MergeConflict = this.conflictList.get(index);
 
-    return this.replace(conflict, conflict.base, time);
+    return this.replace(conflict, conflict.base, null, time);
   }
 
-  private replace(conflict: MergeConflict, text: string, time: number): TextChange {
+  private replace(conflict: MergeConflict, text: string, choice: ConflictChoice | null, time: number): TextChange {
     const range: TextRange = new TextRange(this.document.positionAt(conflict.start), this.document.positionAt(conflict.end));
     const inserted: LineSplit = LineSplit.of(text);
     const count: number = inserted.texts.count();
@@ -121,27 +123,38 @@ export class MergeDocument {
     const end: TextPosition = count === 1
       ? new TextPosition(range.start.line, range.start.column + last.length)
       : new TextPosition(range.start.line + count - 1, last.length);
-    const change: TextChange = this.history.apply(new EditTransaction(new List([new TextEdit(range, text)]), EditKind.Other, time, new List([new TextSelection(range.start)]), new List([new TextSelection(end)])));
 
-    return change;
+    return this.decide(new List([conflict]), choice, new EditTransaction(new List([new TextEdit(range, text)]), EditKind.Other, time, new List([new TextSelection(range.start)]), new List([new TextSelection(end)])));
   }
 
-  // Taking back a deletion inserts its text again, which doesn't say where the conflicts in it were, so a change keeps the range each
-  // conflict it touches had before it.
+  private decide(conflicts: IReadOnlyList<MergeConflict>, choice: ConflictChoice | null, transaction: EditTransaction): TextChange {
+    this.deciding = new Set<number>(conflicts.select(t => t.index));
+    this.decided = choice;
+    try {
+      return this.history.apply(transaction);
+    }
+    finally {
+      this.deciding = new Set<number>();
+    }
+  }
+
+  // Taking back a deletion inserts its text again, which doesn't say where the conflicts in it were, and an accepted side can be the text
+  // the conflict already had, so a change keeps the range and the choice each conflict it touches had before it.
   private follow(change: TextChange, reverted: TextChange | null): void {
-    const before: ReadonlyMap<number, ConflictRange> | undefined = Object.isNull(reverted) ? undefined : this.rangesBefore.get(reverted);
-    const touched: Map<number, ConflictRange> = new Map<number, ConflictRange>();
+    const before: ReadonlyMap<number, ConflictPlace> | undefined = Object.isNull(reverted) ? undefined : this.placesBefore.get(reverted);
+    const touched: Map<number, ConflictPlace> = new Map<number, ConflictPlace>();
     for (const conflict of this.conflictList) {
       const start: number = conflict.start;
       const end: number = conflict.end;
       if (change.edits.any(t => t.oldOffset <= end && start <= t.oldOffset + t.oldLength))
-        touched.set(conflict.index, new ConflictRange(start, end));
+        touched.set(conflict.index, new ConflictPlace(start, end, conflict.choice));
       const isEmpty: boolean = start === end;
-      const range: ConflictRange = before?.get(conflict.index)
-        ?? new ConflictRange(MergeDocument.mapStart(start, isEmpty, change.edits), MergeDocument.mapEnd(end, isEmpty, change.edits));
-      conflict.moveTo(range.start, range.end);
+      const place: ConflictPlace = before?.get(conflict.index) ?? new ConflictPlace(MergeDocument.mapStart(start, isEmpty, change.edits),
+        MergeDocument.mapEnd(end, isEmpty, change.edits), this.deciding.has(conflict.index) ? this.decided : conflict.choice);
+      conflict.moveTo(place.start, place.end);
+      conflict.choose(place.choice);
     }
-    this.rangesBefore.set(change, touched);
+    this.placesBefore.set(change, touched);
   }
 
   private static mapStart(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {
