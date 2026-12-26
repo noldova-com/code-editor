@@ -18,6 +18,7 @@ import { TextEdit } from "../models/text/text-edit.js";
 import type { TextPosition } from "../models/text/text-position.js";
 import { TextRange } from "../models/text/text-range.js";
 import { Resources } from "../resources.js";
+import { ReplacementText } from "./replacement-text.js";
 import { Required } from "./required.js";
 
 export class TextSearch {
@@ -30,7 +31,7 @@ export class TextSearch {
 
   public constructor(query: SearchQuery) {
     this.pattern = query.text === String.empty ? null : TextSearch.compile(query, Resources.searchFlags);
-    this.replacePattern = query.isRegex && query.text !== String.empty ? TextSearch.compile(query, Resources.unicodeFlag) : null;
+    this.replacePattern = query.isRegex && query.text !== String.empty ? TextSearch.compile(query, Resources.replaceFlags) : null;
   }
 
   public findAll(document: TextDocument, fromLine: number = 0, toLine: number = document.lineCount): IReadOnlyList<TextRange> {
@@ -79,11 +80,19 @@ export class TextSearch {
   }
 
   public replaceEdits(document: TextDocument, matches: IReadOnlyList<TextRange>, replacement: string): IReadOnlyList<TextEdit> {
-    return matches.select(t => new TextEdit(t, this.replacementFor(document.textIn(t), replacement))).toList();
+    return matches.select(t => new TextEdit(t, this.replacementFor(document, t, replacement))).toList();
   }
 
-  private replacementFor(found: string, replacement: string): string {
-    return Object.isNull(this.replacePattern) ? replacement : found.replace(this.replacePattern, replacement);
+  // The match is found again in its whole line, as what is around it can decide whether, and by which alternative, it matches.
+  private replacementFor(document: TextDocument, range: TextRange, replacement: string): string {
+    const pattern: RegExp | null = this.replacePattern;
+    if (Object.isNull(pattern))
+      return replacement;
+    pattern.lastIndex = range.start.column;
+    const match: RegExpExecArray | null = pattern.exec(document.lineText(range.start.line));
+    const found: string = document.textIn(range);
+
+    return Object.isNull(match) || match[0] !== found ? found : ReplacementText.of(match, replacement);
   }
 
   private inLine(document: TextDocument, line: number): readonly TextRange[] {

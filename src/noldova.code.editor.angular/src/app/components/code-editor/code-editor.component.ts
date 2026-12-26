@@ -664,7 +664,10 @@ export class CodeEditorComponent {
 
   protected onPaste(event: ClipboardEvent): void {
     event.preventDefault();
-    this.session().paste(Required.value(event.clipboardData).getData(Resources.plainText), event.timeStamp);
+    const text: string = Required.value(event.clipboardData).getData(Resources.plainText);
+    if (String.isNullOrEmpty(text))
+      return;
+    this.session().paste(text, event.timeStamp);
     this.changed();
   }
 

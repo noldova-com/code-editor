@@ -3789,8 +3789,9 @@ export declare class TextSearch {
    * @param matches The matches to replace, usually from this search.
    * @param replacement The replacement text. For a regular-expression query
    * it may use `$1`, `$&` and the other replacement patterns of
-   * `String.prototype.replace`, applied to each match's text; otherwise it is
-   * inserted as is.
+   * `String.prototype.replace`, filled in from the match in its line, so what
+   * is around it counts too, and a range that isn't a match keeps its text;
+   * otherwise it is inserted as is.
    * @returns One edit per match, in the given order; apply them with
    * {@link TextDocument.apply}.
    * @example

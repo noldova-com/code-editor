@@ -825,6 +825,21 @@ describe("CodeEditorComponent", () => {
     expect(view.document.text()).toBe("ab");
   });
 
+  it("keeps the selected text when what is pasted holds no text, as a picture does", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("one\ntwo");
+    const picture: DataTransfer = new DataTransfer();
+    picture.items.add(new File([new Uint8Array([1])], "shot.png", { type: "image/png" }));
+    const paste: ClipboardEvent = new ClipboardEvent("paste", { clipboardData: picture, cancelable: true });
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0), new TextPosition(1, 1))]));
+
+    view.input.dispatchEvent(paste);
+    await view.stableAsync();
+
+    expect(paste.defaultPrevented).toBe(true);
+    expect(view.document.text()).toBe("one\ntwo");
+    expect(view.editor.caret()).toEqual(new TextPosition(1, 1));
+  });
+
   it("copies and cuts the selections and pastes a line at each caret", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync("one\ntwo");
     const clipboard = (type: string, text: string = ""): ClipboardEvent => {
