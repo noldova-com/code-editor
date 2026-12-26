@@ -8,10 +8,10 @@
 
 import "@noldova/context.core";
 
+import { List } from "@noldova/context.collections";
 import { TestClass, TestMethod } from "@noldova/context.testing";
 
-import { SearchPatternException, SearchQuery, TextDocument, TextPosition, TextSearch } from "@noldova/code.editor";
-import type { TextRange } from "@noldova/code.editor";
+import { SearchPatternException, SearchQuery, TextDocument, TextPosition, TextRange, TextSearch } from "@noldova/code.editor";
 import { TextSearch as LineSearch } from "@noldova/code.editor/services/text-search.js";
 
 import { Expect } from "../support/expect.js";
@@ -65,6 +65,32 @@ export class TextSearchTests {
   }
 
   @TestMethod
+  public replacesARegularExpressionsMatchByWhatIsAroundItInItsLineToo(): void {
+    Expect.same(["newbar foo", "foo!bar !"], [
+      TextSearchTests.replaced("foobar foo", "foo(?=bar)", "new"),
+      TextSearchTests.replaced("foobar foo", "(foo)(?=bar)|foo", "$1!")
+    ]);
+    Expect.same(["a1 b-", "xfoo food"], [TextSearchTests.replaced("a1 b2", "(?<=b)\\d", "-"), TextSearchTests.replaced("xfoo foo", "\\bfoo$", "$&d")]);
+  }
+
+  @TestMethod
+  public fillsInEveryReplacementPatternAsTheLanguagesOwnReplaceDoes(): void {
+    const text: string = "one=1, two=, three=33";
+    const named: string = "(?<name>[a-z]+)=(?<value>\\d+)?";
+    const templates: readonly string[] = ["$$1", "[$&]", "<$`|$'>", "$1$2", "$01-$02", "$10 $20", "$0 $00 $3 $03 $99", "$<value>:$<name>$<none>", "$<T:$1>", "$<$&$$$2>", "$ $x $<name"];
+
+    for (const pattern of [named, "([a-z]+)=(\\d+)?"])
+      Expect.same(templates.map(t => text.replace(new RegExp(pattern, "gu"), t)), templates.map(t => TextSearchTests.replaced(text, pattern, t)));
+  }
+
+  @TestMethod
+  public keepsTheTextOfARangeThatIsNoMatchOfItsRegularExpression(): void {
+    const search = new TextSearch(new SearchQuery("fo+", true));
+
+    Expect.same(["fo", "oo ", "Foo foo.bar\nfood"], search.replaceEdits(DOCUMENT, new List([TextRange.of(0, 4, 0, 6), TextRange.of(0, 1, 0, 4), TextRange.of(0, 0, 1, 4)]), "x").select(t => t.text).toArray());
+  }
+
+  @TestMethod
   public givesOneLinesMatchesAsColumnPairsAsFindAllDoesEachTimeSkippingEmptyMatchesWholeCharactersAtATime(): void {
     const search: LineSearch = new LineSearch(new SearchQuery("foo"));
     const regex: LineSearch = new LineSearch(new SearchQuery("x*b+", true));
@@ -80,6 +106,14 @@ export class TextSearchTests {
   @TestMethod
   public refusesARegularExpressionThatDoesntCompileNamingIt(): void {
     Expect.throwsWhere(() => new TextSearch(new SearchQuery("(a", true)), SearchPatternException, error => error.pattern === "(a" && error.message.startsWith("The search pattern (a isn't a valid regular expression: SyntaxError") && error.cause instanceof SyntaxError && error.name === "SearchPatternException");
+  }
+
+  private static replaced(text: string, pattern: string, replacement: string): string {
+    const document: TextDocument = TextDocument.fromText(text);
+    const search: TextSearch = new TextSearch(new SearchQuery(pattern, true, true));
+    document.apply(search.replaceEdits(document, search.findAll(document), replacement));
+
+    return document.text();
   }
 
   private static spans(ranges: Iterable<TextRange | null>): readonly string[] {

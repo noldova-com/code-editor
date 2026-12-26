@@ -23,6 +23,15 @@ export class Resources {
   public static readonly searchFlags: string = "gu";
   public static readonly ignoreCaseFlag: string = "i";
   public static readonly unicodeFlag: string = "u";
+  public static readonly replaceFlags: string = "uy";
+  public static readonly replacementPattern: RegExp = /\$(?:[$&`']|\d{1,2})/g;
+  public static readonly namedReplacementPattern: RegExp = /\$(?:[$&`']|\d{1,2}|<[^>]*>)/g;
+  public static readonly replacementSign: string = "$";
+  public static readonly replacementOfSign: string = "$$";
+  public static readonly replacementOfMatch: string = "$&";
+  public static readonly replacementOfTextBefore: string = "$`";
+  public static readonly replacementOfTextAfter: string = "$'";
+  public static readonly replacementOfName: string = "$<";
   public static readonly wordBefore: string = "(?<![\\p{L}\\p{N}_])";
   public static readonly wordAfter: string = "(?![\\p{L}\\p{N}_])";
   public static readonly spacePattern: RegExp = /\s/u;
