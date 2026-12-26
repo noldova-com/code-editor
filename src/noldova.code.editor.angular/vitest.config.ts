@@ -15,7 +15,6 @@ import { ClassMetadataCoverage } from "./scripts/class-metadata-coverage.ts";
 import { KeptConnections } from "./scripts/kept-connections.ts";
 import { NodeDelays } from "./scripts/node-delays.ts";
 import { RunningTests } from "./scripts/running-tests.ts";
-import { TestHangGuard } from "./scripts/test-hang-guard.ts";
 
 const cacheDir = fileURLToPath(new URL("../../node_modules/.vite", import.meta.url));
 const ciTimingLimitFactor = 2;
@@ -26,7 +25,6 @@ export default defineConfig({
   plugins: [
     new ClassMetadataCoverage(),
     new KeptConnections(),
-    new TestHangGuard(),
     { name: "noldova:cache-dir", config: { order: "pre", handler: () => ({ cacheDir }) } },
     {
       name: "noldova:worker-files",

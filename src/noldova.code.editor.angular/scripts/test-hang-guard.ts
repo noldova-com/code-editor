@@ -16,7 +16,6 @@ import type { IVitestReporterContext } from "./interfaces/i-vitest-reporter-cont
 
 export class TestHangGuard {
   public static readonly LIMIT_MILLISECONDS: number = 120_000;
-  public static readonly UNASKED_EXIT_CODE: number = 75;
 
   private static readonly NAME: string = "noldova-test-hang-guard";
   private static readonly FAILED: number = 1;
@@ -92,13 +91,13 @@ export class TestHangGuard {
       return;
     this.isAnyFileReported = true;
     clearTimeout(this.watches.get(file));
-    this.watches.set(file, setTimeout(() => this.stop(this.describeFile(file), TestHangGuard.FAILED), this.limit).unref());
+    this.watches.set(file, setTimeout(() => this.stop(this.describeFile(file)), this.limit).unref());
     this.touchRun();
   }
 
   private watchRun(): void {
     clearTimeout(this.run);
-    this.run = setTimeout(() => this.isAnyFileReported ? this.stop(this.describeRun(), TestHangGuard.FAILED) : this.stop(this.describeUnasked(), TestHangGuard.UNASKED_EXIT_CODE), this.limit).unref();
+    this.run = setTimeout(() => this.stop(this.isAnyFileReported ? this.describeRun() : this.describeUnasked()), this.limit).unref();
   }
 
   private touchRun(): void {
@@ -119,13 +118,13 @@ export class TestHangGuard {
     this.hooks.delete(file);
   }
 
-  private stop(message: string, code: number): void {
+  private stop(message: string): void {
     if (this.isStopped)
       return;
     this.isStopped = true;
     this.report(message);
     this.onTestRunEnd();
-    this.end(code);
+    this.end(TestHangGuard.FAILED);
   }
 
   private describeFile(file: string): string {

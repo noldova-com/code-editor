@@ -15,7 +15,6 @@ import { ClassMetadataCoverage } from "../noldova.code.editor.angular/scripts/cl
 import { KeptConnections } from "../noldova.code.editor.angular/scripts/kept-connections.ts";
 import { NodeDelays } from "../noldova.code.editor.angular/scripts/node-delays.ts";
 import { RunningTests } from "../noldova.code.editor.angular/scripts/running-tests.ts";
-import { TestHangGuard } from "../noldova.code.editor.angular/scripts/test-hang-guard.ts";
 
 const cacheDir = fileURLToPath(new URL("../../node_modules/.vite", import.meta.url));
 const workerFile = /^(?:\/[^?]*)?(\/worker-[\w-]+\.js)\?worker_file&type=module$/u;
@@ -25,7 +24,6 @@ export default defineConfig({
   plugins: [
     new ClassMetadataCoverage(),
     new KeptConnections(),
-    new TestHangGuard(),
     { name: "noldova:cache-dir", config: { order: "pre", handler: () => ({ cacheDir }) } },
     {
       name: "noldova:worker-files",

@@ -7,12 +7,28 @@
  */
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import "@noldova/context.core";
 
 import { TestHangGuard } from "../test-hang-guard.ts";
 import { WatchedRunFixture } from "./fixtures/watched-run.fixture.ts";
+
+it("watches ordinary Angular tests but leaves performance and budget cases to their own limits", async () => {
+  for (const name of ["code-editor", "code-editor-diff", "code-editor-merge"]) {
+    const folder = new URL(`../../../noldova.${name.replaceAll("-", ".")}.angular/`, import.meta.url);
+    const workspace = JSON.parse(await readFile(new URL("angular.json", folder), "utf8"));
+    const targets: Record<string, { options: { runnerConfig: string } }> = workspace.projects[name].architect;
+    for (const [target, settings] of Object.entries(targets)) {
+      if (!["test", "perf", "budgets"].includes(target))
+        continue;
+      const { default: config } = await import(new URL(settings.options.runnerConfig, folder).href);
+      const guards = config.plugins.filter((plugin: unknown) => plugin instanceof TestHangGuard);
+      assert.equal(guards.length, target === "test" ? 1 : 0, `${name}:${target}`);
+    }
+  }
+});
 
 describe("TestHangGuard", () => {
   const LIMIT = TestHangGuard.LIMIT_MILLISECONDS;
@@ -147,7 +163,7 @@ describe("TestHangGuard", () => {
     assert.deepEqual(errors, ["The Angular tests stopped: Vitest reported nothing for 120 s before any file started: the browser never asked for its first file. Its browser sessions: "
       + "project \"window\" has started its playwright provider, pages: 1 connected; project \"starting\" has not started its browser provider, pages: 0 connected; "
       + "project \"node\" has no browser."]);
-    assert.deepEqual(codes, [TestHangGuard.UNASKED_EXIT_CODE]);
+    assert.deepEqual(codes, [1]);
   });
 
   it("says Vitest has no project when the browser never asks for its first file in a run without one", () => {
