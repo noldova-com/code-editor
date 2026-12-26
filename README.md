@@ -87,7 +87,13 @@ npm test -- --skip-test-details --skip-coverage-details
 
 The suite has one hang limit, 60 seconds, which `scripts/suite-script.ts` sets for every run of it; no test carries a limit of its own.
 Each Angular package gives each spec 60 seconds, through its `tests/test-timeout.setup.ts`, rather than Vitest's 15, since a spec that clicks and types can take several times as long on a slow runner.
-A spec still running after 45 seconds is named in the log, with whether its page still answers, through each package's `tests/running-tests.setup.ts` and `RunningTests`, and one that ends while its page is asked is named as slow, not stuck: Vitest prints a spec file only once the whole file has ended, so a hung one would otherwise leave no trace (#182). It ends no spec and changes no limit. A hang that prints no such line happened outside a spec, as while a file's coverage is taken.
+After 45 seconds, `RunningTests` logs the running spec and checks whether the page still answers. This check leaves the spec running.
+Each Angular package loads `TestHangGuard` in Node for its ordinary tests (#182).
+The performance and budget runs use their own limits without the guard.
+If a file reports no progress for 120 seconds, even while other files advance, the guard fails the run and names the file and the current test or hook.
+Before the first test it reports loading or collection, and after a test it names the last one to finish.
+It also catches silence before any file starts or between files. It stops watching when the last file ends, so it leaves subsequent coverage processing and reporting unwatched.
+It never retries a run.
 
 Each package's `vitest.config.ts` also loads `src/noldova.code.editor.angular/scripts/kept-connections.ts`, which keeps the test server's idle connections open for 10 minutes, where Node's default closes them after 5 seconds, as each package's `tests/test-server-connections.spec.ts` checks. Chromium closes a connection idle for 5 minutes itself, so the page's first connections serve the whole run and the browser seldom opens a new one. On Windows, Chromium's `TcpPortRandomizationWin` feature gave each new connection a random local port, and that connect at times failed, with Windows logging Tcpip event 4231, so a spec file didn't import or a session never connected (#234). Playwright 1.65.0 and later turn that feature off in the Chromium it launches, and the root pins `playwright` at 1.65.1.
 

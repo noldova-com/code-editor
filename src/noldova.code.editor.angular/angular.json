@@ -20,7 +20,7 @@
             "buildTarget": "code-editor:build:development",
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
-            "runnerConfig": "vitest.config.ts",
+            "runnerConfig": "vitest.spec.config.ts",
             "browsers": [
               "chromiumHeadless"
             ],
