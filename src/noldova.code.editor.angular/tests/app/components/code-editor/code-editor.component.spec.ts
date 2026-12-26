@@ -687,6 +687,22 @@ describe("CodeEditorComponent", () => {
     expect(sheets.length).toBe(1);
   });
 
+  it("tells its owner the selections an edit from outside moved, apart from its own edits, each of which it tells once with its final selection", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("one\ntwo");
+    const follows: string[] = [];
+    view.editor.selectionsFollow.subscribe(t => follows.push(t.select(u => `${u.head.line}:${u.head.column}`).toArray().join()));
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]));
+
+    view.input.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "x", cancelable: true }));
+    expect([view.changes.length, view.carets(), follows]).toEqual([2, ["1:1>1:1"], []]);
+    view.history.undo();
+    expect([view.changes.length, view.document.text(), follows]).toEqual([2, "one\ntwo", ["1:0"]]);
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), "above\n")]));
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(2, 1, 2, 1), "after")]));
+
+    expect([view.changes.length, follows, view.editor.caret()]).toEqual([2, ["1:0", "2:0"], new TextPosition(2, 0)]);
+  });
+
   it("types, breaks lines, deletes, moves and undoes with the keyboard, telling its owner each new selection", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync("");
     view.editor.focus();

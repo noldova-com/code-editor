@@ -8,7 +8,7 @@
 
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { EditKind, EditTransaction, TextEdit, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
+import { EditKind, EditorSession, EditTransaction, TextEdit, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
 import { ConflictChoice, ConflictMarkersException, ConflictState, MergeDocument } from "@noldova/code.editor.merge";
 import { List } from "@noldova/context.collections";
 
@@ -134,6 +134,44 @@ export class MergeDocumentTests {
   }
 
   @TestMethod
+  public putsEachConflictBackWhereItWasWhenADeletionOfTheWholeResultIsUndoneSoTakingASideReplacesItAlone(): void {
+    const merge = MergeDocumentTests.twoConflicts();
+
+    MergeDocumentTests.edit(merge, 0, MergeDocumentTests.replace(merge, 0, merge.document.length, ""));
+    Expect.same([[0, 0], [0, 0]], MergeDocumentTests.ranges(merge));
+    merge.history.undo();
+    Expect.same([[2, 4], [6, 8]], MergeDocumentTests.ranges(merge));
+    Assert.areEqual(2, merge.unresolvedCount());
+
+    merge.history.redo();
+    Expect.same([[0, 0], [0, 0]], MergeDocumentTests.ranges(merge));
+    merge.history.undo();
+    Assert.areEqual(2, merge.unresolvedCount());
+    merge.accept(1, ConflictChoice.Ours, 10);
+    Assert.areEqual("a\nb\nc\nX2\ne\n", merge.document.text());
+  }
+
+  @TestMethod
+  public putsTheConflictsAPasteOrTypingWentAcrossBackAsItIsUndoneAndMovesTheOthers(): void {
+    const merge = MergeDocumentTests.twoConflicts();
+
+    MergeDocumentTests.edit(merge, 0, MergeDocumentTests.replace(merge, 1, 5, "long\npasted\ntext"));
+    Expect.same([[1, 17], [18, 20]], MergeDocumentTests.ranges(merge));
+    merge.history.undo();
+    Expect.same([[2, 4], [6, 8]], MergeDocumentTests.ranges(merge));
+
+    const session = new EditorSession(merge.document, merge.history);
+    session.select(new List([new TextSelection(new TextPosition(0, 1), new TextPosition(2, 0))]));
+    session.type("x", 20);
+    session.type("y", 21);
+    merge.history.undo();
+
+    Assert.areEqual("a\nb\nc\nd\ne\n", merge.document.text());
+    Expect.same([[2, 4], [6, 8]], MergeDocumentTests.ranges(merge));
+    Assert.areEqual(2, merge.unresolvedCount());
+  }
+
+  @TestMethod
   public putsALineBreakBetweenBothSidesWhenTheFirstEndsTheFileWithoutOne(): void {
     const merge = MergeDocument.fromSides("a\nb", "a\nX", "a\nY");
 
@@ -172,6 +210,14 @@ export class MergeDocumentTests {
 
   private static replace(merge: MergeDocument, start: number, end: number, text: string): TextEdit {
     return new TextEdit(new TextRange(merge.document.positionAt(start), merge.document.positionAt(end)), text);
+  }
+
+  private static ranges(merge: MergeDocument): readonly (readonly number[])[] {
+    return merge.conflicts.select(t => [t.start, t.end]).toArray();
+  }
+
+  private static twoConflicts(): MergeDocument {
+    return MergeDocument.fromSides("a\nb\nc\nd\ne\n", "a\nX1\nc\nX2\ne\n", "a\nY1\nc\nY2\ne\n");
   }
 
   private static conflicted(): MergeDocument {

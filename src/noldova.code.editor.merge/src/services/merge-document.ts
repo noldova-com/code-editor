@@ -15,6 +15,7 @@ import { Merge3, MergeRegionKind } from "@noldova/diff";
 import { ConflictChoice } from "../enums/conflict-choice.js";
 import { ConflictState } from "../enums/conflict-state.js";
 import { ConflictMarkersException } from "../exceptions/conflict-markers.exception.js";
+import { ConflictRange } from "../models/conflict-range.js";
 import { MergeConflict } from "../models/merge-conflict.js";
 import { MergeStart } from "../models/merge-start.js";
 import { ConflictMarkers } from "./conflict-markers.js";
@@ -23,12 +24,13 @@ export class MergeDocument {
   public readonly document: TextDocument;
   public readonly history: UndoHistory;
   private readonly conflictList: IReadOnlyList<MergeConflict>;
+  private readonly rangesBefore: WeakMap<TextChange, ReadonlyMap<number, ConflictRange>> = new WeakMap<TextChange, ReadonlyMap<number, ConflictRange>>();
 
   private constructor(start: MergeStart) {
     this.document = TextDocument.fromText(start.text);
     this.history = new UndoHistory(this.document);
     this.conflictList = start.conflicts;
-    this.document.onChange(t => this.follow(t));
+    this.document.onChange((t, u) => this.follow(t, u));
   }
 
   public static fromSides(base: string, ours: string, theirs: string): MergeDocument {
@@ -124,11 +126,22 @@ export class MergeDocument {
     return change;
   }
 
-  private follow(change: TextChange): void {
+  // Taking back a deletion inserts its text again, which doesn't say where the conflicts in it were, so a change keeps the range each
+  // conflict it touches had before it.
+  private follow(change: TextChange, reverted: TextChange | null): void {
+    const before: ReadonlyMap<number, ConflictRange> | undefined = Object.isNull(reverted) ? undefined : this.rangesBefore.get(reverted);
+    const touched: Map<number, ConflictRange> = new Map<number, ConflictRange>();
     for (const conflict of this.conflictList) {
-      const isEmpty: boolean = conflict.start === conflict.end;
-      conflict.moveTo(MergeDocument.mapStart(conflict.start, isEmpty, change.edits), MergeDocument.mapEnd(conflict.end, isEmpty, change.edits));
+      const start: number = conflict.start;
+      const end: number = conflict.end;
+      if (change.edits.any(t => t.oldOffset <= end && start <= t.oldOffset + t.oldLength))
+        touched.set(conflict.index, new ConflictRange(start, end));
+      const isEmpty: boolean = start === end;
+      const range: ConflictRange = before?.get(conflict.index)
+        ?? new ConflictRange(MergeDocument.mapStart(start, isEmpty, change.edits), MergeDocument.mapEnd(end, isEmpty, change.edits));
+      conflict.moveTo(range.start, range.end);
     }
+    this.rangesBefore.set(change, touched);
   }
 
   private static mapStart(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {

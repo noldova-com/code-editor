@@ -33,7 +33,7 @@ export class TextDocument {
   private totalLength: number = 0;
   private currentVersion: number = 0;
   private lastChunk: number = 0;
-  private readonly listeners: Set<(change: TextChange) => void> = new Set<(change: TextChange) => void>();
+  private readonly listeners: Set<(change: TextChange, reverted: TextChange | null) => void> = new Set<(change: TextChange, reverted: TextChange | null) => void>();
 
   private constructor(chunks: readonly LineChunk[]) {
     this.chunks = chunks;
@@ -133,6 +133,24 @@ export class TextDocument {
   }
 
   public apply(edits: IReadOnlyList<TextEdit>): TextChange {
+    return this.changeWith(edits, null);
+  }
+
+  public revert(change: TextChange): TextChange {
+    return this.changeWith(change.inverse(), change);
+  }
+
+  public onChange(listener: (change: TextChange, reverted: TextChange | null) => void): () => void {
+    this.listeners.add(listener);
+
+    return () => this.listeners.delete(listener);
+  }
+
+  public textBetween(start: number, end: number): string {
+    return this.textIn(new TextRange(this.positionAt(start), this.positionAt(end)));
+  }
+
+  private changeWith(edits: IReadOnlyList<TextEdit>, reverted: TextChange | null): TextChange {
     if (edits.count() === 0)
       throw new ArgumentException(Resources.editsEmpty, Resources.editsParameter);
     for (const edit of edits) {
@@ -154,19 +172,9 @@ export class TextDocument {
     this.currentVersion++;
     const change: TextChange = new TextChange(this.currentVersion, TextDocument.applied(sorted, inserted, runs, removed, oldOffsets));
     for (const listener of this.listeners)
-      listener(change);
+      listener(change, reverted);
 
     return change;
-  }
-
-  public onChange(listener: (change: TextChange) => void): () => void {
-    this.listeners.add(listener);
-
-    return () => this.listeners.delete(listener);
-  }
-
-  public textBetween(start: number, end: number): string {
-    return this.textIn(new TextRange(this.positionAt(start), this.positionAt(end)));
   }
 
   // A long removed text stays the lines it was, shared with the document's chunks; its text is made only when somebody reads it.

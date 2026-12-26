@@ -92,7 +92,7 @@ export class UndoHistory {
   }
 
   private replay(step: UndoStep): UndoStep {
-    const changes: TextChange[] = step.changes.toReversed().map(t => this.document.apply(t.inverse()));
+    const changes: TextChange[] = step.changes.toReversed().map(t => this.document.revert(t));
 
     return new UndoStep(step.kind, changes, step.selectionsBefore, step.selectionsAfter, step.lastTime, true);
   }

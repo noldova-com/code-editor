@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { BuiltInTokenTypes, CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition } from "@noldova/code.editor";
+import { BuiltInTokenTypes, CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition, TextSelection } from "@noldova/code.editor";
 import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictState } from "@noldova/code.editor.merge";
 import { List } from "@noldova/context.collections";
@@ -326,6 +326,64 @@ describe("MergeEditorComponent", () => {
     expect(view.editor.result()).toBe("a\nY1\nc\nZ\ne\n");
     expect(view.conflicts.at(-1)).toEqual(["Theirs", "Suggested"]);
     expect(view.editor.unresolvedCount()).toBe(0);
+  });
+
+  it("has every conflict unresolved again once a deletion of the whole result is undone, and takes a side for one of them alone", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\nd\ne", "a\nX1\nc\nX2\ne", "a\nY1\nc\nY2\ne");
+    await MergeFixture.linesAsync(view, view.result);
+    view.editor.focus();
+    view.view(view.result).select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0), new TextPosition(4, 1))]));
+    await userEvent.keyboard("{Delete}");
+    await view.stableAsync();
+    expect(view.editor.result()).toBe("");
+
+    view.editor.undo();
+    await view.stableAsync();
+    expect(view.summary).toBe("2 of 2 conflicts unresolved");
+    view.editor.accept(0, ConflictChoice.Theirs);
+    await view.stableAsync();
+
+    expect(view.editor.result()).toBe("a\nY1\nc\nd\ne");
+    expect(view.summary).toBe("1 of 2 conflicts unresolved");
+  });
+
+  it("keeps the caret at its text when a conflict above it gets shorter, by a side, the base or for every conflict, and steps on from there", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb1\nb2\nb3\nc\nd\nlast", "a\nX1\nX2\nX3\nX4\nc\nX\nlast", "a\nY\nc\nZ\nlast");
+    await MergeFixture.linesAsync(view, view.result);
+    view.caretAt(6, 3);
+    await view.stableAsync();
+    expect(view.actives).toEqual([]);
+
+    view.one(view.side(0), ".nol-code-editor-action").click();
+    await view.stableAsync();
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(7, 3));
+    view.editor.accept(0, ConflictChoice.Theirs);
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(4, 3));
+    view.editor.reset(0);
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(6, 3));
+    view.editor.setConflictText(0, "");
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(3, 3));
+    view.editor.reset(0);
+    view.editor.acceptAll(ConflictChoice.Theirs);
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(4, 3));
+
+    view.editor.previousConflict();
+    await view.stableAsync();
+    expect(view.view(view.result).caret()).toEqual(new TextPosition(3, 0));
+    expect(view.status).toBe("Conflict 2 of 2, theirs accepted, 0 unresolved");
+  });
+
+  it("takes a side for the conflict of the last caret when there are several", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\nd\ne", "a\nX1\nc\nX2\ne", "a\nY1\nc\nY2\ne");
+    await MergeFixture.linesAsync(view, view.result);
+
+    view.view(view.result).select(new List<TextSelection>([new TextSelection(new TextPosition(1, 0)), new TextSelection(new TextPosition(3, 0))]));
+    await view.stableAsync();
+    expect(view.actives).toEqual([1]);
+    view.button("Accept theirs").click();
+    await view.stableAsync();
+
+    expect(view.editor.result()).toBe("a\nb\nc\nY2\ne");
   });
 
   it("steps through the conflicts with Alt and Down or Up, from the caret, naming each, and says when there is none further", async () => {

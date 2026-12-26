@@ -145,6 +145,7 @@ export class CodeEditorComponent {
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
   public readonly leastRows: InputSignal<ReadonlyMap<number, number>> = input<ReadonlyMap<number, number>>(CodeBlocks.noRows);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
+  public readonly selectionsFollow: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly scrollChange: OutputEmitterRef<number> = output<number>();
   public readonly sidewaysScroll: OutputEmitterRef<number> = output<number>();
   public readonly foldToggle: OutputEmitterRef<CodeFold> = output<CodeFold>();
@@ -297,11 +298,17 @@ export class CodeEditorComponent {
       this.document();
       untracked(() => this.keepPicture());
     });
-    effect(onCleanup => onCleanup(this.document().onChange(() => {
-      this.releaseTop();
-      this.version.update(t => t + 1);
-      this.textVersion.update(t => t + 1);
-    })));
+    effect(onCleanup => {
+      const session: EditorSession = this.session();
+      onCleanup(this.document().onChange(change => {
+        const isMoved: boolean = session.follow(change);
+        this.releaseTop();
+        this.version.update(t => t + 1);
+        this.textVersion.update(t => t + 1);
+        if (isMoved)
+          this.selectionsFollow.emit(session.selections);
+      }));
+    });
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
       const document: TextDocument = this.document();

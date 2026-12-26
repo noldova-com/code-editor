@@ -10,7 +10,7 @@ import { List } from "@noldova/context.collections";
 import { ArgumentException, ArgumentOutOfRangeException } from "@noldova/context.exceptions";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { EditsOverlapException, TextDocument, TextEdit, TextPosition, TextRange } from "@noldova/code.editor";
+import { EditsOverlapException, type TextChange, TextDocument, TextEdit, TextPosition, TextRange } from "@noldova/code.editor";
 
 import { ReferenceText } from "../../fixtures/reference-text.fixture.js";
 import { SeededRandom } from "../../fixtures/seeded-random.fixture.js";
@@ -105,6 +105,35 @@ export class TextDocumentTests {
 
     Expect.same(["1 0 >_,1 5 d>D"], heard);
     Assert.areEqual("b\r\n", document.textBetween(1, 4));
+  }
+
+  @TestMethod
+  public takesBackAChangeAndMakesItAgainAsChangesOfTheirOwnAndTellsItsListenersWhichChangeEachTookBack(): void {
+    const document = TextDocument.fromText("ab\ncd");
+    const heard: (TextChange | null)[] = [];
+    document.onChange((_, t) => heard.push(t));
+
+    const change = document.apply(new List([TextDocumentFixture.edit(1, 1, 1, 2, "D"), TextDocumentFixture.edit(0, 1, 1, 0, "_")]));
+    const undone = document.revert(change);
+    Assert.areEqual("ab\ncd", document.text());
+    const redone = document.revert(undone);
+
+    Assert.areEqual("a_cD", document.text());
+    Expect.same([1, 2, 3], [change.version, undone.version, redone.version]);
+    Assert.isTrue(heard.length === 3 && Object.isNull(heard[0]) && heard[1] === change && heard[2] === undone);
+  }
+
+  @TestMethod
+  public mapsPositionsBeforeInsideAndAfterAChangesEditsToWhereTheyAreAfterIt(): void {
+    const change = TextDocument.fromText("abcdef\nabcdefgh\nabcdef\nabc").apply(new List([
+      TextDocumentFixture.edit(1, 4, 1, 4, "X\nYZ"), TextDocumentFixture.edit(0, 1, 0, 3, "a"), TextDocumentFixture.edit(1, 6, 2, 2, "Q")]));
+
+    Expect.same(["0:0", "0:2", "0:2", "0:4", "2:2", "2:3", "2:5", "2:7", "3:1", "1:2"],
+      [[0, 0], [0, 2], [0, 3], [0, 5], [1, 4], [1, 5], [2, 2], [2, 4], [3, 1], [1, 2]].map(([line, column]) => {
+        const mapped = change.map(new TextPosition(line ?? 0, column ?? 0));
+
+        return `${mapped.line}:${mapped.column}`;
+      }));
   }
 
   @TestMethod

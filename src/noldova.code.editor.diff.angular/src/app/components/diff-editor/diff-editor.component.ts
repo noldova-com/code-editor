@@ -354,8 +354,14 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   protected onSelections(side: DiffSide, folds: IReadOnlyList<CodeFold>, selections: IReadOnlyList<TextSelection>): void {
-    this.caretAt.set(new DiffCaret(side, selections.first().head.line));
+    this.caretAt.set(DiffEditorComponent.caretOf(side, selections));
     this.reveal(folds, selections);
+  }
+
+  // An edit made elsewhere moves the carets of the side it changed, but the current change stays with the side the person used last.
+  protected onFollow(side: DiffSide, selections: IReadOnlyList<TextSelection>): void {
+    if (this.caretAt()?.side === side)
+      this.caretAt.set(DiffEditorComponent.caretOf(side, selections));
   }
 
   protected toggle(fold: CodeFold): void {
@@ -370,6 +376,10 @@ export class DiffEditorComponent implements IDiffNavigator {
       .select(t => this.folds().keyOf(t));
     if (keys.any())
       this.opened.update(t => new HashSet<number>(t.concat(keys)));
+  }
+
+  private static caretOf(side: DiffSide, selections: IReadOnlyList<TextSelection>): DiffCaret {
+    return new DiffCaret(side, selections.get(selections.count() - 1).head.line);
   }
 
   private isLevel(scroll: SideScroll): boolean {
