@@ -242,7 +242,7 @@ export class MergeEditorComponent {
   }
 
   protected onSelections(merge: MergeDocument, selections: IReadOnlyList<TextSelection>): void {
-    this.setActive(merge.conflictAt(merge.document.offsetAt(selections.get(0).head)));
+    this.setActive(merge.conflictAt(merge.document.offsetAt(selections.get(selections.count() - 1).head)));
   }
 
   private conflicts(): IReadOnlyList<MergeConflict> {

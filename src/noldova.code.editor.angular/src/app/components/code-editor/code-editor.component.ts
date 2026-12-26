@@ -297,11 +297,15 @@ export class CodeEditorComponent {
       this.document();
       untracked(() => this.keepPicture());
     });
-    effect(onCleanup => onCleanup(this.document().onChange(() => {
-      this.releaseTop();
-      this.version.update(t => t + 1);
-      this.textVersion.update(t => t + 1);
-    })));
+    effect(onCleanup => {
+      const session: EditorSession = this.session();
+      onCleanup(this.document().onChange(change => {
+        session.follow(change);
+        this.releaseTop();
+        this.version.update(t => t + 1);
+        this.textVersion.update(t => t + 1);
+      }));
+    });
     effect(onCleanup => {
       const tokenizer: ILineTokenizer | null = this.tokenizer();
       const document: TextDocument = this.document();

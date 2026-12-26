@@ -31,6 +31,17 @@ export class EditorSessionTests {
   }
 
   @TestMethod
+  public movesItsSelectionsWithAChangeMadeByOtherMeansAndKeepsThemInTheText(): void {
+    const editor = EditorSessionTests.session("a\nb1\nb2\nb3\nc d");
+    editor.select(new List([new TextSelection(EditorSessionTests.at(2, 1)), new TextSelection(EditorSessionTests.at(4, 2), EditorSessionTests.at(4, 3))]));
+
+    editor.follow(editor.document.apply(new List([new TextEdit(TextRange.of(1, 0, 4, 0), "B\n")])));
+
+    Expect.same(["2:0>2:0", "2:2>2:3"], EditorSessionTests.shown(editor));
+    Assert.areEqual("d", editor.selectedText());
+  }
+
+  @TestMethod
   public movesEveryCaretByCharactersWordsLinesPagesLineEndsAndTheDocumentsEnds(): void {
     const editor = EditorSessionTests.session("one two\nthree\nfour\nfive");
     const moves: readonly string[] = [

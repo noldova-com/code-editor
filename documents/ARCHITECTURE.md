@@ -111,6 +111,7 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   Dragging the selected text within the view moves it, with the same drop caret, as one transaction; a click inside the selection without a drag places the caret.
   During an IME composition, the view shows the composing text in place, underlined, and commits it as one transaction when the composition ends.
 - Carets and selections are drawn by the view, with any number of selections.
+  They move with every change of the document, also one made from outside the view, such as a side taken in a merge, so they stay at their text.
 - For screen readers, the textarea holds the caret's line and the lines around it, with the selection mirrored into it, so a screen reader reads the line, the character and the selection as it would in a native field; the view is a `textbox` with `aria-multiline`, named by its owner, and announces a jump to another line by reading the line.
 - Keyboard: every key runs a command through the key bindings, below: the platform's text-field keys, with Home and End to the line's ends everywhere and Ctrl with them to the document's ends on Windows and Linux only, Ctrl or Cmd with Z, Y and Shift+Z for undo and redo, Tab and Shift+Tab indent and outdent when the owner allows it and otherwise move the focus, and Escape leaves a multiple selection or search.
 - Search finds text or a regular expression, with case and whole-word options, through the core's incremental search, highlights every match in view, and moves between matches; replace is part of it.
@@ -213,6 +214,7 @@ The code view's owner draws on it through a public API of marks over its lines a
 - Regions changed on one side or the same way on both are merged into the result at once; each conflict starts unresolved, with the base's text in the result and a marker in the gutter.
 - For each conflict, the person accepts ours, theirs, both with ours first, or both with theirs first, or edits the result freely; accepting replaces that conflict's text in the result as one undoable transaction.
 - A conflict's range in the result follows every edit through the model's changes, so a free edit inside it marks it Edited, and an edit that removes it all marks it Resolved with no text.
+  Undo and redo put each range back where it was before the change they take back, since a deleted text that comes back doesn't say where the conflicts in it were.
 - The view tells its owner the result text and the number of conflicts still unresolved after every change, and moves between conflicts by keyboard; each conflict is named for screen readers with its number and state.
 
 ### The merge view's API

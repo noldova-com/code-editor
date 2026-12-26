@@ -1176,6 +1176,25 @@ export declare class TextChange {
    * ```
    */
   inverse(): IReadOnlyList<TextEdit>;
+
+  /**
+   * Finds where a position of the text before the change is after it.
+   *
+   * @param position A position in the document before the change.
+   * @returns The position in the document after it. A position in a replaced
+   * range, its start and end included, maps to the end of that edit's new
+   * text; any other shifts by the lines and, on the same line, the columns
+   * that earlier edits added or removed.
+   * @example
+   * ```ts
+   * import { TextDocument, TextEdit, TextPosition, TextRange } from "@noldova/code.editor";
+   * import { List } from "@noldova/context.collections";
+   *
+   * const change = TextDocument.fromText("one two").apply(new List([new TextEdit(TextRange.of(0, 0, 0, 3), "1\n")]));
+   * change.map(new TextPosition(0, 5)); // 1:2
+   * ```
+   */
+  map(position: TextPosition): TextPosition;
 }
 
 /**
@@ -1186,8 +1205,8 @@ export declare class TextChange {
  * text reads back exactly as it was given. The last line has an empty ending,
  * and an empty text is one empty line. The lines are stored in chunks of at
  * most 512, so a large file is edited without copying it whole. The only
- * mutation is {@link TextDocument.apply}, which raises the version and tells
- * every listener.
+ * mutations are {@link TextDocument.apply} and {@link TextDocument.revert},
+ * which raise the version and tell every listener.
  *
  * @example
  * ```ts
@@ -1389,10 +1408,38 @@ export declare class TextDocument {
   apply(edits: IReadOnlyList<TextEdit>): TextChange;
 
   /**
-   * Subscribes to every change {@link TextDocument.apply} makes.
+   * Takes back a change, as one change of its own.
+   *
+   * @remarks
+   * The text must be as the change left it, so changes are taken back from the
+   * last one on. {@link UndoHistory} does this for every undo and redo. The
+   * listeners are told which change was taken back, so one that keeps places
+   * in the text can put back those it had before it: an insertion alone
+   * doesn't say what the deleted text held.
+   *
+   * @param change The change to take back, or the one an earlier call
+   * returned, which makes the change again.
+   * @returns The new change, with a version of its own.
+   * @example
+   * ```ts
+   * import { TextDocument, TextEdit, TextRange } from "@noldova/code.editor";
+   * import { List } from "@noldova/context.collections";
+   *
+   * const document = TextDocument.fromText("cat");
+   * const change = document.apply(new List([new TextEdit(TextRange.of(0, 0, 0, 1), "b")]));
+   * document.revert(change);
+   * document.text(); // "cat"
+   * ```
+   */
+  revert(change: TextChange): TextChange;
+
+  /**
+   * Subscribes to every change {@link TextDocument.apply} and
+   * {@link TextDocument.revert} make.
    *
    * @param listener Called synchronously with each change, after the text
-   * has changed. Adding the same function twice keeps one subscription.
+   * has changed, and with the change it took back, or `null` when it took back
+   * none. Adding the same function twice keeps one subscription.
    * @returns A function that removes the listener; calling it again does nothing.
    * @example
    * ```ts
@@ -1403,7 +1450,7 @@ export declare class TextDocument {
    * stop();
    * ```
    */
-  onChange(listener: (change: TextChange) => void): () => void;
+  onChange(listener: (change: TextChange, reverted: TextChange | null) => void): () => void;
 
   /**
    * Reads the text between two offsets.
@@ -1906,6 +1953,26 @@ export declare class EditorSession {
    * ```
    */
   select(selections: IReadOnlyList<TextSelection>): void;
+
+  /**
+   * Moves the selections with a change made to the document by other means
+   * than this session, such as another view or an undo of its history, so they
+   * stay at their text and inside the document.
+   *
+   * @param change The change, right after the document made it.
+   * @example
+   * ```ts
+   * import { EditorSession, TextDocument, TextEdit, TextRange, UndoHistory } from "@noldova/code.editor";
+   * import { List } from "@noldova/context.collections";
+   *
+   * const document = TextDocument.fromText("two");
+   * const session = new EditorSession(document, new UndoHistory(document));
+   * document.onChange(change => session.follow(change));
+   * document.apply(new List([new TextEdit(TextRange.of(0, 0, 0, 0), "one\n")]));
+   * session.primary.head; // 1:0
+   * ```
+   */
+  follow(change: TextChange): void;
 
   /**
    * Places a caret as a pointer press does, and ends the current undo group.

@@ -14,6 +14,7 @@ import { EditKind } from "../../enums/edit-kind.js";
 import type { ICaretRows } from "../../interfaces/i-caret-rows.js";
 import type { EditTransaction } from "../../models/editing/edit-transaction.js";
 import { LineSplit } from "../../models/text/line-split.js";
+import type { TextChange } from "../../models/text/text-change.js";
 import type { TextDocument } from "../../models/text/text-document.js";
 import { TextPosition } from "../../models/text/text-position.js";
 import { TextRange } from "../../models/text/text-range.js";
@@ -48,6 +49,10 @@ export class EditorSession {
   public select(selections: IReadOnlyList<TextSelection>): void {
     this.current = SelectionMoves.merge(selections.select(t => this.clamp(t)).toList());
     this.goalColumns = null;
+  }
+
+  public follow(change: TextChange): void {
+    this.select(this.current.select(t => new TextSelection(change.map(t.anchor), change.map(t.head))).toList());
   }
 
   public placeCaret(position: TextPosition, extend: boolean, add: boolean): void {
