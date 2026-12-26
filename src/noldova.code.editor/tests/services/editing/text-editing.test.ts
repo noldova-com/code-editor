@@ -79,6 +79,17 @@ export class TextEditingTests {
   }
 
   @TestMethod
+  public writesAfterAByteOrderMarkForEnterAndTabAtTheFilesStart(): void {
+    const document = TextDocument.fromText("\uFEFFab\nc");
+    const start = new List([TextEditingTests.at(0, 0)]);
+
+    Expect.same(["\uFEFF\nab\nc", "1:0>1:0"], TextEditingTests.result("\uFEFFab\nc", TextEditing.newLine(document, start, 0)));
+    Expect.same(["\uFEFF  ab\nc", "0:3>0:3"], TextEditingTests.result("\uFEFFab\nc", TextEditing.indent(document, start, "  ", 0)));
+    Expect.same(["\uFEFF\nb\nc", "1:0>1:0"], TextEditingTests.result("\uFEFFab\nc", TextEditing.newLine(document, new List([TextEditingTests.span(0, 2, 0, 0)]), 0)));
+    Expect.same(["\uFEFF  ab\n  c", "0:3>1:3"], TextEditingTests.result("\uFEFFab\nc", TextEditing.indent(document, new List([TextEditingTests.span(0, 0, 1, 1)]), "  ", 0)));
+  }
+
+  @TestMethod
   public indentsAtTheCaretOrEveryLineASelectionCoversButEmptyOnesAndOneItOnlyTouchesAndOutdentsATabOrSpaces(): void {
     const document = TextDocument.fromText("a\n\n\tb\n   c\nd");
 

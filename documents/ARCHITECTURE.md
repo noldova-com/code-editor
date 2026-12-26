@@ -215,7 +215,8 @@ The code view's owner draws on it through a public API of marks over its lines a
 - For each conflict, the person accepts ours, theirs, both with ours first, or both with theirs first, or edits the result freely; accepting replaces that conflict's text in the result as one undoable transaction.
 - A conflict's range in the result follows every edit through the model's changes, so a free edit inside it marks it Edited, and an edit that removes it all marks it Resolved with no text.
   Undo and redo put each range and choice back as it was before the change they take back, since a deleted text that comes back doesn't say where the conflicts in it were.
-  A side whose text is the base's, such as an empty side in a conflict with no base, counts as accepted only once the person chose it, so such a conflict starts unresolved too.
+  A side or a suggestion whose text is the base's, such as an empty side in a conflict with no base, counts as accepted only once the person chose it, so such a conflict starts unresolved too, and is unresolved again after a reset.
+  Several conflicts with no text can stand at one place: what is accepted for one goes to that one alone, and a text typed there to the first.
 - The view tells its owner the result text and the number of conflicts still unresolved after every change, and moves between conflicts by keyboard; each conflict is named for screen readers with its number and state.
 
 ### The merge view's API

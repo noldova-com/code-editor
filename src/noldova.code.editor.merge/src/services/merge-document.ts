@@ -27,6 +27,7 @@ export class MergeDocument {
   private readonly placesBefore: WeakMap<TextChange, ReadonlyMap<number, ConflictPlace>> = new WeakMap<TextChange, ReadonlyMap<number, ConflictPlace>>();
   private deciding: ReadonlySet<number> = new Set<number>();
   private decided: ConflictChoice | null = null;
+  private decidesSuggestion: boolean = false;
 
   private constructor(start: MergeStart) {
     this.document = TextDocument.fromText(start.text);
@@ -89,7 +90,7 @@ export class MergeDocument {
   }
 
   public accept(index: number, choice: ConflictChoice, time: number): TextChange {
-    return this.replace(this.conflictList.get(index), this.conflictList.get(index).choiceText(choice), choice, time);
+    return this.replace(this.conflictList.get(index), this.conflictList.get(index).choiceText(choice), choice, false, time);
   }
 
   public acceptAll(choice: ConflictChoice, time: number): TextChange | null {
@@ -99,23 +100,23 @@ export class MergeDocument {
     const edits: IReadOnlyList<TextEdit> = open.select(t => new TextEdit(new TextRange(this.document.positionAt(t.start), this.document.positionAt(t.end)), t.choiceText(choice))).toList();
     const caret: TextPosition = this.document.positionAt(open.get(0).start);
 
-    return this.decide(open, choice, new EditTransaction(edits, EditKind.Other, time, new List([new TextSelection(caret)]), new List([new TextSelection(caret)])));
+    return this.decide(open, choice, false, new EditTransaction(edits, EditKind.Other, time, new List([new TextSelection(caret)]), new List([new TextSelection(caret)])));
   }
 
   public setConflictText(index: number, text: string, time: number): TextChange {
     const conflict: MergeConflict = this.conflictList.get(index);
     conflict.suggest(text);
 
-    return this.replace(conflict, text, null, time);
+    return this.replace(conflict, text, null, true, time);
   }
 
   public reset(index: number, time: number): TextChange {
     const conflict: MergeConflict = this.conflictList.get(index);
 
-    return this.replace(conflict, conflict.base, null, time);
+    return this.replace(conflict, conflict.base, null, false, time);
   }
 
-  private replace(conflict: MergeConflict, text: string, choice: ConflictChoice | null, time: number): TextChange {
+  private replace(conflict: MergeConflict, text: string, choice: ConflictChoice | null, isSuggestion: boolean, time: number): TextChange {
     const range: TextRange = new TextRange(this.document.positionAt(conflict.start), this.document.positionAt(conflict.end));
     const inserted: LineSplit = LineSplit.of(text);
     const count: number = inserted.texts.count();
@@ -124,12 +125,14 @@ export class MergeDocument {
       ? new TextPosition(range.start.line, range.start.column + last.length)
       : new TextPosition(range.start.line + count - 1, last.length);
 
-    return this.decide(new List([conflict]), choice, new EditTransaction(new List([new TextEdit(range, text)]), EditKind.Other, time, new List([new TextSelection(range.start)]), new List([new TextSelection(end)])));
+    return this.decide(new List([conflict]), choice, isSuggestion,
+      new EditTransaction(new List([new TextEdit(range, text)]), EditKind.Other, time, new List([new TextSelection(range.start)]), new List([new TextSelection(end)])));
   }
 
-  private decide(conflicts: IReadOnlyList<MergeConflict>, choice: ConflictChoice | null, transaction: EditTransaction): TextChange {
+  private decide(conflicts: IReadOnlyList<MergeConflict>, choice: ConflictChoice | null, isSuggestion: boolean, transaction: EditTransaction): TextChange {
     this.deciding = new Set<number>(conflicts.select(t => t.index));
     this.decided = choice;
+    this.decidesSuggestion = isSuggestion;
     try {
       return this.history.apply(transaction);
     }
@@ -143,25 +146,52 @@ export class MergeDocument {
   private follow(change: TextChange, reverted: TextChange | null): void {
     const before: ReadonlyMap<number, ConflictPlace> | undefined = Object.isNull(reverted) ? undefined : this.placesBefore.get(reverted);
     const touched: Map<number, ConflictPlace> = new Map<number, ConflictPlace>();
+    const takers: ReadonlyMap<AppliedEdit, number> = this.takersOf(change.edits);
     for (const conflict of this.conflictList) {
       const start: number = conflict.start;
       const end: number = conflict.end;
       if (change.edits.any(t => t.oldOffset <= end && start <= t.oldOffset + t.oldLength))
-        touched.set(conflict.index, new ConflictPlace(start, end, conflict.choice));
-      const isEmpty: boolean = start === end;
-      const place: ConflictPlace = before?.get(conflict.index) ?? new ConflictPlace(MergeDocument.mapStart(start, isEmpty, change.edits),
-        MergeDocument.mapEnd(end, isEmpty, change.edits), this.deciding.has(conflict.index) ? this.decided : conflict.choice);
+        touched.set(conflict.index, new ConflictPlace(start, end, conflict.choice, conflict.isSuggestionChosen));
+      const isDecided: boolean = this.deciding.has(conflict.index);
+      const place: ConflictPlace = before?.get(conflict.index) ?? new ConflictPlace(MergeDocument.mapStart(conflict, change.edits, takers),
+        MergeDocument.mapEnd(conflict, change.edits, takers), isDecided ? this.decided : conflict.choice, isDecided ? this.decidesSuggestion : conflict.isSuggestionChosen);
       conflict.moveTo(place.start, place.end);
-      conflict.choose(place.choice);
+      if (place.isSuggestionChosen)
+        conflict.chooseSuggestion();
+      else
+        conflict.choose(place.choice);
     }
     this.placesBefore.set(change, touched);
   }
 
-  private static mapStart(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {
+  // Several conflicts with no text can stand at one place, so a text put there goes to one of them: the one decided, or else the first.
+  private takersOf(edits: IReadOnlyList<AppliedEdit>): ReadonlyMap<AppliedEdit, number> {
+    const takers: Map<AppliedEdit, number> = new Map<AppliedEdit, number>();
+    let last: number = -1;
+    for (const edit of edits.where(t => t.oldLength === 0)) {
+      const taker: MergeConflict | undefined = this.conflictList.firstOrDefault(t => t.index > last && t.start === edit.oldOffset && t.end === edit.oldOffset
+        && (this.deciding.size === 0 || this.deciding.has(t.index)));
+      if (Object.isUndefined(taker))
+        continue;
+      takers.set(edit, taker.index);
+      last = taker.index;
+    }
+
+    return takers;
+  }
+
+  // A text no conflict takes goes after all that stand at its place.
+  private static takerOf(edit: AppliedEdit, takers: ReadonlyMap<AppliedEdit, number>): number {
+    return takers.get(edit) ?? Number.POSITIVE_INFINITY;
+  }
+
+  private static mapStart(conflict: MergeConflict, edits: IReadOnlyList<AppliedEdit>, takers: ReadonlyMap<AppliedEdit, number>): number {
+    const position: number = conflict.start;
+    const isEmpty: boolean = position === conflict.end;
     let delta: number = 0;
     for (const edit of edits) {
       const end: number = edit.oldOffset + edit.oldLength;
-      if (end < position || (end === position && (edit.oldLength > 0 || !isEmpty)))
+      if (end < position || (end === position && (edit.oldLength > 0 || !isEmpty || MergeDocument.takerOf(edit, takers) < conflict.index)))
         delta += edit.length - edit.oldLength;
       else if (edit.oldOffset < position)
         return edit.oldOffset + delta;
@@ -172,11 +202,13 @@ export class MergeDocument {
     return position + delta;
   }
 
-  private static mapEnd(position: number, isEmpty: boolean, edits: IReadOnlyList<AppliedEdit>): number {
+  private static mapEnd(conflict: MergeConflict, edits: IReadOnlyList<AppliedEdit>, takers: ReadonlyMap<AppliedEdit, number>): number {
+    const position: number = conflict.end;
+    const isEmpty: boolean = position === conflict.start;
     let delta: number = 0;
     for (const edit of edits) {
       const end: number = edit.oldOffset + edit.oldLength;
-      if (end < position || (end === position && (edit.oldLength > 0 || isEmpty)))
+      if (end < position || (end === position && (edit.oldLength > 0 || (isEmpty && MergeDocument.takerOf(edit, takers) <= conflict.index))))
         delta += edit.length - edit.oldLength;
       else if (edit.oldOffset < position)
         return edit.oldOffset + delta + edit.length;

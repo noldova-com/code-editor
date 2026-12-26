@@ -228,6 +228,86 @@ export class MergeDocumentTests {
   }
 
   @TestMethod
+  public givesEachOfTwoConflictsWithNoTextAtOnePlaceTheTextTakenForItAlone(): void {
+    for (const [first, second, choice, state] of [
+      ["=======\nY\n", "=======\nZ\n", ConflictChoice.Theirs, ConflictState.Theirs],
+      ["Y\n=======\n", "Z\n=======\n", ConflictChoice.Ours, ConflictState.Ours]
+    ] as const) {
+      const text = `a\n<<<<<<< ours\n${first}>>>>>>> theirs\n<<<<<<< ours\n${second}>>>>>>> theirs\nc\n`;
+      for (const order of [[0, 1], [1, 0]]) {
+        const merge = MergeDocument.fromMarkers(text);
+        for (const [time, index] of order.entries()) {
+          merge.accept(index, choice, time * 10);
+          Expect.same([state, 1 - time], [merge.stateOf(index), merge.unresolvedCount()]);
+        }
+        MergeDocumentTests.expectBoth(merge, state);
+        merge.history.undo();
+        Assert.areEqual(1, merge.unresolvedCount());
+        merge.history.undo();
+        Expect.same([[2, 2], [2, 2]], MergeDocumentTests.ranges(merge));
+        Assert.areEqual(2, merge.unresolvedCount());
+        merge.history.redo();
+        merge.acceptAll(choice, 30);
+        MergeDocumentTests.expectBoth(merge, state);
+        merge.reset(0, 40);
+        Assert.areEqual("a\nZ\nc\n", merge.document.text());
+        Expect.same([[2, 2], [2, 4]], MergeDocumentTests.ranges(merge));
+        merge.accept(0, choice, 50);
+        MergeDocumentTests.expectBoth(merge, state);
+      }
+
+      const both = MergeDocument.fromMarkers(text);
+      both.acceptAll(choice, 0);
+      MergeDocumentTests.expectBoth(both, state);
+      both.history.undo();
+      Expect.same([[2, 2], [2, 2]], MergeDocumentTests.ranges(both));
+      Assert.areEqual(2, both.unresolvedCount());
+      both.history.redo();
+      MergeDocumentTests.expectBoth(both, state);
+    }
+  }
+
+  @TestMethod
+  public givesATextTypedWhereConflictsWithNoTextStandToTheFirstAndASecondOneToTheNext(): void {
+    const block = "<<<<<<< ours\n=======\nY\n>>>>>>> theirs\n";
+    const merge = MergeDocument.fromMarkers(`a\n${block}${block}c\n`);
+
+    MergeDocumentTests.edit(merge, 0, MergeDocumentTests.replace(merge, 2, 2, "T\n"));
+    Expect.same([[2, 4], [4, 4]], MergeDocumentTests.ranges(merge));
+    Expect.same([ConflictState.Edited, ConflictState.Unresolved], [merge.stateOf(0), merge.stateOf(1)]);
+    merge.history.undo();
+    const three = ["1", "22", "333"].map(t => MergeDocumentTests.replace(merge, 2, 2, t));
+    MergeDocumentTests.edit(merge, 10, ...three);
+
+    Assert.areEqual("a\n122333c\n", merge.document.text());
+    Expect.same([[2, 3], [3, 5]], MergeDocumentTests.ranges(merge));
+  }
+
+  @TestMethod
+  public countsASuggestionWithTheBasesTextAsTakenOnlyWhileItIsThroughUndoRedoAndReset(): void {
+    const merge = MergeDocument.fromMarkers("a\n<<<<<<< ours\n=======\nY\n>>>>>>> theirs\nc\n");
+
+    merge.setConflictText(0, "", 0);
+    Expect.same([ConflictState.Suggested, 0], [merge.stateOf(0), merge.unresolvedCount()]);
+    merge.history.undo();
+    Expect.same([ConflictState.Unresolved, 1], [merge.stateOf(0), merge.unresolvedCount()]);
+    Assert.areEqual("", merge.conflicts.get(0).suggestion);
+    merge.history.redo();
+    Assert.areEqual(ConflictState.Suggested, merge.stateOf(0));
+    merge.reset(0, 10);
+    Assert.areEqual(ConflictState.Unresolved, merge.stateOf(0));
+    merge.setConflictText(0, "", 20);
+    merge.accept(0, ConflictChoice.Ours, 30);
+    Assert.areEqual(ConflictState.Ours, merge.stateOf(0));
+    merge.history.undo();
+    Assert.areEqual(ConflictState.Suggested, merge.stateOf(0));
+    merge.history.undo();
+    merge.acceptAll(ConflictChoice.Theirs, 40);
+
+    Assert.areEqual("a\nY\nc\n", merge.document.text());
+  }
+
+  @TestMethod
   public readsGitsMergedFileIntoAMergeOrGivesBackTheLineItsMarkersBreakAt(): void {
     const merge = MergeDocument.readMarkers("a\n<<<<<<< HEAD\nX\n=======\nY\n>>>>>>> topic\n");
     const refused = MergeDocument.readMarkers("a\n<<<<<<< HEAD\nX\n");
@@ -236,6 +316,12 @@ export class MergeDocumentTests {
     Assert.areEqual(1, merge.conflicts.count());
     Assert.isTrue(refused instanceof ConflictMarkersException);
     Assert.areEqual(2, refused.line);
+  }
+
+  private static expectBoth(merge: MergeDocument, state: ConflictState): void {
+    Assert.areEqual("a\nY\nZ\nc\n", merge.document.text());
+    Expect.same([[2, 4], [4, 6]], MergeDocumentTests.ranges(merge));
+    Expect.same([state, state], [merge.stateOf(0), merge.stateOf(1)]);
   }
 
   private static edit(merge: MergeDocument, time: number, ...edits: readonly TextEdit[]): void {

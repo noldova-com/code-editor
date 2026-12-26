@@ -128,6 +128,20 @@ export class EditorSessionTests {
   }
 
   @TestMethod
+  public changesNothingWhenItIndentsLinesWithNoText(): void {
+    for (const text of ["\uFEFF\nb", "\n\nb"]) {
+      const editor = EditorSessionTests.session(text);
+      editor.placeCaret(EditorSessionTests.at(1, 0), true, false);
+
+      Assert.areEqual(true, editor.indent("  ", 0));
+
+      Assert.areEqual(text, editor.document.text());
+      Expect.same(["0:0>1:0"], EditorSessionTests.shown(editor));
+      Assert.areEqual(null, editor.history.undo());
+    }
+  }
+
+  @TestMethod
   public movesToColumnZeroAndDeletesToTheLinesStartAndEndThroughTheCommands(): void {
     const editor = EditorSessionTests.session("  ab cd\nef");
     editor.placeCaret(EditorSessionTests.at(0, 5), false, false);

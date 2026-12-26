@@ -23,6 +23,7 @@ import { DiffLayout } from "../../enums/diff-layout.ts";
 import type { IDiffActions } from "../../interfaces/i-diff-actions.ts";
 import type { IDiffBars } from "../../interfaces/i-diff-bars.ts";
 import type { IDiffNavigator } from "../../interfaces/i-diff-navigator.ts";
+import { ChangeVisit } from "../../models/change-visit.ts";
 import type { DiffActionEvent } from "../../models/diff-action-event.ts";
 import type { DiffBarActionEvent } from "../../models/diff-bar-action-event.ts";
 import { DiffBarRows } from "../../models/diff-bar-rows.ts";
@@ -63,7 +64,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly width: WritableSignal<number> = signal<number>(Number.POSITIVE_INFINITY);
   private readonly caretAt: WritableSignal<DiffCaret | null> = signal<DiffCaret | null>(null);
   private originalTicker: BackgroundTicker | null = null;
-  private visited: LineChange | null = null;
+  private visit: ChangeVisit | null = null;
   private readonly originalRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly modifiedRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly waitingScroll: WritableSignal<SideScroll | null> = signal<SideScroll | null>(null);
@@ -355,12 +356,14 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   protected onSelections(side: DiffSide, folds: IReadOnlyList<CodeFold>, selections: IReadOnlyList<TextSelection>): void {
+    this.endVisit(side, selections);
     this.caretAt.set(DiffEditorComponent.caretOf(side, selections));
     this.reveal(folds, selections);
   }
 
   // An edit made elsewhere moves the carets of the side it changed, but the current change stays with the side the person used last.
   protected onFollow(side: DiffSide, selections: IReadOnlyList<TextSelection>): void {
+    this.endVisit(side, selections);
     if (this.caretAt()?.side === side)
       this.caretAt.set(DiffEditorComponent.caretOf(side, selections));
   }
@@ -377,6 +380,12 @@ export class DiffEditorComponent implements IDiffNavigator {
       .select(t => this.folds().keyOf(t));
     if (keys.any())
       this.opened.update(t => new HashSet<number>(t.concat(keys)));
+  }
+
+  // The editor reports the caret a step placed once more as the key press that made the step ends, so only another caret ends the visit.
+  private endVisit(side: DiffSide, selections: IReadOnlyList<TextSelection>): void {
+    if (this.visit?.side === side && this.visit.caret !== selections.get(selections.count() - 1).head)
+      this.visit = null;
   }
 
   private static caretOf(side: DiffSide, selections: IReadOnlyList<TextSelection>): DiffCaret {
@@ -449,30 +458,25 @@ export class DiffEditorComponent implements IDiffNavigator {
 
       return false;
     }
-    this.visited = change;
-    const position: TextPosition = DiffEditorComponent.placeOf(diff, change, side);
+    const lineCount: number = side === DiffSide.Original ? diff.original.lineCount : diff.modified.lineCount;
+    const position: TextPosition = new TextPosition(Math.min(change.startOf(side), lineCount - 1), 0);
     view.select(new List<TextSelection>([new TextSelection(position, position)]));
     view.focus();
+    this.visit = new ChangeVisit(side, change, view.caret());
     this.announcement.set(Resources.formatChange(change.index + 1, diff.changes.count(), change.originalLength, change.modifiedLength));
 
     return true;
   }
 
   // A change past a side's last line puts the caret on that line, before the change's own, so from there the next one is told by the change
-  // moved to and not by the caret.
+  // moved to and not by the caret, until that side's selection changes.
   private changeFrom(diff: DocumentDiff, caret: TextPosition, side: DiffSide, next: boolean): LineChange | null {
-    const visited: LineChange | null = this.visited;
-    if (Object.isNull(visited) || diff.changes.tryGet(visited.index) !== visited || !DiffEditorComponent.placeOf(diff, visited, side).equals(caret))
+    const visited: LineChange | null = this.visit?.side === side ? this.visit.change : null;
+    if (Object.isNull(visited) || diff.changes.tryGet(visited.index) !== visited)
       return next ? diff.changeAfter(caret.line, side) : diff.changeBefore(caret.line, side);
     const count: number = diff.changes.count();
 
     return diff.changes.get((visited.index + (next ? 1 : count - 1)) % count);
-  }
-
-  private static placeOf(diff: DocumentDiff, change: LineChange, side: DiffSide): TextPosition {
-    const lineCount: number = side === DiffSide.Original ? diff.original.lineCount : diff.modified.lineCount;
-
-    return new TextPosition(Math.min(change.startOf(side), lineCount - 1), 0);
   }
 
   private static toggled(opened: IReadOnlySet<number>, key: number, open: boolean): IReadOnlySet<number> {

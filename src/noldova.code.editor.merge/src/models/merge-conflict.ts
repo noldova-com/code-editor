@@ -21,6 +21,7 @@ export class MergeConflict {
   private endOffset: number;
   private suggested: string | null = null;
   private chosen: ConflictChoice | null = null;
+  private suggestionChosen: boolean = false;
 
   public constructor(index: number, base: string, ours: string, theirs: string, start: number, end: number) {
     this.index = index;
@@ -47,8 +48,18 @@ export class MergeConflict {
     return this.chosen;
   }
 
+  public get isSuggestionChosen(): boolean {
+    return this.suggestionChosen;
+  }
+
   public choose(choice: ConflictChoice | null): void {
     this.chosen = choice;
+    this.suggestionChosen = false;
+  }
+
+  public chooseSuggestion(): void {
+    this.chosen = null;
+    this.suggestionChosen = true;
   }
 
   public moveTo(start: number, end: number): void {
@@ -74,7 +85,7 @@ export class MergeConflict {
   }
 
   public stateFor(text: string): ConflictState {
-    if (text === this.suggested)
+    if (text === this.suggested && (this.suggestionChosen || text !== this.base))
       return ConflictState.Suggested;
     if (text === this.base && (Object.isNull(this.chosen) || text !== this.choiceText(this.chosen)))
       return ConflictState.Unresolved;

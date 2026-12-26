@@ -2255,7 +2255,8 @@ export declare class EditorSession {
 
   /**
    * Replaces each selection with the unit when every selection is within
-   * one line; otherwise indents every line the selections touch.
+   * one line; otherwise indents every line with text the selections touch, and
+   * does nothing when there is none.
    *
    * @param unit The text one indent level inserts, such as two spaces or a
    * tab; {@link CoreCommands.indentUnit} reads it from the settings.

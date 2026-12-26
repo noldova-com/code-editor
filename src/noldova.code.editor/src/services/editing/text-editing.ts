@@ -36,8 +36,8 @@ export class TextEditing {
 
   public static newLine(document: TextDocument, selections: IReadOnlyList<TextSelection>, time: number): EditTransaction {
     const lineBreak: string = document.lineCount > 1 ? document.lineEnding(0) : Resources.defaultLineBreak;
-    const merged: IReadOnlyList<TextSelection> = SelectionMoves.merge(selections);
-    const edits: IReadOnlyList<TextEdit> = merged.select(t => {
+    const written: IReadOnlyList<TextSelection> = TextEditing.pastMark(document, selections);
+    const edits: IReadOnlyList<TextEdit> = SelectionMoves.merge(written).select(t => {
       const start: TextPosition = SelectionMoves.startOf(t);
       const text: string = document.lineText(start.line);
       const from: number = TextEditing.firstColumn(text, start.line);
@@ -46,7 +46,7 @@ export class TextEditing {
       return new TextEdit(TextEditing.rangeOf(t), lineBreak + indent);
     }).toList();
 
-    return TextEditing.transaction(edits, EditKind.Typing, time, selections, true);
+    return TextEditing.transaction(edits, EditKind.Typing, time, written, true);
   }
 
   public static deleteBackward(document: TextDocument, selections: IReadOnlyList<TextSelection>, word: boolean, time: number): EditTransaction | null {
@@ -65,17 +65,18 @@ export class TextEditing {
     return TextEditing.delete(selections, t => TextEditing.toLineEnd(document, t), time);
   }
 
-  public static indent(document: TextDocument, selections: IReadOnlyList<TextSelection>, unit: string, time: number): EditTransaction {
-    if (selections.all(t => t.anchor.line === t.head.line))
-      return TextEditing.insert(selections, unit, EditKind.Typing, time);
-    const edits: IReadOnlyList<TextEdit> = TextEditing.linesOf(selections).selectMany(t => {
+  public static indent(document: TextDocument, selections: IReadOnlyList<TextSelection>, unit: string, time: number): EditTransaction | null {
+    const written: IReadOnlyList<TextSelection> = TextEditing.pastMark(document, selections);
+    if (written.all(t => t.anchor.line === t.head.line))
+      return TextEditing.insert(written, unit, EditKind.Typing, time);
+    const edits: IReadOnlyList<TextEdit> = TextEditing.linesOf(written).selectMany(t => {
       const text: string = document.lineText(t);
       const from: number = TextEditing.firstColumn(text, t);
 
       return text.length === from ? [] : [new TextEdit(TextRange.of(t, from, t, from), unit)];
     }).toList();
 
-    return TextEditing.transaction(edits, EditKind.Other, time, selections, false);
+    return edits.count() === 0 ? null : TextEditing.transaction(edits, EditKind.Other, time, written, false);
   }
 
   public static outdent(document: TextDocument, selections: IReadOnlyList<TextSelection>, unit: string, time: number): EditTransaction | null {
@@ -158,6 +159,13 @@ export class TextEditing {
   // A byte order mark stays the file's first character, and trimStart takes it for a space, so a line's own text starts after it.
   private static firstColumn(text: string, line: number): number {
     return line === 0 && text.startsWith(Resources.byteOrderMark) ? Resources.byteOrderMark.length : 0;
+  }
+
+  private static pastMark(document: TextDocument, selections: IReadOnlyList<TextSelection>): IReadOnlyList<TextSelection> {
+    const first: TextPosition = new TextPosition(0, TextEditing.firstColumn(document.lineText(0), 0));
+    const past: (position: TextPosition) => TextPosition = t => t.compareTo(first) < 0 ? first : t;
+
+    return selections.select(t => new TextSelection(past(t.anchor), past(t.head))).toList();
   }
 
   private static rangeOf(selection: TextSelection): TextRange {
