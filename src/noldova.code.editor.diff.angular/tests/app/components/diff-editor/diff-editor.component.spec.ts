@@ -442,6 +442,22 @@ describe(DiffEditorComponent.name, () => {
     expect(view.status).toBe("Change 1 of 3, 1 line removed, 2 added");
   });
 
+  it("shows the change it steps to when the view had no focus", async () => {
+    DiffFixture.useSettings({ [DiffEditorSettings.minimumHiddenLines.id]: 1_000 });
+    const lines: readonly string[] = DiffFixture.lines(300);
+    const view: DiffFixture = await DiffFixture.renderAsync(lines.join("\n"), lines.with(250, "changed").join("\n"), DiffLayout.SideBySide);
+
+    view.fixture.componentInstance.nextChange();
+    await view.stableAsync();
+    await new Promise<number>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await view.stableAsync();
+
+    expect([DiffFixture.where(view.view(1).caret()), view.view(1).hasFocus()]).toEqual(["250:0", true]);
+    const scroller: DOMRect = view.one(view.pane(1), DiffSelectors.scroller).getBoundingClientRect();
+    const changed: DOMRect = view.box(1, DiffSelectors.line, view.texts(1, DiffSelectors.line).indexOf("changed"));
+    expect(changed.top >= scroller.top && changed.bottom <= scroller.bottom).toBe(true);
+  });
+
   it("names added-only changes, steps inline to a removal past the last line, and says when there are no changes", async () => {
     const added: DiffFixture = await DiffFixture.renderAsync("a", "a\nb", DiffLayout.SideBySide);
     added.view(1).focus();

@@ -328,6 +328,19 @@ describe("MergeEditorComponent", () => {
     expect(view.editor.unresolvedCount()).toBe(0);
   });
 
+  it("shows the conflict that Alt and Down in a side's pane steps to", async () => {
+    const lines: readonly string[] = Array.from({ length: 300 }, (_, i) => `line ${i}`);
+    const view: MergeFixture = await MergeFixture.renderAsync(lines.join("\n"), lines.with(250, "ours").join("\n"), lines.with(250, "theirs").join("\n"));
+    await MergeFixture.linesAsync(view, view.result);
+    view.view(view.side(0)).focus();
+
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await view.stableAsync();
+    await DomWait.untilAsync("the result shows the conflict", () => view.texts(view.result, ".nol-code-editor-line").includes("line 250"));
+
+    expect([view.view(view.result).caret(), view.view(view.result).hasFocus()]).toEqual([new TextPosition(250, 0), true]);
+  });
+
   it("has every conflict unresolved again once a deletion of the whole result is undone, and takes a side for one of them alone", async () => {
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\nd\ne", "a\nX1\nc\nX2\ne", "a\nY1\nc\nY2\ne");
     await MergeFixture.linesAsync(view, view.result);

@@ -1695,6 +1695,7 @@ export declare class CodeEditorComponent {
 
   /**
    * Moves the focus into the view's text box, or into a text-only view's region, which is a tab stop only while it scrolls.
+   * Nothing scrolls: the view, and the page around it, stay where they are. `select` brings the caret into view.
    *
    * @example
    * ```ts

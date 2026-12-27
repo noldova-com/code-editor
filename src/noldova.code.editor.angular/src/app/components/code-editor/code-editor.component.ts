@@ -523,7 +523,7 @@ export class CodeEditorComponent {
   }
 
   public focus(): void {
-    (this.textOnly() ? this.scroller() : this.textInput()).nativeElement.focus();
+    (this.textOnly() ? this.scroller() : this.textInput()).nativeElement.focus({ preventScroll: true });
   }
 
   public select(selections: IReadOnlyList<TextSelection>): void {
@@ -721,9 +721,9 @@ export class CodeEditorComponent {
 
       return;
     }
+    const position: TextPosition = this.positionAt(event.clientX, event.clientY);
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
-    const position: TextPosition = this.positionAt(event.clientX, event.clientY);
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
     if (!event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
       position.compareTo(selected.start) > 0 && position.compareTo(selected.end) < 0) {
