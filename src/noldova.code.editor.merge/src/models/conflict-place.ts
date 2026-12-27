@@ -12,12 +12,12 @@ export class ConflictPlace {
   public readonly start: number;
   public readonly end: number;
   public readonly choice: ConflictChoice | null;
-  public readonly isSuggestionChosen: boolean;
+  public readonly chosenSuggestion: string | null;
 
-  public constructor(start: number, end: number, choice: ConflictChoice | null, isSuggestionChosen: boolean) {
+  public constructor(start: number, end: number, choice: ConflictChoice | null, chosenSuggestion: string | null) {
     this.start = start;
     this.end = end;
     this.choice = choice;
-    this.isSuggestionChosen = isSuggestionChosen;
+    this.chosenSuggestion = chosenSuggestion;
   }
 }

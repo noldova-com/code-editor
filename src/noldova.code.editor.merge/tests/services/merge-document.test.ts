@@ -284,6 +284,28 @@ export class MergeDocumentTests {
   }
 
   @TestMethod
+  public bringsBackTheSuggestionTakenBeforeANewerOneThroughUndoAndRedo(): void {
+    for (const first of ["", "R\n"]) {
+      const merge = MergeDocument.fromMarkers("a\n<<<<<<< ours\n=======\nY\n>>>>>>> theirs\nc\n");
+      merge.setConflictText(0, first, 0);
+      merge.setConflictText(0, "S\n", 10);
+
+      merge.history.undo();
+      Expect.same([ConflictState.Suggested, 0, first, "S\n"],
+        [merge.stateOf(0), merge.unresolvedCount(), merge.conflicts.get(0).chosenSuggestion, merge.conflicts.get(0).suggestion]);
+      Assert.areEqual(null, merge.acceptAll(ConflictChoice.Theirs, 20));
+      merge.history.redo();
+      Expect.same([ConflictState.Suggested, "a\nS\nc\n"], [merge.stateOf(0), merge.document.text()]);
+      merge.history.undo();
+      merge.history.undo();
+      Expect.same([ConflictState.Unresolved, null, "a\nc\n"], [merge.stateOf(0), merge.conflicts.get(0).chosenSuggestion, merge.document.text()]);
+      merge.history.redo();
+
+      Expect.same([ConflictState.Suggested, `a\n${first}c\n`], [merge.stateOf(0), merge.document.text()]);
+    }
+  }
+
+  @TestMethod
   public countsASuggestionWithTheBasesTextAsTakenOnlyWhileItIsThroughUndoRedoAndReset(): void {
     const merge = MergeDocument.fromMarkers("a\n<<<<<<< ours\n=======\nY\n>>>>>>> theirs\nc\n");
 

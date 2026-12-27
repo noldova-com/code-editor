@@ -200,15 +200,17 @@ export declare class MergeConflict {
    */
   choose(choice: ConflictChoice | null): void;
   /**
-   * Whether the suggestion was taken last, rather than a side, a combination or
-   * nothing. The text may have been edited since.
+   * The suggestion's text that was taken last, or `null` when a side, a
+   * combination or nothing was. A newer suggestion leaves it, and the text may
+   * have been edited since.
    */
-  get isSuggestionChosen(): boolean;
+  get chosenSuggestion(): string | null;
   /**
-   * Notes that the suggestion was taken, in place of any earlier choice, which
+   * Notes that a suggestion was taken, in place of any earlier choice, which
    * tells a suggestion whose text is the base's from a conflict nobody has
    * looked at. {@link MergeDocument} calls it.
    *
+   * @param text The suggestion's text.
    * @example
    * ```ts
    * import { ConflictState, MergeConflict } from "@noldova/code.editor.merge";
@@ -216,11 +218,11 @@ export declare class MergeConflict {
    * const conflict = new MergeConflict(0, "", "", "Y\n", 0, 0);
    * conflict.suggest("");
    * conflict.stateFor("") === ConflictState.Unresolved; // true
-   * conflict.chooseSuggestion();
+   * conflict.chooseSuggestion("");
    * conflict.stateFor("") === ConflictState.Suggested; // true
    * ```
    */
-  chooseSuggestion(): void;
+  chooseSuggestion(text: string): void;
   /**
    * Moves the conflict to a new place in the merged document.
    *

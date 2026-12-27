@@ -142,6 +142,25 @@ export class EditorSessionTests {
   }
 
   @TestMethod
+  public bringsTheSelectionBeforeAByteOrderMarkBackWhenItUndoesEnterAndTab(): void {
+    const edits: readonly ((editor: EditorSession) => boolean)[] = [t => t.newLine(0), t => t.indent("  ", 0)];
+    for (const selection of ["0:0>0:0", "0:0>0:2", "0:2>0:0", "0:0>1:1", "1:1>0:0"])
+      for (const edit of edits) {
+        const editor = EditorSessionTests.session("\uFEFFab\nc");
+        const placeAt: (from: number) => TextPosition = t => EditorSessionTests.at(Number(selection.charAt(t)), Number(selection.charAt(t + 2)));
+        editor.select(new List([new TextSelection(placeAt(0), placeAt(4))]));
+
+        edit(editor);
+        const after: readonly unknown[] = [editor.document.text(), EditorSessionTests.shown(editor)];
+        editor.undo();
+        Expect.same(["\uFEFFab\nc", [selection]], [editor.document.text(), EditorSessionTests.shown(editor)]);
+        editor.redo();
+
+        Expect.same(after, [editor.document.text(), EditorSessionTests.shown(editor)]);
+      }
+  }
+
+  @TestMethod
   public movesToColumnZeroAndDeletesToTheLinesStartAndEndThroughTheCommands(): void {
     const editor = EditorSessionTests.session("  ab cd\nef");
     editor.placeCaret(EditorSessionTests.at(0, 5), false, false);
