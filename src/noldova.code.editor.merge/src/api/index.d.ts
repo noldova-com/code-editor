@@ -44,10 +44,12 @@ export declare enum ConflictChoice {
  *
  * @remarks
  * {@link MergeConflict.stateFor} compares the text in this order: the
- * suggestion, the base, ours, theirs, both ours first, and both theirs first;
- * text that matches none of them is {@link ConflictState.Edited}. A suggestion
- * or a side that equals the base, such as an empty side of a conflict with no
- * base text, counts only once it was chosen.
+ * suggestion taken last, the latest suggestion, the base, ours, theirs, both
+ * ours first, and both theirs first; text that matches none of them is
+ * {@link ConflictState.Edited}. The two suggestions differ after an undo that
+ * brings back one taken before a newer one. A suggestion or a side that equals
+ * the base, such as an empty side of a conflict with no base text, counts only
+ * once it was chosen.
  */
 export declare enum ConflictState {
   /**
@@ -72,7 +74,10 @@ export declare enum ConflictState {
    */
   BothTheirsFirst = "BothTheirsFirst",
   /**
-   * The text equals the suggestion set on the conflict.
+   * The text equals the suggestion taken last,
+   * {@link MergeConflict.chosenSuggestion}, or the latest one,
+   * {@link MergeConflict.suggestion}, when that differs from the base. The text
+   * itself says which one the conflict holds.
    */
   Suggested = "Suggested",
   /**
@@ -272,8 +277,9 @@ export declare class MergeConflict {
    * Classifies the conflict's current text.
    *
    * @param text The text the conflict's range now holds.
-   * @returns {@link ConflictState.Suggested} when it equals the suggestion,
-   * which must have been chosen if its text is the base's; otherwise
+   * @returns {@link ConflictState.Suggested} when it equals
+   * {@link MergeConflict.chosenSuggestion}, also with the base's text, or
+   * {@link MergeConflict.suggestion} with another text than the base's; otherwise
    * {@link ConflictState.Unresolved} when it is still the base text and not
    * that of the resolution chosen; otherwise the first match of our
    * text, their text, both ours first, and both theirs first, or
@@ -408,12 +414,14 @@ export declare class MergeDocument {
    * Works out how a conflict stands from the text it holds.
    *
    * @param index The conflict's index in {@link MergeDocument.conflicts}.
-   * @returns {@link ConflictState.Suggested} when the text equals the last
-   * text set with {@link MergeDocument.setConflictText}; otherwise
+   * @returns {@link ConflictState.Suggested} when the text equals the
+   * conflict's {@link MergeConflict.chosenSuggestion}, which undo and redo bring
+   * back, or its latest {@link MergeConflict.suggestion}; otherwise
    * {@link ConflictState.Unresolved} for the base's text, the side or
    * combination it equals, or {@link ConflictState.Edited} for anything else. A
    * suggestion, side or combination whose text is the base's counts only while
-   * it is what was chosen last.
+   * it is what was chosen last. {@link MergeDocument.conflictText} gives the
+   * text accepted, which can be an earlier one than the latest suggestion.
    * @throws {ArgumentOutOfRangeException} When no conflict has that index.
    * @example
    * ```ts
