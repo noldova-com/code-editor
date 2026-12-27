@@ -3791,6 +3791,12 @@ export declare class SearchResults implements Disposable {
  * nothing from it, and one that reaches over its end isn't made shorter. What
  * is around a match still decides whether it is one, as in the whole line.
  *
+ * On a very long line the search can leave matches out. Once the matches that
+ * reach over a part's end add up to 20,000,000 UTF-16 code units on one line,
+ * it skips the rest of that part on that line, so later matches there aren't
+ * found, counted or replaced, also not by a replace of all. The same characters
+ * count again for each match they are in. Other parts are still searched.
+ *
  * @example
  * ```ts
  * import { List } from "@noldova/context.collections";
