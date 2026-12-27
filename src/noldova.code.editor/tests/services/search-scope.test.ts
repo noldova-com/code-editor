@@ -137,6 +137,8 @@ export class SearchScopeTests {
     Expect.same(["0:5-0:8"], found("xfoo foo", new SearchQuery("foo", false, false, true), [0, 1, 0, 8]));
     Expect.same(["0:3-0:4"], found("a xa ab", new SearchQuery("(?<=x)a(?= )", true), [0, 3, 0, 4], [0, 5, 0, 6]));
     Expect.same(["0:3-0:4"], found("a\u{1F600}b", new SearchQuery("b*", true), [0, 0, 0, 4]));
+    Expect.same(["0:2-0:3"], found("\u{1F600}X", new SearchQuery(".", true), [0, 1, 0, 3]));
+    Expect.same([[], ["0:2-0:4"]], [[0, 1, 0, 2], [0, 1, 0, 4]].map(t => found("\u{1F600}\u{1F600}", new SearchQuery("\u{1F600}"), t)));
     Expect.same([[], []], [found("a b", new SearchQuery("c"), [0, 0, 0, 1], [0, 2, 0, 3]), found("a b", new SearchQuery(""), [0, 0, 0, 3])]);
   }
 
@@ -151,6 +153,32 @@ export class SearchScopeTests {
     Expect.same([1, 0], [results.count, results.indexOf(TextRange.of(0, 2, 0, 5))]);
     document.apply(search.replaceEdits(document, results.all(), "b"));
     Assert.areEqual("a b\na a", document.text());
+  }
+
+  @TestMethod
+  public findsAMatchThatFitsBehindOneThatReachesPastTheScopeStepsToItAndReplacesIt(): void {
+    const document: TextDocument = TextDocument.fromText("cat bird dog cat bird");
+    const search: TextSearch = new TextSearch(new SearchQuery("cat bird dog|bird", true));
+    using scope = SearchScopeTests.scopeOf(document, [0, 0, 0, 8], [0, 13, 0, 21]);
+    using results = new SearchResults(document, search, scope);
+
+    Expect.same(["0:4-0:8", "0:17-0:21"], SearchScopeTests.spans(results.all()));
+    Expect.same([2, "0:4-0:8", "0:4-0:8"], [results.count, ...SearchScopeTests.spans([results.next(new TextPosition(0, 0)), results.previous(new TextPosition(0, 17))])]);
+    document.apply(search.replaceEdits(document, results.all(), "ant"));
+    Assert.areEqual("cat ant dog cat ant", document.text());
+  }
+
+  @TestMethod
+  public stopsLookingBehindMatchesThatReachPastTheScopeOnceTheyTookTooManyCharacters(): void {
+    const countAfter = (length: number): number => {
+      const document: TextDocument = TextDocument.fromText(`${"a".repeat(length)}bc b`);
+      using scope = SearchScopeTests.scopeOf(document, [0, 0, 0, length + 1], [0, length + 3, 0, length + 4]);
+      using results = new SearchResults(document, new TextSearch(new SearchQuery("a+bc|b", true)), scope);
+
+      return results.all().count();
+    };
+
+    Expect.same([2, 1], [countAfter(100), countAfter(10_000)]);
   }
 
   @TestMethod

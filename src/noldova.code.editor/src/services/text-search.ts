@@ -69,6 +69,8 @@ export class TextSearch {
 
   // The matches that are whole in one of the ranges, which are in order and apart. Each range is searched from its own start, so a
   // match before it takes nothing from it, but in the whole line, as what is around a match can decide whether it is one.
+  // Behind a match that reaches past a range's end, a shorter one can still fit, so the search goes on from the next character. A
+  // pattern that takes the rest of the line from every character would read it again each time, so that ends after so many of them.
   public columnsWithin(document: TextDocument, line: number, ranges: Iterable<TextRange>): readonly number[] {
     const pattern: RegExp | null = this.pattern;
     if (Object.isNull(pattern))
@@ -78,18 +80,21 @@ export class TextSearch {
     const columns: number[] = [];
     let match: RegExpExecArray | null = null;
     for (const range of ranges) {
-      const from: number = range.start.line === line ? range.start.column : 0;
+      let crossedLength: number = 0;
+      const from: number = range.start.line === line ? TextSearch.wholeColumn(text, range.start.column) : 0;
       const to: number = range.end.line === line ? range.end.column : text.length;
       if (Object.isNull(match) || match.index < from)
         match = TextSearch.matchFrom(pattern, text, from);
-      while (!Object.isNull(match) && match.index < to) {
+      while (!Object.isNull(match) && match.index < to && crossedLength < Resources.searchCrossedCharacters) {
         const end: number = match.index + Required.at(match, 0).length;
-        if (end > to)
-          break;
-        if (end > match.index)
+        const isWhole: boolean = end > match.index && end <= to;
+        if (isWhole)
           columns.push(match.index, end);
-        match = TextSearch.matchFrom(pattern, text, end > match.index ? end : TextSearch.columnAfter(text, end));
+        else
+          crossedLength += end - match.index;
+        match = TextSearch.matchFrom(pattern, text, isWhole ? end : TextSearch.columnAfter(text, match.index));
       }
+      this.searchedLength += crossedLength;
       if (Object.isNull(match))
         break;
     }
@@ -138,6 +143,11 @@ export class TextSearch {
     pattern.lastIndex = column;
 
     return pattern.exec(text);
+  }
+
+  // A Unicode pattern started between the halves of a character finds one that starts before it.
+  private static wholeColumn(text: string, column: number): number {
+    return (text.codePointAt(column - 1) ?? 0) >= TextSearch.SURROGATE_PAIR_START ? column + 1 : column;
   }
 
   private static columnAfter(text: string, column: number): number {
