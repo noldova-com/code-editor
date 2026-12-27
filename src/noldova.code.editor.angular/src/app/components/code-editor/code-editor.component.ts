@@ -70,6 +70,7 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
   host: {
     "class": Resources.codeEditorClass,
     [Resources.focusedClassBinding]: "focused()",
+    [Resources.draggingClassBinding]: "dragsFromCode()",
     [Resources.textOnlyClassBinding]: "textOnly()",
     [Resources.wrapClassBinding]: "wrap()"
   }
@@ -159,6 +160,7 @@ export class CodeEditorComponent {
   protected readonly version: WritableSignal<number> = signal<number>(0);
   private readonly tokensVersion: WritableSignal<number> = signal<number>(0);
   protected readonly focused: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly dragsFromCode: WritableSignal<boolean> = signal<boolean>(false);
   protected readonly blink: CaretBlink = new CaretBlink(this.window);
   protected readonly composing: WritableSignal<string | null> = signal<string | null>(null);
   protected readonly session: Signal<EditorSession> = computed(() => new EditorSession(this.document(), this.history()));
@@ -722,6 +724,8 @@ export class CodeEditorComponent {
       return;
     }
     const position: TextPosition = this.positionAt(event.clientX, event.clientY);
+    this.stopDrag?.();
+    this.dragsFromCode.set(event.target instanceof Element && Object.isNull(event.target.closest(Resources.gutterSelector)));
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
@@ -743,9 +747,9 @@ export class CodeEditorComponent {
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
       owner.removeEventListener(Resources.mouseUp, stop);
+      this.dragsFromCode.set(false);
       this.stopDrag = null;
     };
-    this.stopDrag?.();
     owner.addEventListener(Resources.mouseMove, move);
     owner.addEventListener(Resources.mouseUp, stop);
     this.stopDrag = stop;
@@ -869,9 +873,9 @@ export class CodeEditorComponent {
     const end: () => void = () => {
       listening.abort();
       this.dropCaret.set(null);
+      this.dragsFromCode.set(false);
       this.stopDrag = null;
     };
-    this.stopDrag?.();
     owner.addEventListener(Resources.mouseMove, event => {
       moved = true;
       this.dropCaret.set(this.caretOf(new TextSelection(this.positionAt(event.clientX, event.clientY))));

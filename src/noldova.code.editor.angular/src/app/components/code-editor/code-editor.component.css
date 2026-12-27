@@ -76,6 +76,13 @@
   color: var(--nol-text-muted);
   text-align: end;
   user-select: none;
+  cursor: default;
+}
+
+/* A drag that began in the code keeps the text pointer while it crosses the gutter. */
+:host(.nol-code-editor-dragging) .nol-code-editor-gutter,
+:host(.nol-code-editor-dragging) .nol-code-editor-gutter * {
+  cursor: text;
 }
 
 .nol-code-editor-gutter-strip {

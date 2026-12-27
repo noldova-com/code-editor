@@ -111,6 +111,7 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   A focused view draws no outline of its own, only in forced-colors mode, where it keeps a Highlight outline; its caret blinks, shown and hidden for 500 ms each, stays shown for 500 ms after each change of the selection, and stays shown when the system asks for reduced motion.
   A text dragged over the view shows a drop caret where it would land, and dropping it inserts it there, selected, as one transaction; a dropped file, or anything without plain text, is refused, and so is any drop on a read-only view.
   Dragging the selected text within the view moves it, with the same drop caret, as one transaction; a click inside the selection without a drag places the caret.
+  The pointer is the text pointer over the code and the arrow over the gutter, except on what can be clicked there: a fold's toggle and row, and the strip's buttons; a drag that began in the code keeps the text pointer over the gutter until it ends.
   During an IME composition, the view shows the composing text in place, underlined, and commits it as one transaction when the composition ends.
 - Carets and selections are drawn by the view, with any number of selections.
   They move with every change of the document, also one made from outside the view, such as a side taken in a merge, so they stay at their text; the view tells its owner of that apart from what is done in the view, so a diff keeps its current change on the side the person used last.

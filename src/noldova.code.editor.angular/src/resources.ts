@@ -136,6 +136,9 @@ export class Resources {
   public static readonly pictureClass: string = "nol-code-editor-picture";
   public static readonly focusedClass: string = "nol-code-editor-focused";
   public static readonly focusedClassBinding: string = `[class.${Resources.focusedClass}]`;
+  public static readonly draggingClass: string = "nol-code-editor-dragging";
+  public static readonly draggingClassBinding: string = `[class.${Resources.draggingClass}]`;
+  public static readonly gutterSelector: string = ".nol-code-editor-gutter";
   public static readonly textOnlyClass: string = "nol-code-editor-text-only";
   public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
   public static readonly wrapClass: string = "nol-code-editor-wrap";
