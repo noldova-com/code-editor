@@ -13,7 +13,7 @@ import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, Edi
   TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
 import { DiffSide } from "@noldova/code.editor.diff";
-import { List } from "@noldova/context.collections";
+import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -460,6 +460,59 @@ describe(DiffEditorComponent.name, () => {
     same.view(1).focus();
     await userEvent.keyboard(DiffPresses.nextChange);
     expect(same.status).toBe("No changes");
+  });
+
+  it("steps on from a change past a side's last line, around to the first one and back, on either side", async () => {
+    for (const [original, modified, pane] of [["old\nkeep\ngone", "new\nkeep", 1], ["old\nkeep", "new\nkeep\nadded", 0]] as const) {
+      const view: DiffFixture = await DiffFixture.renderAsync(original, modified, DiffLayout.SideBySide);
+      const seen: string[] = [];
+      view.view(pane).focus();
+      for (const keys of [DiffPresses.nextChange, DiffPresses.nextChange, DiffPresses.previousChange, DiffPresses.previousChange, DiffPresses.nextChange, DiffPresses.nextChange]) {
+        await userEvent.keyboard(keys);
+        seen.push(`${DiffFixture.where(view.view(pane).caret())} ${view.status.slice(0, "Change 1".length)}`);
+      }
+
+      expect(seen).toEqual(["1:0 Change 2", "0:0 Change 1", "1:0 Change 2", "0:0 Change 1", "1:0 Change 2", "0:0 Change 1"]);
+      view.fixture.destroy();
+    }
+  });
+
+  it("steps to each of two changes at a side's last line, and from the caret again once it moved", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\ngone\nkeep\nend", "a\nkeep", DiffLayout.SideBySide);
+    view.view(1).focus();
+
+    const seen: string[] = [];
+    for (const keys of [DiffPresses.nextChange, DiffPresses.nextChange, DiffPresses.nextChange]) {
+      await userEvent.keyboard(keys);
+      seen.push(`${DiffFixture.where(view.view(1).caret())} ${view.status.slice(0, "Change 1".length)}`);
+    }
+    const start: TextPosition = new TextPosition(0, 0);
+    view.view(1).select(new List<TextSelection>([new TextSelection(start, start)]));
+    await userEvent.keyboard(DiffPresses.previousChange);
+
+    expect(seen).toEqual(["1:0 Change 1", "1:0 Change 2", "1:0 Change 1"]);
+    expect(view.status.slice(0, "Change 2".length)).toBe("Change 2");
+  });
+
+  it("steps from the caret again after a step on the other side, and after the caret left the step's place and came back", async () => {
+    const view: DiffFixture = await DiffFixture.renderAsync("old\nkeep\ngone", "new\nkeep", DiffLayout.SideBySide);
+    const last: IReadOnlyList<TextSelection> = new List<TextSelection>([new TextSelection(new TextPosition(1, 0))]);
+    const seen: string[] = [];
+    const stepAsync: (pane: number) => Promise<void> = async t => {
+      view.view(t).focus();
+      await userEvent.keyboard(DiffPresses.nextChange);
+      seen.push(`${DiffFixture.where(view.view(t).caret())} ${view.status.slice(0, "Change 1".length)}`);
+    };
+
+    await stepAsync(0);
+    view.view(1).select(last);
+    await stepAsync(1);
+    view.view(1).select(new List<TextSelection>([new TextSelection(new TextPosition(0, 0))]));
+    view.view(1).select(last);
+    await stepAsync(1);
+    await stepAsync(1);
+
+    expect(seen).toEqual(["2:0 Change 2", "1:0 Change 2", "1:0 Change 2", "0:0 Change 1"]);
   });
 
   it("follows edits to the modified text, dropping the marks of changes that are gone", async () => {

@@ -44,12 +44,17 @@ export declare enum ConflictChoice {
  *
  * @remarks
  * {@link MergeConflict.stateFor} compares the text in this order: the
- * suggestion, ours, theirs, both ours first, both theirs first, and then the
- * base; text that matches none of them is {@link ConflictState.Edited}.
+ * suggestion taken last, the latest suggestion, the base, ours, theirs, both
+ * ours first, and both theirs first; text that matches none of them is
+ * {@link ConflictState.Edited}. The two suggestions differ after an undo that
+ * brings back one taken before a newer one. A suggestion or a side that equals
+ * the base, such as an empty side of a conflict with no base text, counts only
+ * once it was chosen.
  */
 export declare enum ConflictState {
   /**
-   * The text still equals the conflict's base text.
+   * The text still equals the conflict's base text, and no side or suggestion
+   * with that text was chosen.
    */
   Unresolved = "Unresolved",
   /**
@@ -69,7 +74,10 @@ export declare enum ConflictState {
    */
   BothTheirsFirst = "BothTheirsFirst",
   /**
-   * The text equals the suggestion set on the conflict.
+   * The text equals the suggestion taken last,
+   * {@link MergeConflict.chosenSuggestion}, or the latest one,
+   * {@link MergeConflict.suggestion}, when that differs from the base. The text
+   * itself says which one the conflict holds.
    */
   Suggested = "Suggested",
   /**
@@ -176,6 +184,51 @@ export declare class MergeConflict {
    */
   get suggestion(): string | null;
   /**
+   * The resolution last chosen, or `null` until {@link MergeConflict.choose}
+   * sets one. The text may have been edited since.
+   */
+  get choice(): ConflictChoice | null;
+  /**
+   * Notes the resolution chosen, in place of any earlier one, which tells a side whose text is the base's
+   * from a conflict nobody has looked at. {@link MergeDocument} calls it.
+   *
+   * @param choice The resolution, or `null` for none.
+   * @example
+   * ```ts
+   * import { ConflictChoice, ConflictState, MergeConflict } from "@noldova/code.editor.merge";
+   *
+   * const conflict = new MergeConflict(0, "", "", "Y\n", 0, 0);
+   * conflict.stateFor("") === ConflictState.Unresolved; // true
+   * conflict.choose(ConflictChoice.Ours);
+   * conflict.stateFor("") === ConflictState.Ours; // true
+   * ```
+   */
+  choose(choice: ConflictChoice | null): void;
+  /**
+   * The suggestion's text that was taken last, or `null` when a side, a
+   * combination or nothing was. A newer suggestion leaves it, and the text may
+   * have been edited since.
+   */
+  get chosenSuggestion(): string | null;
+  /**
+   * Notes that a suggestion was taken, in place of any earlier choice, which
+   * tells a suggestion whose text is the base's from a conflict nobody has
+   * looked at. {@link MergeDocument} calls it.
+   *
+   * @param text The suggestion's text.
+   * @example
+   * ```ts
+   * import { ConflictState, MergeConflict } from "@noldova/code.editor.merge";
+   *
+   * const conflict = new MergeConflict(0, "", "", "Y\n", 0, 0);
+   * conflict.suggest("");
+   * conflict.stateFor("") === ConflictState.Unresolved; // true
+   * conflict.chooseSuggestion("");
+   * conflict.stateFor("") === ConflictState.Suggested; // true
+   * ```
+   */
+  chooseSuggestion(text: string): void;
+  /**
    * Moves the conflict to a new place in the merged document.
    *
    * @param start The new zero-based start offset.
@@ -224,10 +277,13 @@ export declare class MergeConflict {
    * Classifies the conflict's current text.
    *
    * @param text The text the conflict's range now holds.
-   * @returns {@link ConflictState.Suggested} when it equals the suggestion;
-   * otherwise the first match of our text, their text, both ours first, and
-   * both theirs first; otherwise {@link ConflictState.Unresolved} when it is
-   * still the base text, or {@link ConflictState.Edited}.
+   * @returns {@link ConflictState.Suggested} when it equals
+   * {@link MergeConflict.chosenSuggestion}, also with the base's text, or
+   * {@link MergeConflict.suggestion} with another text than the base's; otherwise
+   * {@link ConflictState.Unresolved} when it is still the base text and not
+   * that of the resolution chosen; otherwise the first match of our
+   * text, their text, both ours first, and both theirs first, or
+   * {@link ConflictState.Edited}.
    * @example
    * ```ts
    * import { ConflictState, MergeConflict } from "@noldova/code.editor.merge";
@@ -358,10 +414,14 @@ export declare class MergeDocument {
    * Works out how a conflict stands from the text it holds.
    *
    * @param index The conflict's index in {@link MergeDocument.conflicts}.
-   * @returns {@link ConflictState.Suggested} when the text equals the last
-   * text set with {@link MergeDocument.setConflictText}; otherwise the side or
-   * combination it equals, {@link ConflictState.Unresolved} for the base, or
-   * {@link ConflictState.Edited} for anything else.
+   * @returns {@link ConflictState.Suggested} when the text equals the
+   * conflict's {@link MergeConflict.chosenSuggestion}, which undo and redo bring
+   * back, or its latest {@link MergeConflict.suggestion}; otherwise
+   * {@link ConflictState.Unresolved} for the base's text, the side or
+   * combination it equals, or {@link ConflictState.Edited} for anything else. A
+   * suggestion, side or combination whose text is the base's counts only while
+   * it is what was chosen last. {@link MergeDocument.conflictText} gives the
+   * text accepted, which can be an earlier one than the latest suggestion.
    * @throws {ArgumentOutOfRangeException} When no conflict has that index.
    * @example
    * ```ts
@@ -375,9 +435,9 @@ export declare class MergeDocument {
   stateOf(index: number): ConflictState;
 
   /**
-   * Counts the unresolved conflicts: those that hold their base text and match
-   * no suggestion, side or combination, so base text equal to ours counts as
-   * resolved.
+   * Counts the unresolved conflicts: those that hold their base text, unless a
+   * suggestion, side or combination with that same text was chosen for them. A
+   * conflict whose base equals ours starts unresolved too.
    *
    * @returns The number of conflicts whose state is
    * {@link ConflictState.Unresolved}; zero when the merge is resolved.
@@ -469,8 +529,9 @@ export declare class MergeDocument {
   setConflictText(index: number, text: string, time: number): TextChange;
 
   /**
-   * Puts a conflict's base text back, which makes it unresolved again unless
-   * the base equals one of its sides or its suggestion.
+   * Puts a conflict's base text back and clears what was chosen for it, which
+   * makes it unresolved again, also when the base equals one of its sides or its
+   * suggestion. The suggestion itself stays, so it can be taken again.
    *
    * @param index The conflict's index in {@link MergeDocument.conflicts}.
    * @param time The edit's time in milliseconds, kept in the undo history.

@@ -20,6 +20,8 @@ export class MergeConflict {
   private startOffset: number;
   private endOffset: number;
   private suggested: string | null = null;
+  private chosen: ConflictChoice | null = null;
+  private suggestionChosen: string | null = null;
 
   public constructor(index: number, base: string, ours: string, theirs: string, start: number, end: number) {
     this.index = index;
@@ -40,6 +42,24 @@ export class MergeConflict {
 
   public get suggestion(): string | null {
     return this.suggested;
+  }
+
+  public get choice(): ConflictChoice | null {
+    return this.chosen;
+  }
+
+  public get chosenSuggestion(): string | null {
+    return this.suggestionChosen;
+  }
+
+  public choose(choice: ConflictChoice | null): void {
+    this.chosen = choice;
+    this.suggestionChosen = null;
+  }
+
+  public chooseSuggestion(text: string): void {
+    this.chosen = null;
+    this.suggestionChosen = text;
   }
 
   public moveTo(start: number, end: number): void {
@@ -65,8 +85,10 @@ export class MergeConflict {
   }
 
   public stateFor(text: string): ConflictState {
-    if (text === this.suggested)
+    if (text === this.suggestionChosen || (text === this.suggested && text !== this.base))
       return ConflictState.Suggested;
+    if (text === this.base && (Object.isNull(this.chosen) || text !== this.choiceText(this.chosen)))
+      return ConflictState.Unresolved;
     if (text === this.ours)
       return ConflictState.Ours;
     if (text === this.theirs)
@@ -76,7 +98,7 @@ export class MergeConflict {
     if (text === this.choiceText(ConflictChoice.BothTheirsFirst))
       return ConflictState.BothTheirsFirst;
 
-    return text === this.base ? ConflictState.Unresolved : ConflictState.Edited;
+    return ConflictState.Edited;
   }
 
   private static join(first: string, second: string): string {

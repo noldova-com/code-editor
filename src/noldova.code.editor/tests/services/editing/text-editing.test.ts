@@ -66,6 +66,30 @@ export class TextEditingTests {
   }
 
   @TestMethod
+  public leavesAByteOrderMarkFirstAndOnceWhenItAddsALineIndentsAndOutdents(): void {
+    const document = TextDocument.fromText("\uFEFF  a\nb");
+    const both = new List([TextEditingTests.span(0, 4, 1, 1)]);
+
+    Assert.areEqual("\uFEFF  a\n  \nb", TextEditingTests.result("\uFEFF  a\nb", TextEditing.newLine(document, new List([TextEditingTests.at(0, 4)]), 0))[0]);
+    Assert.areEqual("\uFEFF    a\n  b", TextEditingTests.result("\uFEFF  a\nb", TextEditing.indent(document, both, "  ", 0))[0]);
+    Assert.areEqual("\uFEFFa\nb", TextEditingTests.result("\uFEFF  a\nb", TextEditing.outdent(document, both, "  ", 0))[0]);
+    const bare = TextDocument.fromText("\uFEFF\nb");
+    Assert.areEqual("\uFEFF\n  b", TextEditingTests.result("\uFEFF\nb", TextEditing.indent(bare, new List([TextEditingTests.span(0, 1, 1, 1)]), "  ", 0))[0]);
+    Assert.areEqual(null, TextEditing.outdent(bare, new List([TextEditingTests.at(0, 1)]), "  ", 0));
+  }
+
+  @TestMethod
+  public writesAfterAByteOrderMarkForEnterAndTabAtTheFilesStart(): void {
+    const document = TextDocument.fromText("\uFEFFab\nc");
+    const start = new List([TextEditingTests.at(0, 0)]);
+
+    Expect.same(["\uFEFF\nab\nc", "1:0>1:0"], TextEditingTests.result("\uFEFFab\nc", TextEditing.newLine(document, start, 0)));
+    Expect.same(["\uFEFF  ab\nc", "0:3>0:3"], TextEditingTests.result("\uFEFFab\nc", TextEditing.indent(document, start, "  ", 0)));
+    Expect.same(["\uFEFF\nb\nc", "1:0>1:0"], TextEditingTests.result("\uFEFFab\nc", TextEditing.newLine(document, new List([TextEditingTests.span(0, 2, 0, 0)]), 0)));
+    Expect.same(["\uFEFF  ab\n  c", "0:3>1:3"], TextEditingTests.result("\uFEFFab\nc", TextEditing.indent(document, new List([TextEditingTests.span(0, 0, 1, 1)]), "  ", 0)));
+  }
+
+  @TestMethod
   public indentsAtTheCaretOrEveryLineASelectionCoversButEmptyOnesAndOneItOnlyTouchesAndOutdentsATabOrSpaces(): void {
     const document = TextDocument.fromText("a\n\n\tb\n   c\nd");
 
