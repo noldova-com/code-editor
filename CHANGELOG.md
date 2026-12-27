@@ -4,6 +4,32 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.20
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.133 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.133 or later as their peer, in place of 0.0.126 (#313).
+- When an edit made outside the view moves its selections, the code view tells it through the new output `selectionsFollow`. `selectionsChange` tells only what is done in the view or by `select`, once per edit (#322, #317).
+- With several carets, a merge's toolbar and keys, and a diff's current change, go by the last caret, the one the view keeps in sight (#322).
+
+**New:**
+
+- **The find bar has a new layout:** match case, whole word and regular expression stand inside the find field, and the number of matches has a place of its own, so nothing moves while it changes. A button at the start opens the replace row, Escape closes the bar from any of its controls, and an editor of 20rem still shows every button (#328, #327).
+- **Find in selection:** the search and Replace all can keep to the selected part of a line, or to the lines of a longer selection. A match counts only when all of it is in there, so Replace all changes nothing outside it. `SearchScope` is new in `@noldova/code.editor`, and `SearchResults` takes one as an optional third argument (#328, #327).
+- `TextDocument.revert`, `TextChange.map` and `EditorSession.follow` take a change back, tell where a position is after a change, and move a session's selections with one (#322). `MergeConflict` tells what was chosen for it, with `choice`, `chosenSuggestion`, `choose` and `chooseSuggestion` (#324).
+
+**Fixed:**
+
+- **Undo in a merge** puts every conflict back where it was. Before, after a deletion over several conflicts was undone, taking a side for one of them replaced the whole result (#322, #315).
+- The caret stays at its text when text above it changes from outside the view, such as by taking a side in a merge (#322, #317).
+- **Replace with a regular expression** finds the match again in its whole line, so a pattern with look-ahead, look-behind or alternatives replaces what it found (#323, #319).
+- Pasting something that holds no text, such as a picture, keeps the selected text (#323, #316).
+- Next and previous change step on from a change past a side's last line, in place of finding it again (#324, #318).
+- A conflict with no base text and one empty side opens as unresolved (#324, #320).
+- Enter, indenting and outdenting on a file's first line keep its byte order mark first and don't copy it (#324, #321).
+
 ## 0.0.19
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.126 and `@noldova/diff` 0.0.4.
