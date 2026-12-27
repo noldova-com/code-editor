@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { SearchQuery, SearchResults, SearchScope, TextDocument, TextEdit, TextPosition, TextRange, TextSearch } from "@noldova/code.editor";
+import { SearchQuery, SearchResults, SearchScope, type TextChange, TextDocument, TextEdit, TextPosition, TextRange, TextSearch } from "@noldova/code.editor";
 
 import { CountingSearch } from "../fixtures/counting-search.fixture.js";
 import { Expect } from "../support/expect.js";
@@ -31,12 +31,11 @@ export class SearchScopeTests {
   }
 
   @TestMethod
-  public saysWhichLinesItReachesAndWhichRangesAreWhollyInIt(): void {
+  public givesThePartsThatReachALineWholeAndNoneForALineOutsideIt(): void {
     const document: TextDocument = TextDocument.fromText("one two\nthree\nfour\nfive six\nseven");
-    using scope = SearchScopeTests.scopeOf(document, [1, 1, 1, 4], [2, 0, 3, 8]);
+    using scope = SearchScopeTests.scopeOf(document, [1, 0, 1, 1], [1, 3, 1, 4], [2, 0, 3, 8]);
 
-    Expect.same([false, true, true, true, false], [0, 1, 2, 3, 4].map(t => scope.hasLine(t)));
-    Expect.same([true, false, false, true, false], [[1, 1, 1, 4], [1, 0, 1, 2], [1, 3, 1, 5], [3, 0, 3, 8], [0, 0, 0, 1]].map(t => scope.contains(SearchScopeTests.rangeOf(t))));
+    Expect.same([[], ["1:0-1:1", "1:3-1:4"], ["2:0-3:8"], ["2:0-3:8"], []], [0, 1, 2, 3, 4].map(t => SearchScopeTests.spans(scope.rangesOn(t))));
   }
 
   @TestMethod
@@ -56,7 +55,44 @@ export class SearchScopeTests {
     Expect.same("1:3-1:6 new", after([1, 3, 1, 8], "new"));
     Expect.same("1:1-1:4 zew", after([1, 1, 1, 4], "z"));
     document.apply(new List([new TextEdit(TextRange.of(0, 0, 1, 7), "")]));
-    Expect.same([["0:0-0:0"], false], [SearchScopeTests.spans(scope.ranges), scope.contains(TextRange.of(0, 0, 0, 1))]);
+    Expect.same(["0:0-0:0"], SearchScopeTests.spans(scope.ranges));
+  }
+
+  @TestMethod
+  public keepsTextsThatStoodSideBySideThroughUndoAndRedoOfTheirRemoval(): void {
+    const document: TextDocument = TextDocument.fromText("foofoo bar");
+    const search: TextSearch = new TextSearch(new SearchQuery("foo"));
+    using scope = SearchScopeTests.scopeOf(document, [0, 0, 0, 10]);
+    using results = new SearchResults(document, search, scope);
+
+    const removed: TextChange = document.apply(search.replaceEdits(document, results.all(), ""));
+    Expect.same([["0:0-0:4"], 0], [SearchScopeTests.spans(scope.ranges), results.all().count()]);
+    const restored: TextChange = document.apply(removed.inverse());
+    Expect.same([["0:0-0:10"], ["0:0-0:3", "0:3-0:6"]], [SearchScopeTests.spans(scope.ranges), SearchScopeTests.spans(results.all())]);
+    const again: TextChange = document.apply(restored.inverse());
+    Expect.same(["0:0-0:4"], SearchScopeTests.spans(scope.ranges));
+    document.apply(again.inverse());
+    Expect.same(["0:0-0:3", "0:3-0:6"], SearchScopeTests.spans(results.all()));
+  }
+
+  @TestMethod
+  public joinsPartsThatMeetOnceTheTextBetweenThemIsRemovedOrReplacedFromOneIntoTheOther(): void {
+    const joins = (edit: readonly number[], text: string, query: string, joined: string, found: string, replaced: string): void => {
+      const document: TextDocument = TextDocument.fromText("a b/c d");
+      const search: TextSearch = new TextSearch(new SearchQuery(query));
+      using scope = SearchScopeTests.scopeOf(document, [0, 0, 0, 3], [0, 4, 0, 7]);
+      using results = new SearchResults(document, search, scope);
+      Assert.areEqual(0, results.all().count());
+
+      document.apply(new List([new TextEdit(SearchScopeTests.rangeOf(edit), text)]));
+
+      Expect.same([[joined], [found], 1], [SearchScopeTests.spans(scope.ranges), SearchScopeTests.spans(results.all()), results.count]);
+      document.apply(search.replaceEdits(document, results.all(), "-"));
+      Assert.areEqual(replaced, document.text());
+    };
+
+    joins([0, 3, 0, 4], "", "bc", "0:0-0:6", "0:2-0:4", "a - d");
+    joins([0, 2, 0, 5], "x", "a x d", "0:0-0:5", "0:0-0:5", "-");
   }
 
   @TestMethod
@@ -83,6 +119,38 @@ export class SearchScopeTests {
     Expect.same([1, 2, 3], search.searched);
     Expect.same([3, true, 1], [results.count, results.complete, results.indexOf(TextRange.of(2, 4, 2, 7))]);
     Expect.same(["1:0-1:3", "3:4-3:7"], SearchScopeTests.spans([results.next(new TextPosition(4, 0)), results.previous(new TextPosition(0, 5))]));
+  }
+
+  @TestMethod
+  public searchesEachPartFromItsOwnStartInItsWholeLine(): void {
+    const found = (text: string, query: SearchQuery, ...ranges: readonly (readonly number[])[]): readonly string[] => {
+      const document: TextDocument = TextDocument.fromText(text);
+      using scope = SearchScopeTests.scopeOf(document, ...ranges);
+      using results = new SearchResults(document, new TextSearch(query), scope);
+
+      return SearchScopeTests.spans(results.all());
+    };
+
+    Expect.same(["0:2-0:5"], found("a a a", new SearchQuery("a a"), [0, 2, 0, 5]));
+    Expect.same(["0:2-0:7"], found("a a a a a", new SearchQuery("a a a"), [0, 0, 0, 1], [0, 2, 0, 7]));
+    Expect.same(["0:0-0:1", "0:4-0:5"], found("a b a", new SearchQuery("a"), [0, 0, 0, 1], [0, 2, 0, 3], [0, 4, 0, 5]));
+    Expect.same(["0:5-0:8"], found("xfoo foo", new SearchQuery("foo", false, false, true), [0, 1, 0, 8]));
+    Expect.same(["0:3-0:4"], found("a xa ab", new SearchQuery("(?<=x)a(?= )", true), [0, 3, 0, 4], [0, 5, 0, 6]));
+    Expect.same(["0:3-0:4"], found("a\u{1F600}b", new SearchQuery("b*", true), [0, 0, 0, 4]));
+    Expect.same([[], []], [found("a b", new SearchQuery("c"), [0, 0, 0, 1], [0, 2, 0, 3]), found("a b", new SearchQuery(""), [0, 0, 0, 3])]);
+  }
+
+  @TestMethod
+  public stepsToAMatchThatOneBeforeTheScopeOverlapsAndReplacesIt(): void {
+    const document: TextDocument = TextDocument.fromText("a a a\na a");
+    const search: TextSearch = new TextSearch(new SearchQuery("a a"));
+    using scope = SearchScopeTests.scopeOf(document, [0, 2, 0, 5]);
+    using results = new SearchResults(document, search, scope);
+
+    Expect.same(["0:2-0:5", "0:2-0:5"], SearchScopeTests.spans([results.next(new TextPosition(0, 0)), results.previous(new TextPosition(1, 3))]));
+    Expect.same([1, 0], [results.count, results.indexOf(TextRange.of(0, 2, 0, 5))]);
+    document.apply(search.replaceEdits(document, results.all(), "b"));
+    Assert.areEqual("a b\na a", document.text());
   }
 
   @TestMethod

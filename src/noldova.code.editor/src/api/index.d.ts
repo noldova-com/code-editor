@@ -3783,8 +3783,8 @@ export declare class SearchResults implements Disposable {
  *
  * @remarks
  * The parts follow the document's edits: text typed or replaced inside one, or
- * at either end of it, belongs to it. Dispose the scope to stop following the
- * document.
+ * at either end of it, belongs to it, and parts that come to meet become one.
+ * Dispose the scope to stop following the document.
  *
  * @example
  * ```ts
@@ -3822,36 +3822,22 @@ export declare class SearchScope implements Disposable {
   get ranges(): IReadOnlyList<TextRange>;
 
   /**
-   * Whether any part of the scope is on a line.
+   * The scope's parts that reach a line, as they are now.
    *
    * @param line The zero-based line.
-   * @returns True when the scope reaches the line.
+   * @returns The parts whole, in document order; empty when the scope doesn't
+   * reach the line.
    * @example
    * ```ts
    * import { List } from "@noldova/context.collections";
    * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
    *
    * using scope = new SearchScope(TextDocument.fromText("a\nb\nc"), new List([TextRange.of(0, 0, 1, 1)]));
-   * scope.hasLine(2); // false
+   * scope.rangesOn(1).count(); // 1
+   * scope.rangesOn(2).count(); // 0
    * ```
    */
-  hasLine(line: number): boolean;
-
-  /**
-   * Whether a range is wholly in one of the scope's parts.
-   *
-   * @param range The range to look for.
-   * @returns True when no part of the range is outside the scope.
-   * @example
-   * ```ts
-   * import { List } from "@noldova/context.collections";
-   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
-   *
-   * using scope = new SearchScope(TextDocument.fromText("a b c"), new List([TextRange.of(0, 0, 0, 3)]));
-   * scope.contains(TextRange.of(0, 2, 0, 4)); // false
-   * ```
-   */
-  contains(range: TextRange): boolean;
+  rangesOn(line: number): IReadOnlyList<TextRange>;
 
   /**
    * Stops following the document.

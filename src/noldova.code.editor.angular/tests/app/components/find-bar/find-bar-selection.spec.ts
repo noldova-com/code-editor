@@ -8,7 +8,8 @@
 
 import "@noldova/context.core";
 
-import { TextDocument, UndoHistory } from "@noldova/code.editor";
+import { TextDocument, TextEdit, TextRange, UndoHistory } from "@noldova/code.editor";
+import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -82,6 +83,38 @@ describe("FindBarComponent, find in selection", () => {
     await userEvent.keyboard(`{${MOD}>}z{/${MOD}}`);
     await view.stableAsync();
     expect(view.document.text()).toBe("foo\nab foo\nfoo\nfoo");
+  });
+
+  it("finds the selected text itself where a match before it overlaps it", async () => {
+    const view: SearchFixture = await SearchFixture.renderAsync("a a a");
+    view.select(0, 2, 0, 5);
+    await userEvent.keyboard(FIND);
+    await view.stableAsync();
+    await userEvent.click(view.button(SCOPE));
+
+    expect([view.field("Find").value, view.status, view.selected]).toEqual(["a a", "1 of 1", "0:2>0:5"]);
+  });
+
+  it("keeps the person's selection while an edit elsewhere or its own Replace moves the match, until they select anew", async () => {
+    const view: SearchFixture = await SearchFixture.renderAsync("x\nfoo bar foo\nfoo");
+    view.select(1, 0, 1, 11);
+    await userEvent.keyboard(REPLACE);
+    await view.stableAsync();
+    await userEvent.fill(view.field("Find"), "foo");
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(0, 0, 0, 0), "y\n")]));
+    await view.stableAsync();
+    expect([view.status, view.button(SCOPE).disabled]).toEqual(["1 of 3", false]);
+    await userEvent.fill(view.field("Replace"), "ab");
+    await userEvent.click(view.button("Replace"));
+    await view.stableAsync();
+    expect([view.document.text(), view.button(SCOPE).disabled]).toEqual(["y\nx\nab bar foo\nfoo", false]);
+
+    await userEvent.click(view.button(SCOPE));
+    expect([view.status, view.selected, view.scopeLines()]).toEqual(["1 of 1", "2:7>2:10", ["2:10"]]);
+    await userEvent.click(view.button(SCOPE));
+    view.select(2, 0, 2, 0);
+    await view.stableAsync();
+    expect(view.button(SCOPE).disabled).toBe(true);
   });
 
   it("is offered only with a selection of more than a word, and is let go of with the bar, a new selection and a new document", async () => {

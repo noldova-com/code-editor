@@ -42,6 +42,12 @@ export class FindScope implements Disposable {
     this.found.set(selections);
   }
 
+  // What moves or replaces the search's own match without the person, as an edit in another view, doesn't make it their selection.
+  public followed(before: IReadOnlyList<TextSelection>, after: IReadOnlyList<TextSelection>): void {
+    if (before === this.found())
+      this.moved(after);
+  }
+
   public toggle(document: TextDocument, selections: IReadOnlyList<TextSelection>): void {
     this.keep(document, selections);
     this.pressed.update(t => !t);

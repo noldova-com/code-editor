@@ -316,7 +316,9 @@ export class CodeEditorComponent {
     effect(onCleanup => {
       const session: EditorSession = this.session();
       onCleanup(this.document().onChange(change => {
+        const before: IReadOnlyList<TextSelection> = session.selections;
         const isMoved: boolean = session.follow(change);
+        this.findScope.followed(before, session.selections);
         this.releaseTop();
         this.version.update(t => t + 1);
         this.textVersion.update(t => t + 1);
@@ -789,7 +791,7 @@ export class CodeEditorComponent {
       return;
     const range: TextRange = CodeSearch.rangeOf(this.session().primary);
     if (results.indexOf(range) !== -1)
-      this.session().replace(results.search.replaceEdits(this.document(), new List<TextRange>([range]), text), performance.now());
+      this.replaceIn(results, new List<TextRange>([range]), text);
     this.changed();
     this.findNext();
   }
@@ -798,7 +800,7 @@ export class CodeEditorComponent {
     const results: SearchResults | null = this.results();
     if (Object.isNull(results))
       return;
-    this.session().replace(results.search.replaceEdits(this.document(), results.all(), text), performance.now());
+    this.replaceIn(results, results.all(), text);
     this.changed();
   }
 
@@ -883,6 +885,13 @@ export class CodeEditorComponent {
       this.changed();
     }, { signal: listening.signal });
     this.stopDrag = end;
+  }
+
+  private replaceIn(results: SearchResults, matches: IReadOnlyList<TextRange>, text: string): void {
+    const session: EditorSession = this.session();
+    const before: IReadOnlyList<TextSelection> = session.selections;
+    session.replace(results.search.replaceEdits(this.document(), matches, text), performance.now());
+    this.findScope.followed(before, session.selections);
   }
 
   private seekFrom(isFromEnd: boolean, isForward: boolean): void {

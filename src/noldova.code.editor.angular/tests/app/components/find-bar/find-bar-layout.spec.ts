@@ -27,9 +27,13 @@ describe("FindBarComponent, its layout", () => {
     await view.stableAsync();
     const states: Map<string, string> = new Map<string, string>();
     const canStep: boolean[] = [];
+    const cutOff: string[] = [];
     const note = (): void => {
       const boxes: readonly DOMRect[] = view.all(PARTS).map(t => t.getBoundingClientRect());
       states.set(view.status, boxes.map(t => [t.left, t.top, t.width, t.height].join()).join(" "));
+      const status: HTMLElement = view.one("[role=status]");
+      if (status.scrollWidth > status.clientWidth)
+        cutOff.push(view.status);
       canStep.push(!view.button("Previous match").disabled, !view.button("Next match").disabled);
     };
 
@@ -50,7 +54,7 @@ describe("FindBarComponent, its layout", () => {
     expect(new Set(states.values()).size).toBe(1);
     expect(canStep).toEqual([false, false, true, true, true, true, false, false]);
     const status: HTMLElement = view.one("[role=status]");
-    expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth);
+    expect(cutOff).toEqual([]);
     expect(PageStyle.rem(status.getBoundingClientRect().left - view.field("Find").getBoundingClientRect().right)).toBe(0.25);
     expect(getComputedStyle(status).textAlign).toBe("start");
   });
@@ -77,6 +81,30 @@ describe("FindBarComponent, its layout", () => {
     await view.stableAsync();
     expect(view.all("input[aria-label=\"Replace\"]")).toEqual([]);
     expect([view.field("Find").value, view.status]).toEqual(["foo", "1 of 1"]);
+  });
+
+  it("shows the replacement again that it applies, once the replace row is opened after it was closed", async () => {
+    const view: SearchFixture = await SearchFixture.renderAsync("foo foo foo");
+    await userEvent.keyboard(FIND);
+    await view.stableAsync();
+    await userEvent.fill(view.field("Find"), "foo");
+    await userEvent.click(view.button("Show Replace"));
+    await userEvent.fill(view.field("Replace"), "ab");
+    const reopenAsync = async (): Promise<string> => {
+      await userEvent.click(view.button("Hide Replace"));
+      await userEvent.click(view.button("Show Replace"));
+      await view.stableAsync();
+
+      return view.field("Replace").value;
+    };
+
+    expect(await reopenAsync()).toBe("ab");
+    await userEvent.click(view.button("Replace"));
+    expect(view.document.text()).toBe("ab foo foo");
+    await userEvent.clear(view.field("Replace"));
+    expect(await reopenAsync()).toBe("");
+    await userEvent.click(view.button("Replace all"));
+    expect(view.document.text()).toBe("ab  ");
   });
 
   it("fits an editor of 20rem, the find field shorter before the number, and no button cut off", async () => {

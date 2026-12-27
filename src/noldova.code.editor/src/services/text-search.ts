@@ -57,7 +57,7 @@ export class TextSearch {
     for (let match: RegExpExecArray | null = pattern.exec(text); !Object.isNull(match); match = pattern.exec(text)) {
       const end: number = match.index + Required.at(match, 0).length;
       if (end === match.index)
-        pattern.lastIndex = end + ((text.codePointAt(end) ?? 0) >= TextSearch.SURROGATE_PAIR_START ? Resources.surrogatePairLength : 1);
+        pattern.lastIndex = TextSearch.columnAfter(text, end);
       else if (Object.isNull(columns))
         columns = [match.index, end];
       else
@@ -65,6 +65,36 @@ export class TextSearch {
     }
 
     return columns ?? TextSearch.NO_COLUMNS;
+  }
+
+  // The matches that are whole in one of the ranges, which are in order and apart. Each range is searched from its own start, so a
+  // match before it takes nothing from it, but in the whole line, as what is around a match can decide whether it is one.
+  public columnsWithin(document: TextDocument, line: number, ranges: Iterable<TextRange>): readonly number[] {
+    const pattern: RegExp | null = this.pattern;
+    if (Object.isNull(pattern))
+      return TextSearch.NO_COLUMNS;
+    const text: string = document.lineText(line);
+    this.searchedLength += text.length;
+    const columns: number[] = [];
+    let match: RegExpExecArray | null = null;
+    for (const range of ranges) {
+      const from: number = range.start.line === line ? range.start.column : 0;
+      const to: number = range.end.line === line ? range.end.column : text.length;
+      if (Object.isNull(match) || match.index < from)
+        match = TextSearch.matchFrom(pattern, text, from);
+      while (!Object.isNull(match) && match.index < to) {
+        const end: number = match.index + Required.at(match, 0).length;
+        if (end > to)
+          break;
+        if (end > match.index)
+          columns.push(match.index, end);
+        match = TextSearch.matchFrom(pattern, text, end > match.index ? end : TextSearch.columnAfter(text, end));
+      }
+      if (Object.isNull(match))
+        break;
+    }
+
+    return columns;
   }
 
   public next(document: TextDocument, position: TextPosition): TextRange | null {
@@ -102,6 +132,16 @@ export class TextSearch {
       matches.push(TextRange.of(line, Required.at(columns, at), line, Required.at(columns, at + 1)));
 
     return matches;
+  }
+
+  private static matchFrom(pattern: RegExp, text: string, column: number): RegExpExecArray | null {
+    pattern.lastIndex = column;
+
+    return pattern.exec(text);
+  }
+
+  private static columnAfter(text: string, column: number): number {
+    return column + ((text.codePointAt(column) ?? 0) >= TextSearch.SURROGATE_PAIR_START ? Resources.surrogatePairLength : 1);
   }
 
   private static compile(query: SearchQuery, flags: string): RegExp {

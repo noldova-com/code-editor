@@ -29,16 +29,12 @@ export class SearchScope implements Disposable {
     return this.parts;
   }
 
-  public hasLine(line: number): boolean {
-    const count: number = BinarySearchService.upperBoundBy(this.parts, line, t => t.start.line, (a, b) => a - b);
+  public rangesOn(line: number): IReadOnlyList<TextRange> {
+    const ranges: List<TextRange> = new List<TextRange>();
+    for (let at: number = BinarySearchService.lowerBoundBy(this.parts, line, t => t.end.line); at < this.parts.count() && this.parts.get(at).start.line <= line; at++)
+      ranges.add(this.parts.get(at));
 
-    return count > 0 && this.parts.get(count - 1).end.line >= line;
-  }
-
-  public contains(range: TextRange): boolean {
-    const count: number = BinarySearchService.upperBoundBy(this.parts, range.start, t => t.start, (a, b) => a.compareTo(b));
-
-    return count > 0 && this.parts.get(count - 1).end.compareTo(range.end) >= 0;
+    return ranges;
   }
 
   public [Symbol.dispose](): void {
@@ -46,15 +42,19 @@ export class SearchScope implements Disposable {
   }
 
   private follow(change: TextChange): void {
-    this.parts = this.parts.select(t => new TextRange(SearchScope.startAfter(change, t.start), change.map(t.end))).toList();
+    this.parts = SearchScope.joined(this.parts.select(t => new TextRange(SearchScope.startAfter(change, t.start), change.map(t.end))));
   }
 
   // A position an edit starts at or reaches stays before the new text, so that what replaces a scope's beginning is still in it.
+  // Several edits can start there, as when an undo puts back texts that stood side by side: it stays before the first one's.
   private static startAfter(change: TextChange, start: TextPosition): TextPosition {
-    const count: number = BinarySearchService.upperBoundBy(change.edits, start, t => t.oldRange.start, (a, b) => a.compareTo(b));
-    const last: AppliedEdit | null = count === 0 ? null : change.edits.get(count - 1);
+    const at: number = BinarySearchService.lowerBoundBy(change.edits, start, t => t.oldRange.start, (a, b) => a.compareTo(b));
+    const here: AppliedEdit | undefined = change.edits.tryGet(at);
+    if (!Object.isUndefined(here) && here.oldRange.start.equals(start))
+      return here.newRange.start;
+    const before: AppliedEdit | undefined = change.edits.tryGet(at - 1);
 
-    return Object.isNull(last) || start.compareTo(last.oldRange.end) > 0 ? change.map(start) : last.newRange.start;
+    return Object.isUndefined(before) || start.compareTo(before.oldRange.end) > 0 ? change.map(start) : before.newRange.start;
   }
 
   // A selection that ends before a line's first character doesn't reach that line.

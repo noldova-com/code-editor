@@ -189,22 +189,12 @@ export class SearchResults implements Disposable {
     return columns;
   }
 
-  // A match counts when all of it is in the scope. Its line is searched whole, since what is around a match can decide whether it is one.
   private columnsInScope(line: number): readonly number[] {
     const scope: SearchScope | null = this.scope;
     if (Object.isNull(scope))
       return this.search.columnsIn(this.document, line);
-    if (!scope.hasLine(line))
-      return SearchResults.NO_COLUMNS;
-    const columns: readonly number[] = this.search.columnsIn(this.document, line);
-    const kept: number[] = [];
-    for (let at: number = 0; at < columns.length; at += Resources.searchColumnsPerMatch) {
-      const start: number = Required.at(columns, at);
-      const end: number = Required.at(columns, at + 1);
-      if (scope.contains(TextRange.of(line, start, line, end)))
-        kept.push(start, end);
-    }
+    const ranges: IReadOnlyList<TextRange> = scope.rangesOn(line);
 
-    return kept;
+    return ranges.any() ? this.search.columnsWithin(this.document, line, ranges) : SearchResults.NO_COLUMNS;
   }
 }

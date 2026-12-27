@@ -34,7 +34,7 @@ LICENSE file in the root directory of this source tree.
 @if (replacing()) {
   <div class="nol-find-bar-box nol-find-bar-replace">
     <input #replaceField nol-text-field class="nol-find-bar-field" type="text" [attr.aria-label]="resources.replaceLabel" [placeholder]="resources.replaceLabel"
-      autocomplete="off" spellcheck="false" (input)="onReplacement()" (keydown)="onReplaceKey($event)" />
+      [value]="replacement()" autocomplete="off" spellcheck="false" (input)="onReplacement()" (keydown)="onReplaceKey($event)" />
   </div>
   <div class="nol-find-bar-replace-actions">
     <button nol-icon-button type="button" [buttonHeight]="true" icon="find_replace" [label]="resources.replaceOneLabel" [nolTooltip]="resources.replaceOneLabel"
