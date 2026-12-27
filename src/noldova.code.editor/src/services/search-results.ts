@@ -16,17 +16,22 @@ import { TextRange } from "../models/text/text-range.js";
 import { Resources } from "../resources.js";
 import { LineResults } from "./line-results.js";
 import { Required } from "./required.js";
+import type { SearchScope } from "./search-scope.js";
 import type { TextSearch } from "./text-search.js";
 
 export class SearchResults implements Disposable {
+  private static readonly NO_COLUMNS: readonly number[] = [];
+
   public readonly search: TextSearch;
+  public readonly scope: SearchScope | null;
   private readonly document: TextDocument;
   private readonly stop: () => void;
   private readonly results: LineResults<readonly number[] | null>;
 
-  public constructor(document: TextDocument, search: TextSearch) {
+  public constructor(document: TextDocument, search: TextSearch, scope: SearchScope | null = null) {
     this.document = document;
     this.search = search;
+    this.scope = scope;
     this.results = new LineResults<readonly number[] | null>(document.lineCount, null, false, t => Object.isNull(t) ? 0 : t.length / Resources.searchColumnsPerMatch);
     this.stop = document.onChange(t => this.results.follow(t));
   }
@@ -178,9 +183,28 @@ export class SearchResults implements Disposable {
     const known: readonly number[] | null = this.results.items.get(line);
     if (!Object.isNull(known))
       return known;
-    const columns: readonly number[] = this.search.columnsIn(this.document, line);
+    const columns: readonly number[] = this.columnsInScope(line);
     this.results.items.set(line, columns);
 
     return columns;
+  }
+
+  // A match counts when all of it is in the scope. Its line is searched whole, since what is around a match can decide whether it is one.
+  private columnsInScope(line: number): readonly number[] {
+    const scope: SearchScope | null = this.scope;
+    if (Object.isNull(scope))
+      return this.search.columnsIn(this.document, line);
+    if (!scope.hasLine(line))
+      return SearchResults.NO_COLUMNS;
+    const columns: readonly number[] = this.search.columnsIn(this.document, line);
+    const kept: number[] = [];
+    for (let at: number = 0; at < columns.length; at += Resources.searchColumnsPerMatch) {
+      const start: number = Required.at(columns, at);
+      const end: number = Required.at(columns, at + 1);
+      if (scope.contains(TextRange.of(line, start, line, end)))
+        kept.push(start, end);
+    }
+
+    return kept;
   }
 }

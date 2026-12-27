@@ -69,6 +69,16 @@ export class SearchFixture {
     return [...this.host.querySelectorAll<HTMLElement>(selector)];
   }
 
+  public scopeLines(): readonly string[] {
+    const first: number = this.one(".nol-code-editor-line").getBoundingClientRect().top;
+
+    return this.all(".nol-code-editor-find-scope").map(t => {
+      const box: DOMRect = t.getBoundingClientRect();
+
+      return `${Math.round((box.top - first) / box.height)}:${Math.round(box.width / this.one(".nol-code-editor-probe").getBoundingClientRect().width)}`;
+    });
+  }
+
   public select(startLine: number, startColumn: number, endLine: number, endColumn: number): void {
     this.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(startLine, startColumn), new TextPosition(endLine, endColumn))]));
   }

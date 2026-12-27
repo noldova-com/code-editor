@@ -3572,11 +3572,19 @@ export declare class SearchResults implements Disposable {
   readonly search: TextSearch;
 
   /**
+   * The scope the matches are kept to, or `null` for the whole document.
+   */
+  readonly scope: SearchScope | null;
+
+  /**
    * Creates empty results and starts following the document's edits; no line
    * is searched yet.
    *
    * @param document The document to search.
    * @param search The search to run.
+   * @param scope The scope of the same document to keep the matches to; only a
+   * match that is wholly in it counts. `null`, the default, searches the whole
+   * document. Disposing the results leaves the scope as it is.
    * @example
    * ```ts
    * import { SearchQuery, SearchResults, TextDocument, TextSearch } from "@noldova/code.editor";
@@ -3584,7 +3592,7 @@ export declare class SearchResults implements Disposable {
    * using results = new SearchResults(TextDocument.fromText("a"), new TextSearch(new SearchQuery("a")));
    * ```
    */
-  constructor(document: TextDocument, search: TextSearch);
+  constructor(document: TextDocument, search: TextSearch, scope?: SearchScope | null);
 
   /**
    * The number of matches in the lines searched so far; it is the whole
@@ -3765,6 +3773,96 @@ export declare class SearchResults implements Disposable {
    *
    * const results = new SearchResults(TextDocument.fromText("a"), new TextSearch(new SearchQuery("a")));
    * results[Symbol.dispose]();
+   * ```
+   */
+  [Symbol.dispose](): void;
+}
+
+/**
+ * The parts of a document a search is kept to, such as the selected lines.
+ *
+ * @remarks
+ * The parts follow the document's edits: text typed or replaced inside one, or
+ * at either end of it, belongs to it. Dispose the scope to stop following the
+ * document.
+ *
+ * @example
+ * ```ts
+ * import { List } from "@noldova/context.collections";
+ * import { SearchQuery, SearchResults, SearchScope, TextDocument, TextRange, TextSearch } from "@noldova/code.editor";
+ *
+ * const document = TextDocument.fromText("cat\ncat\ncat");
+ * using scope = new SearchScope(document, new List([TextRange.of(0, 1, 1, 2)]));
+ * using results = new SearchResults(document, new TextSearch(new SearchQuery("cat")), scope);
+ * results.all().count(); // 2
+ * ```
+ */
+export declare class SearchScope implements Disposable {
+  /**
+   * Creates a scope and starts following the document's edits.
+   *
+   * @param document The document the ranges are in.
+   * @param ranges The ranges to keep a search to, in any order. A range within
+   * one line is taken as it is, and one over several lines takes its lines
+   * whole, without the last one when it ends before that line's first
+   * character. Empty ranges are left out, and ranges that meet become one.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * using scope = new SearchScope(TextDocument.fromText("a b c"), new List([TextRange.of(0, 0, 0, 3)]));
+   * ```
+   */
+  constructor(document: TextDocument, ranges: IReadOnlyList<TextRange>);
+
+  /**
+   * The scope's parts as they are now, in document order.
+   */
+  get ranges(): IReadOnlyList<TextRange>;
+
+  /**
+   * Whether any part of the scope is on a line.
+   *
+   * @param line The zero-based line.
+   * @returns True when the scope reaches the line.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * using scope = new SearchScope(TextDocument.fromText("a\nb\nc"), new List([TextRange.of(0, 0, 1, 1)]));
+   * scope.hasLine(2); // false
+   * ```
+   */
+  hasLine(line: number): boolean;
+
+  /**
+   * Whether a range is wholly in one of the scope's parts.
+   *
+   * @param range The range to look for.
+   * @returns True when no part of the range is outside the scope.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * using scope = new SearchScope(TextDocument.fromText("a b c"), new List([TextRange.of(0, 0, 0, 3)]));
+   * scope.contains(TextRange.of(0, 2, 0, 4)); // false
+   * ```
+   */
+  contains(range: TextRange): boolean;
+
+  /**
+   * Stops following the document.
+   *
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * const scope = new SearchScope(TextDocument.fromText("a b"), new List([TextRange.of(0, 0, 0, 3)]));
+   * scope[Symbol.dispose]();
    * ```
    */
   [Symbol.dispose](): void;

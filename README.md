@@ -55,6 +55,10 @@ A code view can take it too, for a read-only text that keeps the view's own docu
 <noldova-code-editor [document]="document" [history]="history" label="Log" [readOnly]="true" [textOnly]="true" />
 ```
 
+The code view brings its own find bar, on Ctrl+F, or Cmd+F on Mac, with match case, whole word and regular expression, and a button that opens the replace row unless the view is read-only.
+With **Find in selection** pressed, only the matches in the text selected at that moment count, also for Replace all: the selected part of one line, or the whole lines of a selection over several.
+It is offered once more than a word is selected, and the text it keeps to is tinted and follows your edits.
+
 [documents/ARCHITECTURE.md](documents/ARCHITECTURE.md) describes each view, its inputs and outputs, and the text model.
 
 ## Building from source

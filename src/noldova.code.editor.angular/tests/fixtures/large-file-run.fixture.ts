@@ -49,6 +49,7 @@ export class LargeFileRun {
   private static readonly BACKGROUND_MILLISECONDS: number = 1000;
   private static readonly SEARCH_BOUND: number = 600_000;
   private static readonly STATUS: string = ".nol-find-bar-status";
+  private static readonly NO_RESULTS: string = "No results";
   private static readonly REPLACE_ALL: string = "button[aria-label='Replace all']";
   private static readonly PLAIN_TEXT: string = "text/plain";
 
@@ -276,7 +277,7 @@ export class LargeFileRun {
     await DomWait.untilAsync("the search ends", () => {
       const status: string = view.host.querySelector(LargeFileRun.STATUS)?.textContent ?? "+";
 
-      return status !== String.empty && !status.endsWith("+");
+      return status !== LargeFileRun.NO_RESULTS && !status.endsWith("+");
     }, LargeFileRun.SEARCH_BOUND);
   }
 

@@ -9,17 +9,18 @@
 import { afterNextRender, Component, ElementRef, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, viewChild,
   type WritableSignal } from "@angular/core";
 import { Required, SearchQuery } from "@noldova/code.editor";
-import { IconButtonComponent, TextFieldComponent } from "@noldova/ui.components.angular";
+import { IconButtonComponent, TextFieldComponent, TooltipDirective } from "@noldova/ui.components.angular";
 
 import { Resources } from "../../../resources.ts";
 
 @Component({
   selector: "noldova-find-bar",
-  imports: [IconButtonComponent, TextFieldComponent],
+  imports: [IconButtonComponent, TextFieldComponent, TooltipDirective],
   templateUrl: "./find-bar.component.html",
   styleUrl: "./find-bar.component.css",
   host: {
-    "class": Resources.findBarClass
+    "class": Resources.findBarClass,
+    "(keydown.escape)": "onEscape($event)"
   }
 })
 export class FindBarComponent {
@@ -29,11 +30,17 @@ export class FindBarComponent {
   public readonly seed: InputSignal<string> = input<string>(Resources.empty);
   public readonly status: InputSignal<string> = input.required<string>();
   public readonly replacing: InputSignal<boolean> = input<boolean>(false);
+  public readonly found: InputSignal<boolean> = input<boolean>(false);
+  public readonly replaceable: InputSignal<boolean> = input<boolean>(true);
+  public readonly scopeOffered: InputSignal<boolean> = input<boolean>(false);
+  public readonly scoped: InputSignal<boolean> = input<boolean>(false);
   public readonly queryChange: OutputEmitterRef<SearchQuery> = output<SearchQuery>();
   public readonly next: OutputEmitterRef<void> = output<void>();
   public readonly previous: OutputEmitterRef<void> = output<void>();
   public readonly replace: OutputEmitterRef<string> = output<string>();
   public readonly replaceAll: OutputEmitterRef<string> = output<string>();
+  public readonly scopeToggle: OutputEmitterRef<void> = output<void>();
+  public readonly replaceToggle: OutputEmitterRef<void> = output<void>();
   public readonly dismiss: OutputEmitterRef<void> = output<void>();
 
   protected readonly text: WritableSignal<string> = signal<string>(Resources.empty);
@@ -71,26 +78,27 @@ export class FindBarComponent {
   }
 
   protected onFindKey(event: KeyboardEvent): void {
-    if (event.key === Resources.keyEnter) {
-      event.preventDefault();
-      if (event.shiftKey)
-        this.previous.emit();
-      else
-        this.next.emit();
-    } else if (event.key === Resources.keyEscape) {
-      event.preventDefault();
-      this.dismiss.emit();
-    }
+    if (event.key !== Resources.keyEnter)
+      return;
+    event.preventDefault();
+    if (event.shiftKey)
+      this.previous.emit();
+    else
+      this.next.emit();
   }
 
   protected onReplaceKey(event: KeyboardEvent): void {
-    if (event.key === Resources.keyEnter) {
-      event.preventDefault();
-      this.replace.emit(this.replacement());
-    } else if (event.key === Resources.keyEscape) {
-      event.preventDefault();
-      this.dismiss.emit();
-    }
+    if (event.key !== Resources.keyEnter)
+      return;
+    event.preventDefault();
+    this.replace.emit(this.replacement());
+  }
+
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented)
+      return;
+    event.preventDefault();
+    this.dismiss.emit();
   }
 
   private emitQuery(): void {

@@ -92,6 +92,7 @@ export { PhraseRegistry } from "../services/phrase-registry.js";
 export { PositionMapper } from "../services/editing/position-mapper.js";
 export { Required } from "../services/required.js";
 export { SearchResults } from "../services/search-results.js";
+export { SearchScope } from "../services/search-scope.js";
 export { SelectionMoves } from "../services/commands/selection-moves.js";
 export { SettingRegistry } from "../services/setting-registry.js";
 export { SlicedRunner } from "../services/background/sliced-runner.js";
