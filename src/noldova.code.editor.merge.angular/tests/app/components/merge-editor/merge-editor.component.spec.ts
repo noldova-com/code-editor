@@ -336,9 +336,13 @@ describe("MergeEditorComponent", () => {
 
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     await view.stableAsync();
-    await DomWait.untilAsync("the result shows the conflict", () => view.texts(view.result, ".nol-code-editor-line").includes("line 250"));
+    await new Promise<number>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await view.stableAsync();
 
     expect([view.view(view.result).caret(), view.view(view.result).hasFocus()]).toEqual([new TextPosition(250, 0), true]);
+    const scroller: DOMRect = view.box(view.one(view.result, ".nol-code-editor-scroller"));
+    const conflict: DOMRect | undefined = view.all(view.result, ".nol-code-editor-line").find(t => t.textContent === "line 250")?.getBoundingClientRect();
+    expect(!Object.isUndefined(conflict) && Math.round(conflict.top - scroller.top) >= 0 && Math.round(conflict.bottom - scroller.bottom) <= 0).toBe(true);
   });
 
   it("has every conflict unresolved again once a deletion of the whole result is undone, and takes a side for one of them alone", async () => {

@@ -53,6 +53,27 @@ describe("CodeEditorComponent, the focus of a scrolled view", () => {
       expect([scrolled.place, scrolled.view.carets()]).toEqual([place, [`${caret}>${caret}`]]);
     });
 
+    it.each<[string, (view: ScrolledEditorFixture) => void, number]>([
+      ["a click", t => t.press({ altKey: true }), 0],
+      ["a drag up", t => t.select(-2, { altKey: true }), -2],
+      ["a drag down", t => t.select(2, { altKey: true }), 2]
+    ])("stays where it is at %s with Alt before the old caret, on a line above it or left of it on its line, after it lost the focus", async (_case, act, rows) => {
+      const scrolled: ScrolledEditorFixture = await ScrolledEditorFixture.renderAsync();
+      await scrolled.scrollAsync(50, left);
+      const place: readonly number[] = scrolled.place;
+      const line: number = scrolled.middleLine;
+      const column: number = scrolled.middleColumn;
+
+      for (const old of [190, line + Math.max(0, rows)]) {
+        await scrolled.leaveCaretAsync(old, 290);
+        await scrolled.scrollAsync(50, left);
+        act(scrolled);
+        await scrolled.settledAsync();
+
+        expect([scrolled.place, scrolled.view.carets()]).toEqual([place, [`${line}:${column}>${line + rows}:${column}`, `${old}:290>${old}:290`]]);
+      }
+    });
+
     it("stays where it is when its owner focuses it, and brings the caret into view once the person types", async () => {
       const scrolled: ScrolledEditorFixture = await ScrolledEditorFixture.renderAsync();
       await scrolled.scrollAsync(150, left);

@@ -732,12 +732,13 @@ export class CodeEditorComponent {
       return;
     }
     this.session().placeCaret(position, event.shiftKey, event.altKey);
-    this.changed();
+    this.changed(position);
     const anchor: TextPosition = event.altKey ? position : this.session().primary.anchor;
     const owner: Document = this.textInput().nativeElement.ownerDocument;
     const move: (moved: MouseEvent) => void = moved => {
-      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, this.positionAt(moved.clientX, moved.clientY)))));
-      this.changed();
+      const head: TextPosition = this.positionAt(moved.clientX, moved.clientY);
+      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, head))));
+      this.changed(head);
     };
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
@@ -940,19 +941,19 @@ export class CodeEditorComponent {
     return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps());
   }
 
-  private changed(): void {
+  private changed(shown: TextPosition = this.session().primary.head): void {
     this.version.update(t => t + 1);
     this.selectionsChange.emit(this.session().selections);
-    this.reveal();
+    this.reveal(shown);
   }
 
-  private reveal(): void {
+  private reveal(shown: TextPosition): void {
     const measure: TextMeasure | null = this.measure();
     if (Object.isNull(measure))
       return;
-    this.breakAround(this.session().primary.head.line);
+    this.breakAround(shown.line);
     const scroller: HTMLDivElement = this.scroller().nativeElement;
-    const caret: CodeShape = this.caretOf(this.session().primary);
+    const caret: CodeShape = this.caretOf(new TextSelection(shown));
     const top: number = caret.top + this.shift();
     if (top < this.top())
       this.scrollTo(top);

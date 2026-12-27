@@ -8,6 +8,9 @@
 
 import "@noldova/context.core";
 
+import { TextPosition, TextSelection } from "@noldova/code.editor";
+import { List } from "@noldova/context.collections";
+
 import { EditorFixture } from "./editor.fixture.ts";
 
 export class ScrolledEditorFixture {
@@ -48,15 +51,22 @@ export class ScrolledEditorFixture {
     await EditorFixture.nextFrameAsync();
   }
 
+  public async leaveCaretAsync(line: number, column: number): Promise<void> {
+    this.view.editor.focus();
+    this.view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(line, column))]));
+    await this.settledAsync();
+    this.view.input.blur();
+  }
+
   public press(init: MouseEventInit = {}): void {
     const point: MouseEventInit = { ...this.pointBelowMiddle(0), ...init };
     this.view.scroller.dispatchEvent(new MouseEvent("mousedown", point));
     document.dispatchEvent(new MouseEvent("mouseup", point));
   }
 
-  public select(rows: number): void {
-    const end: MouseEventInit = this.pointBelowMiddle(rows);
-    this.view.scroller.dispatchEvent(new MouseEvent("mousedown", this.pointBelowMiddle(0)));
+  public select(rows: number, init: MouseEventInit = {}): void {
+    const end: MouseEventInit = { ...this.pointBelowMiddle(rows), ...init };
+    this.view.scroller.dispatchEvent(new MouseEvent("mousedown", { ...this.pointBelowMiddle(0), ...init }));
     document.dispatchEvent(new MouseEvent("mousemove", end));
     document.dispatchEvent(new MouseEvent("mouseup", end));
   }
