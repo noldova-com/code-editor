@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { OutputRefSubscription } from "@angular/core";
+import type { OutputRefSubscription } from "@angular/core";
 import { TextPosition, TextSelection } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
