@@ -373,6 +373,13 @@
   position: relative;
 }
 
+/* The kit draws an app's text thinner on macOS; code this small reads better at its usual strength. */
+.nol-code-editor-line:not(.nol-code-editor-line-fold),
+.nol-code-editor-gutter-text,
+.nol-code-editor-composition {
+  -webkit-font-smoothing: auto;
+}
+
 .nol-code-editor-caret,
 .nol-code-editor-drop-caret {
   z-index: 1;

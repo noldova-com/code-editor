@@ -772,6 +772,18 @@ describe("MergeEditorComponent", () => {
     expect(seen.at(-1)).toEqual(["colored next", "colored next", "colored next", "colored next"]);
   });
 
+  it("draws the code and numbers of the sides and the result at their usual strength, and the bars, buttons and summary as the kit does", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
+    await MergeFixture.linesAsync(view, view.result);
+    const smoothingOf = (inside: HTMLElement, selector: string): readonly string[] =>
+      [...new Set(view.all(inside, selector).map(t => getComputedStyle(t).getPropertyValue("-webkit-font-smoothing")))];
+
+    for (const pane of [view.side(0), view.side(1), view.result])
+      expect([".nol-code-editor-line span", ".nol-code-editor-number"].map(t => smoothingOf(pane, t))).toEqual([["auto"], ["auto"]]);
+    expect([".nol-code-editor-bar-note", ".nol-code-editor-action", ".nol-merge-editor-summary"].map(t => smoothingOf(view.host, t)))
+      .toEqual([["antialiased"], ["antialiased"], ["antialiased"]]);
+  });
+
   it("keeps the result and the choices closed when read-only", async () => {
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n", null, true);
     await MergeFixture.linesAsync(view, view.result);
