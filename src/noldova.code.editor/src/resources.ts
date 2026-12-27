@@ -289,6 +289,7 @@ export class Resources {
   public static readonly searchColumnsPerMatch: number = 2;
   public static readonly searchLinesPerClockRead: number = 64;
   public static readonly searchCharactersPerClockRead: number = 4096;
+  public static readonly searchCrossedCharacters: number = 20_000_000;
   public static readonly surrogatePairLength: number = 2;
   public static readonly spaceCharacterKind: number = 0;
   public static readonly wordCharacterKind: number = 1;

@@ -71,19 +71,19 @@ describe("FindBarComponent", () => {
     await view.stableAsync();
     document.documentElement.style.fontSize = `${root}px`;
     try {
-      const parts: readonly HTMLElement[] = view.all(".nol-find-bar-row > input, .nol-find-bar-row > button");
+      const parts: readonly HTMLElement[] = view.all("noldova-find-bar input, noldova-find-bar button");
 
-      expect(parts.map(t => t.getBoundingClientRect().height)).toEqual(Array.from({ length: 10 }, () => 1.5 * root));
+      expect(parts.map(t => t.getBoundingClientRect().height)).toEqual(Array.from({ length: 12 }, () => 1.5 * root));
     } finally {
       document.documentElement.style.removeProperty("font-size");
     }
   });
 
-  it("searches by case, whole word and regular expression, says when a pattern is invalid or finds nothing, and closes by its button", async () => {
+  it("searches by case, whole word and regular expression, says when a pattern is invalid or nothing is typed or found, and closes by its button", async () => {
     const view: SearchFixture = await SearchFixture.renderAsync("Foo foo food\nfoo");
     await userEvent.keyboard(FIND);
     await view.stableAsync();
-    expect(view.status).toBe("");
+    expect(view.status).toBe("No results");
 
     await userEvent.type(view.field("Find"), "foo");
     expect([view.status, view.selected]).toEqual(["1 of 4", "0:0>0:3"]);
@@ -137,12 +137,13 @@ describe("FindBarComponent", () => {
     expect(view.document.text()).toBe("b1 a2 a3");
   });
 
-  it("opens without the replace row when read-only", async () => {
+  it("opens without the replace row and its button when read-only", async () => {
     const view: SearchFixture = await SearchFixture.renderAsync("a1", true);
     await userEvent.keyboard(REPLACE);
     await view.stableAsync();
 
     expect(view.field("Find")).toBeTruthy();
+    expect(view.all("noldova-find-bar [aria-expanded]")).toEqual([]);
     expect(view.host.querySelector("input[aria-label=\"Replace\"]")).toBeNull();
   });
 
@@ -207,8 +208,8 @@ describe("FindBarComponent", () => {
       view.fixture.detectChanges();
       view.host.getBoundingClientRect();
     }));
-    expect([view.status, view.selected]).toEqual([expect.stringMatching(/^\? of \d+\+$/u), "5:0>5:6"]);
-    await DomWait.untilAsync("the search counts every match", () => view.status === "1 of 111111", MILLION_LINE_COUNT_BOUND);
+    expect([view.status, view.selected]).toEqual([expect.stringMatching(/^\? of [\d,]+\+$/u), "5:0>5:6"]);
+    await DomWait.untilAsync("the search counts every match", () => view.status === "1 of 111,111", MILLION_LINE_COUNT_BOUND);
     view.editor.scrollTo(500_000 * view.one(".nol-code-editor-line").getBoundingClientRect().height);
     view.select(500_005, 0, 500_005, 0);
     await view.stableAsync();
@@ -220,7 +221,7 @@ describe("FindBarComponent", () => {
     await view.stableAsync();
 
     expect(view.document.lineText(500_005)).toBe(`${"x".repeat(20)}line 500005`);
-    expect(view.status).toMatch(/^(\?|\d+) of 111111$/u);
+    expect(view.status).toMatch(/^(\?|[\d,]+) of 111,111$/u);
     expect(view.all(".nol-code-editor-match").length).toBeGreaterThan(10);
     expect(Math.max(...typed), `Lines read per keypress: ${typed.join(", ")}`).toBeLessThan(1000);
     expect(Math.max(...pressed), `Lines read per keypress: ${pressed.join(", ")}`).toBeLessThan(1000);
@@ -245,6 +246,6 @@ describe("FindBarComponent", () => {
     } finally {
       advances.mockRestore();
     }
-    await DomWait.untilAsync("the search counts every match", () => view.status === "6 of 100000", MILLION_LINE_COUNT_BOUND);
+    await DomWait.untilAsync("the search counts every match", () => view.status === "6 of 100,000", MILLION_LINE_COUNT_BOUND);
   }, MILLION_LINE_TEST_TIMEOUT);
 });

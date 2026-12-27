@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
   type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
-  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type TextDocument, TextPosition, type TextRange,
+  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type SearchScope, type TextDocument, TextPosition, type TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.angular";
@@ -37,6 +37,7 @@ import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
 import { CodeSearch } from "../../models/code-search.ts";
+import { FindScope } from "../../models/find-scope.ts";
 import { MatchRequest } from "../../models/match-request.ts";
 import { CodeShape } from "../../models/shapes/code-shape.ts";
 import type { LayoutRow } from "../../models/rows/layout-row.ts";
@@ -266,18 +267,28 @@ export class CodeEditorComponent {
   protected readonly dropCaret: WritableSignal<CodeShape | null> = signal<CodeShape | null>(null);
   protected readonly searchOpen: WritableSignal<boolean> = signal<boolean>(false);
   protected readonly replaceOpen: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly findScope: FindScope = new FindScope();
+  protected readonly findScopeOffered: Signal<boolean> = computed(() => this.findScope.isOffered(this.document(), this.selections()));
+  protected readonly findScopeShapes: Signal<readonly CodeShape[]> = computed(() => this.findScopeShapesOf());
   protected readonly searchSeed: WritableSignal<string> = signal<string>(Resources.empty);
   protected readonly search: Signal<TextSearch | null> = computed(() => CodeSearch.searchOf(this.query()));
   protected readonly results: Signal<SearchResults | null> = computed(() => {
     const search: TextSearch | null = this.search();
 
-    return Object.isNull(search) ? null : new SearchResults(this.document(), search);
+    return Object.isNull(search) ? null : new SearchResults(this.document(), search, this.findScope.current());
   });
   private readonly searched: Signal<SearchResults | null> = computed(() => {
     this.textVersion();
 
     return CodeSearch.searchSliceOf(this.results());
   }, { equal: () => false });
+  protected readonly hasMatches: Signal<boolean> = computed(() => {
+    this.version();
+    this.searchProgress();
+    const results: SearchResults | null = this.searched();
+
+    return !Object.isNull(results) && (results.count > 0 || !results.complete);
+  });
   protected readonly searchStatus: Signal<string> = computed(() => {
     this.version();
     this.selections();
@@ -298,10 +309,16 @@ export class CodeEditorComponent {
       this.document();
       untracked(() => this.keepPicture());
     });
+    effect(() => {
+      this.document();
+      untracked(() => this.findScope[Symbol.dispose]());
+    });
     effect(onCleanup => {
       const session: EditorSession = this.session();
       onCleanup(this.document().onChange(change => {
+        const before: IReadOnlyList<TextSelection> = session.selections;
         const isMoved: boolean = session.follow(change);
+        this.findScope.followed(before, session.selections);
         this.releaseTop();
         this.version.update(t => t + 1);
         this.textVersion.update(t => t + 1);
@@ -501,6 +518,7 @@ export class CodeEditorComponent {
       });
     });
     destroyRef.onDestroy(() => this.stopDrag?.());
+    destroyRef.onDestroy(() => this.findScope[Symbol.dispose]());
     destroyRef.onDestroy(() => this.blink[Symbol.dispose]());
   }
 
@@ -773,7 +791,7 @@ export class CodeEditorComponent {
       return;
     const range: TextRange = CodeSearch.rangeOf(this.session().primary);
     if (results.indexOf(range) !== -1)
-      this.session().replace(results.search.replaceEdits(this.document(), new List<TextRange>([range]), text), performance.now());
+      this.replaceIn(results, new List<TextRange>([range]), text);
     this.changed();
     this.findNext();
   }
@@ -782,12 +800,23 @@ export class CodeEditorComponent {
     const results: SearchResults | null = this.results();
     if (Object.isNull(results))
       return;
-    this.session().replace(results.search.replaceEdits(this.document(), results.all(), text), performance.now());
+    this.replaceIn(results, results.all(), text);
     this.changed();
+  }
+
+  protected toggleFindScope(): void {
+    this.findScope.toggle(this.document(), this.session().selections);
+    if (this.findScope.isOn())
+      this.seekFrom(false, true);
+  }
+
+  protected toggleReplace(): void {
+    this.replaceOpen.update(t => !t);
   }
 
   protected closeSearch(): void {
     this.pendingMatch = null;
+    this.findScope[Symbol.dispose]();
     this.searchOpen.set(false);
     this.query.set(null);
     this.focus();
@@ -858,6 +887,13 @@ export class CodeEditorComponent {
     this.stopDrag = end;
   }
 
+  private replaceIn(results: SearchResults, matches: IReadOnlyList<TextRange>, text: string): void {
+    const session: EditorSession = this.session();
+    const before: IReadOnlyList<TextSelection> = session.selections;
+    session.replace(results.search.replaceEdits(this.document(), matches, text), performance.now());
+    this.findScope.followed(before, session.selections);
+  }
+
   private seekFrom(isFromEnd: boolean, isForward: boolean): void {
     const primary: TextSelection = this.session().primary;
     const range: TextRange = CodeSearch.rangeOf(primary);
@@ -887,7 +923,9 @@ export class CodeEditorComponent {
   private goTo(match: TextRange | null): void {
     if (Object.isNull(match))
       return;
+    this.findScope.keep(this.document(), this.session().selections);
     this.session().select(new List<TextSelection>([new TextSelection(match.start, match.end)]));
+    this.findScope.moved(this.session().selections);
     this.changed();
   }
 
@@ -1273,13 +1311,23 @@ export class CodeEditorComponent {
   }
 
   private selectionShapesOf(): readonly CodeShape[] {
+    return this.rangeShapesOf(Array.from(this.selections(), t => CodeSearch.rangeOf(t)));
+  }
+
+  private findScopeShapesOf(): readonly CodeShape[] {
+    this.version();
+    const scope: SearchScope | null = this.findScope.current();
+
+    return Object.isNull(scope) ? [] : this.rangeShapesOf(scope.ranges.toArray());
+  }
+
+  private rangeShapesOf(ranges: readonly TextRange[]): readonly CodeShape[] {
     const measure: TextMeasure | null = this.measure();
     if (Object.isNull(measure))
       return [];
     const document: TextDocument = this.document();
     const layout: RowLayout = this.layout();
     const lineHeight: number = measure.lineHeight;
-    const ranges: readonly TextRange[] = Array.from(this.selections(), t => CodeSearch.rangeOf(t));
     const shapes: CodeShape[] = [];
     for (let row: number = this.firstRow(); row < this.lastRow(); row++) {
       const item: LayoutRow = layout.rowAt(row);

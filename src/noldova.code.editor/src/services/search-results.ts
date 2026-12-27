@@ -16,17 +16,22 @@ import { TextRange } from "../models/text/text-range.js";
 import { Resources } from "../resources.js";
 import { LineResults } from "./line-results.js";
 import { Required } from "./required.js";
+import type { SearchScope } from "./search-scope.js";
 import type { TextSearch } from "./text-search.js";
 
 export class SearchResults implements Disposable {
+  private static readonly NO_COLUMNS: readonly number[] = [];
+
   public readonly search: TextSearch;
+  public readonly scope: SearchScope | null;
   private readonly document: TextDocument;
   private readonly stop: () => void;
   private readonly results: LineResults<readonly number[] | null>;
 
-  public constructor(document: TextDocument, search: TextSearch) {
+  public constructor(document: TextDocument, search: TextSearch, scope: SearchScope | null = null) {
     this.document = document;
     this.search = search;
+    this.scope = scope;
     this.results = new LineResults<readonly number[] | null>(document.lineCount, null, false, t => Object.isNull(t) ? 0 : t.length / Resources.searchColumnsPerMatch);
     this.stop = document.onChange(t => this.results.follow(t));
   }
@@ -178,9 +183,18 @@ export class SearchResults implements Disposable {
     const known: readonly number[] | null = this.results.items.get(line);
     if (!Object.isNull(known))
       return known;
-    const columns: readonly number[] = this.search.columnsIn(this.document, line);
+    const columns: readonly number[] = this.columnsInScope(line);
     this.results.items.set(line, columns);
 
     return columns;
+  }
+
+  private columnsInScope(line: number): readonly number[] {
+    const scope: SearchScope | null = this.scope;
+    if (Object.isNull(scope))
+      return this.search.columnsIn(this.document, line);
+    const ranges: IReadOnlyList<TextRange> = scope.rangesOn(line);
+
+    return ranges.any() ? this.search.columnsWithin(this.document, line, ranges) : SearchResults.NO_COLUMNS;
   }
 }

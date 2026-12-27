@@ -34,6 +34,9 @@ LICENSE file in the root directory of this source tree.
           <div class="nol-code-editor-change" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.width.px]="shape.width" [style.background]="shape.background"></div>
         }
       }
+      @for (shape of findScopeShapes(); track $index) {
+        <div class="nol-code-editor-find-scope" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.width.px]="shape.width" [style.height.px]="shape.height"></div>
+      }
       @for (shape of selectionShapes(); track $index) {
         <div class="nol-code-editor-selection" [style.top.px]="shape.top" [style.left.px]="shape.left" [style.width.px]="shape.width" [style.height.px]="shape.height"></div>
       }
@@ -65,6 +68,7 @@ LICENSE file in the root directory of this source tree.
   </div>
 </div>
 @if (searchOpen()) {
-  <noldova-find-bar [seed]="searchSeed()" [status]="searchStatus()" [replacing]="replaceOpen()" (queryChange)="onQuery($event)" (next)="findNext()"
-    (previous)="findPrevious()" (replace)="replaceOne($event)" (replaceAll)="replaceEvery($event)" (dismiss)="closeSearch()" />
+  <noldova-find-bar [seed]="searchSeed()" [status]="searchStatus()" [found]="hasMatches()" [replaceable]="!readOnly()" [replacing]="replaceOpen() && !readOnly()"
+    [scopeOffered]="findScopeOffered()" [scoped]="findScope.isOn()" (queryChange)="onQuery($event)" (next)="findNext()" (previous)="findPrevious()"
+    (scopeToggle)="toggleFindScope()" (replaceToggle)="toggleReplace()" (replace)="replaceOne($event)" (replaceAll)="replaceEvery($event)" (dismiss)="closeSearch()" />
 }

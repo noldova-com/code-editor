@@ -45,7 +45,7 @@ export class CodeSearch {
 
   public static statusOf(query: SearchQuery | null, results: SearchResults | null, current: TextRange): string {
     if (Object.isNull(query) || String.isNullOrEmpty(query.text))
-      return Resources.empty;
+      return Resources.noResults;
     if (Object.isNull(results))
       return Resources.invalidPattern;
     if (!results.complete)

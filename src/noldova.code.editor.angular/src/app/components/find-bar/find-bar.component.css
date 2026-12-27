@@ -7,16 +7,17 @@
  */
 
 :host {
-  display: flex;
+  display: grid;
   position: absolute;
   top: 0;
   inset-inline-end: var(--nol-space-4);
   z-index: 3;
-  flex-direction: column;
+  grid-template-columns: auto minmax(calc(6.5rem * var(--nol-type-scale)), 1fr) minmax(0, calc(6.6rem * var(--nol-type-scale))) repeat(4, auto);
+  align-items: center;
   gap: var(--nol-space-1);
   box-sizing: border-box;
-  max-width: calc(100% - var(--nol-space-4) * 2);
-  padding: var(--nol-space-1) var(--nol-space-2);
+  max-width: calc(100% - var(--nol-space-4));
+  padding: var(--nol-space-1) var(--nol-space-2) var(--nol-space-1) var(--nol-space-1);
   border: var(--nol-border-width) solid var(--nol-widget-border);
   border-block-start: none;
   border-end-start-radius: var(--nol-radius-small);
@@ -30,23 +31,56 @@
   cursor: default;
 }
 
-.nol-find-bar-row {
-  display: flex;
+.nol-find-bar-chevron {
+  grid-column: 1;
+}
+
+.nol-find-bar-box {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--nol-space-1);
-  min-width: 0;
+  width: calc(18rem * var(--nol-type-scale));
+  max-width: 100%;
 }
 
 .nol-find-bar-field {
-  flex: 1 1 auto;
-  width: 14rem;
-  min-width: 0;
+  grid-area: 1 / 1 / 2 / 3;
+  width: 100%;
 }
 
+.nol-find-bar-box:has(> .nol-find-bar-options) > .nol-find-bar-field {
+  padding-inline-end: calc(var(--nol-icon-button-target) * 3 + var(--nol-border-width) * 2);
+}
+
+/* A button's fill leaves an edge inside the field's border. */
+.nol-find-bar-options {
+  --nol-icon-button-inset-face: calc(var(--nol-icon-button) - var(--nol-border-width) * 4);
+
+  display: flex;
+  grid-area: 1 / 2;
+  margin-inline-end: var(--nol-border-width);
+}
+
+/* The space before the number goes first when the bar has no room for both. */
 .nol-find-bar-status {
-  flex: none;
-  min-width: 5rem;
-  color: var(--nol-text-muted);
-  text-align: center;
+  grid-column: 3;
+  overflow: hidden;
+  padding-inline-start: clamp(0px, 100% - 3rem * var(--nol-type-scale), var(--nol-space-1));
+  font-size: var(--nol-text-panel);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--nol-line-panel);
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.nol-find-bar-replace {
+  grid-row: 2;
+}
+
+.nol-find-bar-replace-actions {
+  display: flex;
+  grid-row: 2;
+  grid-column: 3 / -1;
+  gap: var(--nol-space-1);
 }

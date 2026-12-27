@@ -3572,11 +3572,19 @@ export declare class SearchResults implements Disposable {
   readonly search: TextSearch;
 
   /**
+   * The scope the matches are kept to, or `null` for the whole document.
+   */
+  readonly scope: SearchScope | null;
+
+  /**
    * Creates empty results and starts following the document's edits; no line
    * is searched yet.
    *
    * @param document The document to search.
    * @param search The search to run.
+   * @param scope The scope of the same document to keep the matches to; only a
+   * match that is wholly in it counts. `null`, the default, searches the whole
+   * document. Disposing the results leaves the scope as it is.
    * @example
    * ```ts
    * import { SearchQuery, SearchResults, TextDocument, TextSearch } from "@noldova/code.editor";
@@ -3584,7 +3592,7 @@ export declare class SearchResults implements Disposable {
    * using results = new SearchResults(TextDocument.fromText("a"), new TextSearch(new SearchQuery("a")));
    * ```
    */
-  constructor(document: TextDocument, search: TextSearch);
+  constructor(document: TextDocument, search: TextSearch, scope?: SearchScope | null);
 
   /**
    * The number of matches in the lines searched so far; it is the whole
@@ -3765,6 +3773,93 @@ export declare class SearchResults implements Disposable {
    *
    * const results = new SearchResults(TextDocument.fromText("a"), new TextSearch(new SearchQuery("a")));
    * results[Symbol.dispose]();
+   * ```
+   */
+  [Symbol.dispose](): void;
+}
+
+/**
+ * The parts of a document a search is kept to, such as the selected lines.
+ *
+ * @remarks
+ * The parts follow the document's edits: text typed or replaced inside one, or
+ * at either end of it, belongs to it, and parts that come to meet become one.
+ * Dispose the scope to stop following the document.
+ *
+ * A match counts when all of it is in one part, by whole characters, so a
+ * replace never changes text outside the scope. A match before a part takes
+ * nothing from it, and one that reaches over its end isn't made shorter. What
+ * is around a match still decides whether it is one, as in the whole line.
+ *
+ * On a very long line the search can leave matches out. Once the matches that
+ * reach over a part's end add up to 20,000,000 UTF-16 code units on one line,
+ * it skips the rest of that part on that line, so later matches there aren't
+ * found, counted or replaced, also not by a replace of all. The same characters
+ * count again for each match they are in. Other parts are still searched.
+ *
+ * @example
+ * ```ts
+ * import { List } from "@noldova/context.collections";
+ * import { SearchQuery, SearchResults, SearchScope, TextDocument, TextRange, TextSearch } from "@noldova/code.editor";
+ *
+ * const document = TextDocument.fromText("cat\ncat\ncat");
+ * using scope = new SearchScope(document, new List([TextRange.of(0, 1, 1, 2)]));
+ * using results = new SearchResults(document, new TextSearch(new SearchQuery("cat")), scope);
+ * results.all().count(); // 2
+ * ```
+ */
+export declare class SearchScope implements Disposable {
+  /**
+   * Creates a scope and starts following the document's edits.
+   *
+   * @param document The document the ranges are in.
+   * @param ranges The ranges to keep a search to, in any order. A range within
+   * one line is taken as it is, and one over several lines takes its lines
+   * whole, without the last one when it ends before that line's first
+   * character. Empty ranges are left out, and ranges that meet become one.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * using scope = new SearchScope(TextDocument.fromText("a b c"), new List([TextRange.of(0, 0, 0, 3)]));
+   * ```
+   */
+  constructor(document: TextDocument, ranges: IReadOnlyList<TextRange>);
+
+  /**
+   * The scope's parts as they are now, in document order.
+   */
+  get ranges(): IReadOnlyList<TextRange>;
+
+  /**
+   * The scope's parts that reach a line, as they are now.
+   *
+   * @param line The zero-based line.
+   * @returns The parts whole, in document order; empty when the scope doesn't
+   * reach the line.
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * using scope = new SearchScope(TextDocument.fromText("a\nb\nc"), new List([TextRange.of(0, 0, 1, 1)]));
+   * scope.rangesOn(1).count(); // 1
+   * scope.rangesOn(2).count(); // 0
+   * ```
+   */
+  rangesOn(line: number): IReadOnlyList<TextRange>;
+
+  /**
+   * Stops following the document.
+   *
+   * @example
+   * ```ts
+   * import { List } from "@noldova/context.collections";
+   * import { SearchScope, TextDocument, TextRange } from "@noldova/code.editor";
+   *
+   * const scope = new SearchScope(TextDocument.fromText("a b"), new List([TextRange.of(0, 0, 0, 3)]));
+   * scope[Symbol.dispose]();
    * ```
    */
   [Symbol.dispose](): void;

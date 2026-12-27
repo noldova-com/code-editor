@@ -56,11 +56,12 @@ declare module "@noldova/code.editor/models/tokens/stale-state.js" {
 }
 
 declare module "@noldova/code.editor/services/text-search.js" {
-  import type { TextDocument, TextSearch as PublicTextSearch } from "@noldova/code.editor";
+  import type { TextDocument, TextRange, TextSearch as PublicTextSearch } from "@noldova/code.editor";
 
   export class TextSearch extends PublicTextSearch {
     public get searchedCharacters(): number;
     public columnsIn(document: TextDocument, line: number): readonly number[];
+    public columnsWithin(document: TextDocument, line: number, ranges: Iterable<TextRange>): readonly number[];
   }
 }
 

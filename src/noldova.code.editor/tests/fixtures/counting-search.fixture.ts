@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { TextDocument } from "@noldova/code.editor";
+import type { TextDocument, TextRange } from "@noldova/code.editor";
 import { TextSearch } from "@noldova/code.editor/services/text-search.js";
 
 export class CountingSearch extends TextSearch {
@@ -16,5 +16,11 @@ export class CountingSearch extends TextSearch {
     this.searched.push(line);
 
     return super.columnsIn(document, line);
+  }
+
+  public override columnsWithin(document: TextDocument, line: number, ranges: Iterable<TextRange>): readonly number[] {
+    this.searched.push(line);
+
+    return super.columnsWithin(document, line, ranges);
   }
 }

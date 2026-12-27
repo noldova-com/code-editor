@@ -196,6 +196,7 @@
   padding-inline: var(--nol-code-editor-inset, var(--nol-space-2)) var(--nol-space-2);
 }
 
+.nol-code-editor-find-scope,
 .nol-code-editor-selection,
 .nol-code-editor-caret,
 .nol-code-editor-drop-caret,
@@ -219,9 +220,17 @@
   box-shadow: inset 0 0 0 var(--nol-border-width) var(--nol-accent);
 }
 
+.nol-code-editor-find-scope {
+  background-color: color-mix(in srgb, var(--nol-list-highlight) 10%, transparent);
+}
+
 @media (forced-colors: active) {
   .nol-code-editor-match {
     outline: var(--nol-border-width) solid Highlight;
+  }
+
+  .nol-code-editor-find-scope {
+    outline: var(--nol-border-width) dotted CanvasText;
   }
 }
 
@@ -436,6 +445,7 @@
   padding-inline: var(--nol-code-editor-inset, 0);
 }
 
+:host(.nol-code-editor-text-only) .nol-code-editor-find-scope,
 :host(.nol-code-editor-text-only) .nol-code-editor-selection,
 :host(.nol-code-editor-text-only) .nol-code-editor-caret,
 :host(.nol-code-editor-text-only) .nol-code-editor-drop-caret,

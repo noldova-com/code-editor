@@ -25,6 +25,8 @@ export class Resources {
   public static readonly letterTextPattern: RegExp =
     /^[\t\x20-\x7e\xa0-\u02ff\u0370-\u0482\u048a-\u052f\u2010-\u2027\u2190-\u25ff\u3000-\u3029\u3030-\u3098\u309b-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef]*$/u;
   public static readonly breakAfterPattern: RegExp = /\s/u;
+  public static readonly wordPattern: RegExp = /^\s*[\p{L}\p{M}\p{N}_]*\s*$/u;
+  public static readonly digitGroups: string = "en-US";
   public static readonly lowSurrogatePattern: RegExp = /[\udc00-\udfff]/;
   public static readonly breakReachCells: number = 4;
   public static readonly viewFeature: string = "view";
@@ -84,6 +86,11 @@ export class Resources {
   public static readonly regexLabel: string = "Use regular expression";
   public static readonly previousMatchLabel: string = "Previous match";
   public static readonly nextMatchLabel: string = "Next match";
+  public static readonly findInSelectionLabel: string = "Find in selection";
+  public static readonly showReplaceLabel: string = "Show Replace";
+  public static readonly hideReplaceLabel: string = "Hide Replace";
+  public static readonly showReplaceIcon: "chevron_right" = "chevron_right";
+  public static readonly hideReplaceIcon: "keyboard_arrow_down" = "keyboard_arrow_down";
   public static readonly closeLabel: string = "Close";
   public static readonly replaceOneLabel: string = "Replace";
   public static readonly replaceAllLabel: string = "Replace all";
@@ -159,7 +166,7 @@ export class Resources {
   }
 
   public static formatTextDescription(lines: number): string {
-    return `${lines.toLocaleString("en-US")} lines; focus it and scroll to read past the lines shown`;
+    return `${lines.toLocaleString(Resources.digitGroups)} lines; focus it and scroll to read past the lines shown`;
   }
 
   public static formatClassList(classes: IReadOnlyList<string>): string {
@@ -171,7 +178,9 @@ export class Resources {
   }
 
   public static formatMatches(position: number, count: number, complete: boolean): string {
-    return `${position === 0 ? Resources.unknownPosition : position} ${Resources.ofWord} ${count}${complete ? Resources.empty : Resources.moreMatches}`;
+    const place: string = position === 0 ? Resources.unknownPosition : position.toLocaleString(Resources.digitGroups);
+
+    return `${place} ${Resources.ofWord} ${count.toLocaleString(Resources.digitGroups)}${complete ? Resources.empty : Resources.moreMatches}`;
   }
 
   public static formatBackgroundJobFailed(job: string, reason: string): string {

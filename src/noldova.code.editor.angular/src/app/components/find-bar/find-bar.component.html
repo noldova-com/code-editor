@@ -5,22 +5,41 @@ Copyright (c) Noldova.
 This source code is licensed under the license found in the
 LICENSE file in the root directory of this source tree.
 -->
-<div class="nol-find-bar-row">
+@if (replaceable()) {
+  <button nol-icon-button type="button" [buttonHeight]="true" [icon]="replacing() ? resources.hideReplaceIcon : resources.showReplaceIcon"
+    [label]="replacing() ? resources.hideReplaceLabel : resources.showReplaceLabel"
+    [nolTooltip]="replacing() ? resources.hideReplaceLabel : resources.showReplaceLabel"
+    class="nol-find-bar-chevron" [attr.aria-expanded]="replacing()" (click)="replaceToggle.emit()"></button>
+}
+<div class="nol-find-bar-box">
   <input #find nol-text-field class="nol-find-bar-field" type="text" [attr.aria-label]="resources.findLabel" [placeholder]="resources.findLabel"
     autocomplete="off" spellcheck="false" (input)="onText()" (keydown)="onFindKey($event)" />
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="match_case" [label]="resources.matchCaseLabel" [pressed]="caseSensitive()" (click)="toggle(caseSensitive)"></button>
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="match_word" [label]="resources.wholeWordLabel" [pressed]="wholeWord()" (click)="toggle(wholeWord)"></button>
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="regular_expression" [label]="resources.regexLabel" [pressed]="regex()" (click)="toggle(regex)"></button>
-  <span class="nol-find-bar-status" role="status">{{ status() }}</span>
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_upward" [label]="resources.previousMatchLabel" (click)="previous.emit()"></button>
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_downward" [label]="resources.nextMatchLabel" (click)="next.emit()"></button>
-  <button nol-icon-button type="button" [buttonHeight]="true" icon="close" [label]="resources.closeLabel" (click)="dismiss.emit()"></button>
+  <div class="nol-find-bar-options">
+    <button nol-icon-button type="button" icon="match_case" [label]="resources.matchCaseLabel" [nolTooltip]="resources.matchCaseLabel" [pressed]="caseSensitive()"
+      (click)="toggle(caseSensitive)"></button>
+    <button nol-icon-button type="button" icon="match_word" [label]="resources.wholeWordLabel" [nolTooltip]="resources.wholeWordLabel" [pressed]="wholeWord()"
+      (click)="toggle(wholeWord)"></button>
+    <button nol-icon-button type="button" icon="regular_expression" [label]="resources.regexLabel" [nolTooltip]="resources.regexLabel" [pressed]="regex()"
+      (click)="toggle(regex)"></button>
+  </div>
 </div>
+<span class="nol-find-bar-status" role="status" [nolTooltip]="status()" [nolTooltipTruncated]="true">{{ status() }}</span>
+<button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_upward" [label]="resources.previousMatchLabel" [nolTooltip]="resources.previousMatchLabel"
+  [disabled]="!found()" (click)="previous.emit()"></button>
+<button nol-icon-button type="button" [buttonHeight]="true" icon="arrow_downward" [label]="resources.nextMatchLabel" [nolTooltip]="resources.nextMatchLabel"
+  [disabled]="!found()" (click)="next.emit()"></button>
+<button nol-icon-button type="button" [buttonHeight]="true" icon="subject" [label]="resources.findInSelectionLabel" [nolTooltip]="resources.findInSelectionLabel" [pressed]="scoped()"
+  [disabled]="!scopeOffered()" (click)="scopeToggle.emit()"></button>
+<button nol-icon-button type="button" [buttonHeight]="true" icon="close" [label]="resources.closeLabel" [nolTooltip]="resources.closeLabel" (click)="dismiss.emit()"></button>
 @if (replacing()) {
-  <div class="nol-find-bar-row">
+  <div class="nol-find-bar-box nol-find-bar-replace">
     <input #replaceField nol-text-field class="nol-find-bar-field" type="text" [attr.aria-label]="resources.replaceLabel" [placeholder]="resources.replaceLabel"
-      autocomplete="off" spellcheck="false" (input)="onReplacement()" (keydown)="onReplaceKey($event)" />
-    <button nol-icon-button type="button" [buttonHeight]="true" icon="find_replace" [label]="resources.replaceOneLabel" (click)="replace.emit(replacement())"></button>
-    <button nol-icon-button type="button" [buttonHeight]="true" icon="done_all" [label]="resources.replaceAllLabel" (click)="replaceAll.emit(replacement())"></button>
+      [value]="replacement()" autocomplete="off" spellcheck="false" (input)="onReplacement()" (keydown)="onReplaceKey($event)" />
+  </div>
+  <div class="nol-find-bar-replace-actions">
+    <button nol-icon-button type="button" [buttonHeight]="true" icon="find_replace" [label]="resources.replaceOneLabel" [nolTooltip]="resources.replaceOneLabel"
+      (click)="replace.emit(replacement())"></button>
+    <button nol-icon-button type="button" [buttonHeight]="true" icon="done_all" [label]="resources.replaceAllLabel" [nolTooltip]="resources.replaceAllLabel"
+      (click)="replaceAll.emit(replacement())"></button>
   </div>
 }
