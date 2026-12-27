@@ -8,9 +8,13 @@
 
 import "@noldova/context.core";
 
+import { OutputRefSubscription } from "@angular/core";
+import { TextPosition, TextSelection } from "@noldova/code.editor";
+import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { ScrolledEditorFixture } from "../../../fixtures/scrolled-editor.fixture.ts";
 
 const FIND: string = navigator.platform.startsWith("Mac") ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}";
@@ -104,5 +108,39 @@ describe("CodeEditorComponent, the focus of a scrolled view", () => {
 
       expect([scrolled.place, scrolled.view.editor.hasFocus(), scrolled.view.all("noldova-find-bar").length]).toEqual([place, true, 0]);
     });
+  });
+
+  it("shows the caret and takes more text when its owner undoes a new line while the view announces it", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("one");
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 3))]));
+    view.editor.selectionsChange.subscribe(() => {
+      if (view.document.lineCount > 1)
+        view.history.undo();
+    });
+    view.editor.focus();
+
+    await userEvent.keyboard("{Enter}x");
+    await view.stableAsync();
+
+    expect([view.document.text(), view.carets(), view.all(".nol-code-editor-caret").length]).toEqual(["onex", ["0:4>0:4"], 1]);
+  });
+
+  it("shows the caret its owner places while the view announces a click", async () => {
+    const scrolled: ScrolledEditorFixture = await ScrolledEditorFixture.renderAsync();
+    await scrolled.scrollAsync(150, 0);
+    const place: readonly number[] = scrolled.place;
+    const owned: TextSelection = new TextSelection(new TextPosition(20, 0));
+    const subscription: OutputRefSubscription = scrolled.view.editor.selectionsChange.subscribe(() => {
+      subscription.unsubscribe();
+      scrolled.view.editor.select(new List<TextSelection>([owned]));
+    });
+
+    scrolled.press();
+    await scrolled.settledAsync();
+
+    const caret: DOMRect = scrolled.view.one(".nol-code-editor-caret").getBoundingClientRect();
+    const box: DOMRect = scrolled.view.scroller.getBoundingClientRect();
+    expect(scrolled.place[0]).toBeLessThan(place[0] ?? 0);
+    expect([caret.top >= Math.floor(box.top), caret.bottom <= Math.ceil(box.bottom)]).toEqual([true, true]);
   });
 });

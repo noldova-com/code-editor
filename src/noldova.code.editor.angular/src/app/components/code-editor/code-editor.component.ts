@@ -943,8 +943,9 @@ export class CodeEditorComponent {
 
   private changed(shown: TextPosition = this.session().primary.head): void {
     this.version.update(t => t + 1);
-    this.selectionsChange.emit(this.session().selections);
-    this.reveal(shown);
+    const selections: IReadOnlyList<TextSelection> = this.session().selections;
+    this.selectionsChange.emit(selections);
+    this.reveal(this.session().selections === selections ? shown : this.session().primary.head);
   }
 
   private reveal(shown: TextPosition): void {
