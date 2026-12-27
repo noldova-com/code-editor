@@ -3786,6 +3786,11 @@ export declare class SearchResults implements Disposable {
  * at either end of it, belongs to it, and parts that come to meet become one.
  * Dispose the scope to stop following the document.
  *
+ * A match counts when all of it is in one part, by whole characters, so a
+ * replace never changes text outside the scope. A match before a part takes
+ * nothing from it, and one that reaches over its end isn't made shorter. What
+ * is around a match still decides whether it is one, as in the whole line.
+ *
  * @example
  * ```ts
  * import { List } from "@noldova/context.collections";

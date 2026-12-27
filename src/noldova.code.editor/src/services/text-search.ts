@@ -67,10 +67,12 @@ export class TextSearch {
     return columns ?? TextSearch.NO_COLUMNS;
   }
 
-  // The matches that are whole in one of the ranges, which are in order and apart. Each range is searched from its own start, so a
-  // match before it takes nothing from it, but in the whole line, as what is around a match can decide whether it is one.
-  // Behind a match that reaches past a range's end, a shorter one can still fit, so the search goes on from the next character. A
-  // pattern that takes the rest of the line from every character would read it again each time, so that ends after so many of them.
+  // The matches in the ranges, which are in order and apart. A match is in a range when it starts at the range's start or after it
+  // and ends at its end or before it, by whole characters.
+  // At the start, the search begins at the range's first whole character, so a match before the range takes nothing from it.
+  // At the end, a match that reaches over it doesn't count and isn't made shorter; the search goes on from the next character.
+  // What a pattern finds at a character is what it finds there in the whole line, as what is around can decide it.
+  // A pattern that takes the rest of a very long line from every character would read it again each time, so that has a limit.
   public columnsWithin(document: TextDocument, line: number, ranges: Iterable<TextRange>): readonly number[] {
     const pattern: RegExp | null = this.pattern;
     if (Object.isNull(pattern))

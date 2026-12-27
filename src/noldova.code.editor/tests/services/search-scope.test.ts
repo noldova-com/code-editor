@@ -137,8 +137,6 @@ export class SearchScopeTests {
     Expect.same(["0:5-0:8"], found("xfoo foo", new SearchQuery("foo", false, false, true), [0, 1, 0, 8]));
     Expect.same(["0:3-0:4"], found("a xa ab", new SearchQuery("(?<=x)a(?= )", true), [0, 3, 0, 4], [0, 5, 0, 6]));
     Expect.same(["0:3-0:4"], found("a\u{1F600}b", new SearchQuery("b*", true), [0, 0, 0, 4]));
-    Expect.same(["0:2-0:3"], found("\u{1F600}X", new SearchQuery(".", true), [0, 1, 0, 3]));
-    Expect.same([[], ["0:2-0:4"]], [[0, 1, 0, 2], [0, 1, 0, 4]].map(t => found("\u{1F600}\u{1F600}", new SearchQuery("\u{1F600}"), t)));
     Expect.same([[], []], [found("a b", new SearchQuery("c"), [0, 0, 0, 1], [0, 2, 0, 3]), found("a b", new SearchQuery(""), [0, 0, 0, 3])]);
   }
 
@@ -153,6 +151,39 @@ export class SearchScopeTests {
     Expect.same([1, 0], [results.count, results.indexOf(TextRange.of(0, 2, 0, 5))]);
     document.apply(search.replaceEdits(document, results.all(), "b"));
     Assert.areEqual("a b\na a", document.text());
+  }
+
+  @TestMethod
+  public countsAMatchAtAPartsStartAndEndOnlyWhenItIsWholeInThePart(): void {
+    const emoji: string = "\u{1F600}";
+    const literal = (text: string): SearchQuery => new SearchQuery(text);
+    const regex = (text: string): SearchQuery => new SearchQuery(text, true);
+    const atStart = (text: string, column: number, query: SearchQuery): readonly string[] => SearchScopeTests.foundIn(text, query, column, text.length);
+    const atEnd = (text: string, column: number, query: SearchQuery): readonly string[] => SearchScopeTests.foundIn(text, query, 0, column);
+
+    Expect.same(["2-5"], atStart("a a a", 2, literal("a a")));
+    Expect.same(["1-3"], atStart("aab", 1, regex("a+b")));
+    Expect.same([["2-4"], ["2-3"]], [atStart(`${emoji}${emoji}`, 1, literal(emoji)), atStart(`${emoji}X`, 1, regex("."))]);
+    Expect.same(["4-8"], atStart("cat bird", 2, regex("cat bird|bird")));
+
+    Expect.same([["0-3"], ["0-3"], []], [3, 4, 2].map(t => atEnd("a a a", t, literal("a a"))));
+    Expect.same([["0-1"], []], [atEnd("baa", 2, regex("b|a+")), atEnd("aaa", 2, regex("a+"))]);
+    Expect.same([[], ["0-1"]], [atEnd(emoji, 1, literal(emoji)), atEnd(`X${emoji}`, 2, regex("."))]);
+    Expect.same(["4-8"], atEnd("cat bird dog", 8, regex("cat bird dog|bird")));
+  }
+
+  @TestMethod
+  public findsInEveryPartOfALineWhatThePatternFindsAtEachOfItsCharactersInTheWholeLine(): void {
+    const emoji: string = "\u{1F600}";
+    const texts: readonly string[] = ["a a a a", "cat bird dog cat bird", `${emoji}a${emoji}${emoji} aa${emoji}`, "xfoo foo_foo foo"];
+    const queries: readonly SearchQuery[] = [new SearchQuery("a a"), new SearchQuery(emoji), new SearchQuery("foo", false, false, true),
+      ...[".", "a+", "a*", ".*", "cat bird dog|bird", "bird|cat bird", "(?<=a) a", "a(?= )", `${emoji}a|a${emoji}|.`].map(t => new SearchQuery(t, true))];
+
+    for (const text of texts)
+      for (const query of queries)
+        for (let from: number = 0; from < text.length; from++)
+          for (let to: number = from + 1; to <= text.length; to++)
+            Expect.same(SearchScopeTests.expectedIn(text, query, from, to), SearchScopeTests.foundIn(text, query, from, to));
   }
 
   @TestMethod
@@ -195,6 +226,34 @@ export class SearchScopeTests {
 
     Assert.areEqual("foo\nfoo foo x\nfoo foo foo foo\ny foo foo\nfoo", document.text());
     Assert.areEqual(8, results.all().count());
+  }
+
+  private static foundIn(text: string, query: SearchQuery, from: number, to: number): readonly string[] {
+    const document: TextDocument = TextDocument.fromText(text);
+    using scope = SearchScopeTests.scopeOf(document, [0, from, 0, to]);
+    using results = new SearchResults(document, new TextSearch(query), scope);
+
+    return results.all().select(t => `${t.start.column}-${t.end.column}`).toArray();
+  }
+
+  // Tries the pattern at each character of the part by itself, in the whole line.
+  private static expectedIn(text: string, query: SearchQuery, from: number, to: number): readonly string[] {
+    const word: string = "[\\p{L}\\p{N}_]";
+    const pattern: RegExp = new RegExp(query.isWholeWord ? `(?<!${word})(?:${query.text})(?!${word})` : query.text, "uyi");
+    const found: string[] = [];
+    let free: number = from;
+    let start: number = 0;
+    for (const character of text) {
+      pattern.lastIndex = start;
+      const end: number = start + (pattern.exec(text)?.[0] ?? "").length;
+      if (start >= free && end > start && end <= to) {
+        found.push(`${start}-${end}`);
+        free = end;
+      }
+      start += character.length;
+    }
+
+    return found;
   }
 
   private static scopeOf(document: TextDocument, ...ranges: readonly (readonly number[])[]): SearchScope {
