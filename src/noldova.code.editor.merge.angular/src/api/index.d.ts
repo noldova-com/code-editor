@@ -428,8 +428,8 @@ export declare class MergeEditorComponent {
   redo(): void;
 
   /**
-   * Moves the focus into the result; nothing happens when there is no
-   * result.
+   * Moves the focus into the result, without scrolling; nothing happens
+   * when there is no result.
    *
    * @example
    * ```ts

@@ -328,6 +328,23 @@ describe("MergeEditorComponent", () => {
     expect(view.editor.unresolvedCount()).toBe(0);
   });
 
+  it("shows the conflict that Alt and Down in a side's pane steps to", async () => {
+    const lines: readonly string[] = Array.from({ length: 300 }, (_, i) => `line ${i}`);
+    const view: MergeFixture = await MergeFixture.renderAsync(lines.join("\n"), lines.with(250, "ours").join("\n"), lines.with(250, "theirs").join("\n"));
+    await MergeFixture.linesAsync(view, view.result);
+    view.view(view.side(0)).focus();
+
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await view.stableAsync();
+    await new Promise<number>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await view.stableAsync();
+
+    expect([view.view(view.result).caret(), view.view(view.result).hasFocus()]).toEqual([new TextPosition(250, 0), true]);
+    const scroller: DOMRect = view.box(view.one(view.result, ".nol-code-editor-scroller"));
+    const conflict: DOMRect | undefined = view.all(view.result, ".nol-code-editor-line").find(t => t.textContent === "line 250")?.getBoundingClientRect();
+    expect(!Object.isUndefined(conflict) && Math.round(conflict.top - scroller.top) >= 0 && Math.round(conflict.bottom - scroller.bottom) <= 0).toBe(true);
+  });
+
   it("has every conflict unresolved again once a deletion of the whole result is undone, and takes a side for one of them alone", async () => {
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\nd\ne", "a\nX1\nc\nX2\ne", "a\nY1\nc\nY2\ne");
     await MergeFixture.linesAsync(view, view.result);
