@@ -15,7 +15,7 @@ import { CodeTextStrength } from "../../../../src/app/enums/code-text-strength.t
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { PlatformFixture } from "../../../fixtures/platform.fixture.ts";
 
-const FIND: string = navigator.platform.startsWith("Mac") ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}";
+const MAC_FIND: string = "{Meta>}f{/Meta}";
 const SMOOTHING: string = "-webkit-font-smoothing";
 
 describe("CodeEditorComponent, the strength of its text", () => {
@@ -29,7 +29,7 @@ describe("CodeEditorComponent, the strength of its text", () => {
     const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(5));
     view.fixture.componentRef.setInput("textStrength", CodeTextStrength.Strong);
     view.editor.focus();
-    await userEvent.keyboard(FIND);
+    await userEvent.keyboard(MAC_FIND);
     view.input.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
     view.input.dispatchEvent(new CompositionEvent("compositionupdate", { data: "a" }));
     await view.stableAsync();

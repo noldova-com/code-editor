@@ -796,6 +796,7 @@ describe("MergeEditorComponent", () => {
     PlatformFixture.use("mac");
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
     view.fixture.componentRef.setInput("textStrength", CodeTextStrength.Strong);
+    await view.fixture.whenStable();
     await MergeFixture.linesAsync(view, view.result);
     const smoothingOf = (inside: HTMLElement, selector: string): readonly string[] =>
       [...new Set(view.all(inside, selector).map(t => getComputedStyle(t).getPropertyValue("-webkit-font-smoothing")))];
