@@ -11,7 +11,7 @@ import "@noldova/context.core";
 import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal,
   untracked, viewChild, type WritableSignal } from "@angular/core";
 import { type ILanguageDefinition, Required, TextDocument, type TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
-import { CodeBarAction, type CodeBarActionEvent, type CodeDecorations, CodeEditorComponent, ColoringScope, KeyScope } from "@noldova/code.editor.angular";
+import { CodeBarAction, type CodeBarActionEvent, type CodeDecorations, CodeEditorComponent, CodeTextStrength, ColoringScope, KeyScope } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictMarkersException, ConflictState, type MergeConflict, MergeDocument } from "@noldova/code.editor.merge";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { ButtonComponent, ButtonSize, ButtonVariant, IconButtonComponent } from "@noldova/ui.components.angular";
@@ -57,6 +57,7 @@ export class MergeEditorComponent {
   public readonly toolbar: InputSignal<boolean> = input<boolean>(true);
   public readonly panels: InputSignal<boolean> = input<boolean>(false);
   public readonly showBase: InputSignal<boolean> = input<boolean>(false);
+  public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
   public readonly resultChange: OutputEmitterRef<number> = output<number>();
   public readonly conflictsChange: OutputEmitterRef<IReadOnlyList<ConflictState>> = output<IReadOnlyList<ConflictState>>();
   public readonly activeConflictChange: OutputEmitterRef<number | null> = output<number | null>();

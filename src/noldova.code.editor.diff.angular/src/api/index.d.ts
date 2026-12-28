@@ -8,7 +8,7 @@
 
 import type { EnvironmentProviders, InputSignal, OutputEmitterRef, Signal } from "@angular/core";
 import type { ConditionKey, EditorFeature, EditorRegistries, IBackgroundRunner, ICommand, IEditorContribution, ILanguageDefinition, Setting, UndoHistory } from "@noldova/code.editor";
-import type { CodeBarAction, CodeGutterAction, WorkerRunner } from "@noldova/code.editor.angular";
+import type { CodeBarAction, CodeGutterAction, CodeTextStrength, WorkerRunner } from "@noldova/code.editor.angular";
 import type { DiffSide, DocumentDiff, LineChange } from "@noldova/code.editor.diff";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
@@ -681,6 +681,11 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * Side by side, each pair of lines takes the rows of its taller side, so the two sides stay level.
    */
   readonly wrap: InputSignal<boolean>;
+
+  /**
+   * How strong both sides' code and line numbers are drawn on macOS, changed at once; {@link CodeTextStrength.Thin} when not bound. Windows and Linux ignore it.
+   */
+  readonly textStrength: InputSignal<CodeTextStrength>;
 
   /**
    * The place the view opens at, as {@link place} told it in an earlier view of the same two texts.

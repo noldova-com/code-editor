@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { BackgroundJobFailedException, BackgroundTicker, CodeBar, CodeBarAction, CodeBarActionEvent, CodeDecorations, CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries,
   CodeEmbeddedLines, CodeFold, CodeGutterAction, CodeGutterActionEvent, CodeGutterActions, CodeGutterMarker, type CodeInsertedRows, CodeLineDecoration, CodePlace,
-  CodeRangeDecoration, CodeSpacer, CodeTextComponent, ColoringScope, KeyScope, LanguageTokenizer, LineIndex, WorkerRunner } from "../../src/api/index.ts";
+  CodeRangeDecoration, CodeSpacer, CodeTextComponent, CodeTextStrength, ColoringScope, KeyScope, LanguageTokenizer, LineIndex, WorkerRunner } from "../../src/api/index.ts";
 import { Resources } from "../../src/resources.ts";
 
 describe("the package's API", () => {
@@ -27,5 +27,6 @@ describe("the package's API", () => {
     const rows: readonly CodeInsertedRows[] = [new CodeBar("bar", 0, "Note", null, new List<CodeBarAction>()), new CodeSpacer(1, 2), new CodeEmbeddedLines(1, TextDocument.fromText("a\nb\nc"), 1, 2)];
     expect(rows.map(t => [t.beforeLine, t.rowCount])).toEqual([[0, 1], [1, 2], [1, 2]]);
     expect(new CodeDecorations().rows.toArray()).toEqual([]);
+    expect(Object.values(CodeTextStrength)).toEqual([CodeTextStrength.Thin, CodeTextStrength.Strong]);
   });
 });
