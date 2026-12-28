@@ -4,6 +4,29 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.21
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.137 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.137 or later as their peer, in place of 0.0.133 (#332).
+- `CodeEditorComponent.focus()` no longer scrolls, neither the view nor the page around it. An app that relied on it to show the caret or the editor scrolls there itself (#338, #335).
+
+**New:**
+
+- **The strength of the code on macOS is an app's choice:** `CodeEditorComponent`, `DiffEditorComponent`, `MergeEditorComponent` and `CodeTextComponent` have the new input `textStrength`, of the new enum `CodeTextStrength`. `Strong` draws the code, the text being composed, and the line numbers and signs at the system's usual strength, and applies at once. The code looks as before unless an app chooses `Strong`: the default is `Thin`. Windows and Linux ignore the input (#339, #342, #345, #337, #341, #343).
+
+**Changed:**
+
+- The normal arrow shows over the whole column of the line numbers, change signs and folds, also below a short text's last line, in place of the text pointer. What can be clicked there keeps its pointer, and a drag that began in the code keeps the text pointer (#344, #340).
+
+**Fixed:**
+
+- **The first click into a scrolled file** lands where the pointer is, and the view stays there. Before, the view jumped back to the old caret, and the click hit the line that was under the pointer after the jump. A drop, a closed find bar, and a diff's or a merge's step to another change or conflict no longer jump back either (#338, #335).
+- A caret or selection added with Alt above the last one stays in view while it's made (#338, #335).
+- A drag ends only when the left mouse button is released. Before, releasing another button ended it, and dropped text that was being moved (#344, #340).
+
 ## 0.0.20
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.133 and `@noldova/diff` 0.0.4.
