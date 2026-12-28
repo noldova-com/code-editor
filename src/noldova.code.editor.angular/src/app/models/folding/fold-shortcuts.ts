@@ -16,8 +16,8 @@ import type { CodeFold } from "./code-fold.ts";
 export class FoldShortcuts {
   public static foldAt(folds: IReadOnlyList<CodeFold>, line: number, shortcut: FoldShortcut): CodeFold | null {
     const found: CodeFold | undefined = shortcut === FoldShortcut.Fold
-      ? folds.where(t => !t.collapsed && t.lineCount > 0 && t.startLine <= line && line < t.startLine + t.lineCount).orderByDescending(t => t.startLine).firstOrDefault()
-      : folds.firstOrDefault(t => t.collapsed && t.lineCount > 0 && (t.startLine === line || t.startLine === line + 1 || t.startLine + t.lineCount === line));
+      ? folds.where(t => !t.collapsed && t.lineCount > 0 && t.toggleLine <= line && line < t.startLine + t.lineCount).orderByDescending(t => t.startLine).firstOrDefault()
+      : folds.firstOrDefault(t => t.collapsed && t.lineCount > 0 && (t.toggleLine === line || !t.headed && (t.startLine === line + 1 || t.startLine + t.lineCount === line)));
 
     return found ?? null;
   }

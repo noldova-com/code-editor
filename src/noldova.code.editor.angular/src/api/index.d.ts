@@ -1277,7 +1277,9 @@ export declare class CodeDecorations implements ICodeDecorations {
  * expanded fold's first line, and gives a click on either, or on the
  * collapsed row, to its owner through `CodeEditorComponent.foldToggle`; the
  * owner holds each fold's state and gives the view new folds when it
- * changes. A fold of no lines shows nothing. In 0.0.x its lines are its
+ * changes. A headed fold, as code has them, leaves the line before it in view
+ * with the toggle on it, and with a mark at its end while the fold is
+ * collapsed. A fold of no lines shows nothing. In 0.0.x its lines are its
  * owner's to remap after an edit.
  */
 export declare class CodeFold {
@@ -1302,6 +1304,23 @@ export declare class CodeFold {
   readonly label: string | null;
 
   /**
+   * Whether the line before it heads it: that line stays in view with the
+   * toggle on it, and the collapsed lines have no row of their own.
+   */
+  readonly headed: boolean;
+
+  /**
+   * A CSS color for the mark at the end of the line that heads it while it is
+   * collapsed, for something inside that wants a look, or null.
+   */
+  readonly markColor: string | null;
+
+  /**
+   * The line that shows its toggle, from 0.
+   */
+  get toggleLine(): number;
+
+  /**
    * Creates a fold.
    *
    * @param startLine The first line it holds, from 0.
@@ -1309,6 +1328,10 @@ export declare class CodeFold {
    * @param collapsed Whether it shows as one row.
    * @param label The collapsed row's text, or null, when not given, for a
    * count of its lines.
+   * @param headed Whether the line before it heads it, as a block of code has
+   * it; false when not given, and always for one that starts at line 0.
+   * @param markColor A CSS color for a headed fold's mark, or null, when not
+   * given, for the usual one.
    * @throws {ArgumentOutOfRangeException} When `startLine` or `lineCount` is negative or not a whole number.
    * @example
    * ```ts
@@ -1317,7 +1340,7 @@ export declare class CodeFold {
    * const imports = new CodeFold(0, 12, true, "Imports");
    * ```
    */
-  constructor(startLine: number, lineCount: number, collapsed: boolean, label?: string | null);
+  constructor(startLine: number, lineCount: number, collapsed: boolean, label?: string | null, headed?: boolean, markColor?: string | null);
 }
 
 /**
@@ -1373,6 +1396,18 @@ export declare class CodeEditorClasses {
    * `nol-code-editor-fold-icon`: a fold toggle's icon.
    */
   static readonly foldIcon: string;
+  /**
+   * `nol-code-editor-fold-closed`: added to the toggle icon of a collapsed fold.
+   */
+  static readonly foldClosed: string;
+  /**
+   * `nol-code-editor-fold-mark`: the mark at the end of a line that heads a collapsed fold; a click on it is one on the toggle.
+   */
+  static readonly foldMark: string;
+  /**
+   * `nol-code-editor-fold-marked`: added to that mark when the fold gives it a color.
+   */
+  static readonly foldMarked: string;
   /**
    * `nol-code-editor-scroller`: the scrolled area.
    */

@@ -35,6 +35,7 @@ import type { CodeBlock } from "../../models/folding/code-block.ts";
 import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
 import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
+import { FoldedRows } from "../../models/folding/folded-rows.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
@@ -258,7 +259,7 @@ export class CodeEditorComponent {
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
   protected readonly foldable: Signal<boolean> = computed(() => this.folds().any());
   protected readonly rowed: Signal<boolean> = computed(() => this.marked() || this.foldable());
-  private readonly openFolds: Signal<ReadonlyMap<number, CodeFold>> = computed(() => this.openFoldsOf());
+  private readonly lineFolds: Signal<ReadonlyMap<number, CodeFold>> = computed(() => this.lineFoldsOf());
   protected readonly rows: Signal<readonly CodeRow[]> = computed(() => this.rowsOf());
   private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
   protected readonly changeShapes: Signal<readonly ChangeShape[]> = computed(() => this.changeShapesOf());
@@ -453,7 +454,9 @@ export class CodeEditorComponent {
       untracked(() => this.wraps()?.ensureLines(lines));
     });
     effect(() => {
-      this.session().caretRows = this.wraps();
+      const wraps: LineWraps | null = this.wraps();
+      const headed: readonly CodeBlock[] = this.plan().blocks.filter(t => t.fold?.headed ?? false);
+      this.session().caretRows = headed.length === 0 ? wraps : new FoldedRows(this.document(), headed, wraps);
     });
     effect(() => {
       const history: UndoHistory = this.history();
@@ -1265,7 +1268,7 @@ export class CodeEditorComponent {
     this.tokensVersion();
     const colors: ViewColors | null = this.colors();
 
-    return new RowBuilder(this.document(), colors?.cache ?? null, this.decorations(), this.openFolds(), this.wraps(), this.colored() !== colors).rowsOf(this.itemsInView());
+    return new RowBuilder(this.document(), colors?.cache ?? null, this.decorations(), this.lineFolds(), this.wraps(), this.colored() !== colors).rowsOf(this.itemsInView());
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
@@ -1394,13 +1397,13 @@ export class CodeEditorComponent {
     return shapes;
   }
 
-  private openFoldsOf(): ReadonlyMap<number, CodeFold> {
-    const open: Map<number, CodeFold> = new Map<number, CodeFold>();
+  private lineFoldsOf(): ReadonlyMap<number, CodeFold> {
+    const shown: Map<number, CodeFold> = new Map<number, CodeFold>();
     for (const fold of this.folds())
-      if (!fold.collapsed && fold.lineCount > 0)
-        open.set(fold.startLine, fold);
+      if ((fold.headed || !fold.collapsed) && fold.lineCount > 0)
+        shown.set(fold.toggleLine, fold);
 
-    return open;
+    return shown;
   }
 
   private caretOf(selection: TextSelection): CodeShape {

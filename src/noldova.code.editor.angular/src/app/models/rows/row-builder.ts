@@ -37,18 +37,18 @@ export class RowBuilder {
   private readonly document: TextDocument;
   private readonly cache: TokenCache | null;
   private readonly layers: IReadOnlyList<ICodeDecorations>;
-  private readonly openFolds: ReadonlyMap<number, CodeFold>;
+  private readonly folds: ReadonlyMap<number, CodeFold>;
   private readonly wraps: LineWraps | null;
   private readonly isPlain: boolean;
   private readonly numbering: ICodeNumbering | null;
 
   // Plain rows show their text without its tokens, for a view whose lines aren't tokenized yet.
-  public constructor(document: TextDocument, cache: TokenCache | null, layers: IReadOnlyList<ICodeDecorations>, openFolds: ReadonlyMap<number, CodeFold>,
+  public constructor(document: TextDocument, cache: TokenCache | null, layers: IReadOnlyList<ICodeDecorations>, folds: ReadonlyMap<number, CodeFold>,
     wraps: LineWraps | null = null, isPlain: boolean = false) {
     this.document = document;
     this.cache = cache;
     this.layers = layers;
-    this.openFolds = openFolds;
+    this.folds = folds;
     this.wraps = wraps;
     this.isPlain = isPlain;
     this.numbering = layers.lastOrDefault(t => !Object.isNull(t.numbering))?.numbering ?? null;
@@ -69,7 +69,7 @@ export class RowBuilder {
     const segments: IReadOnlyList<LineSegment> = this.segmentsOf(text, this.cache, line);
 
     return RowBuilder.painted(line + 1, this.numbering?.numberOf(line) ?? null, text, segments, CodeRowKind.Line, line, found,
-      this.openFolds.get(line) ?? null, piece, line);
+      this.folds.get(line) ?? null, piece, line);
   }
 
   private blockRow(block: CodeBlock, index: number): CodeRow {
@@ -123,12 +123,13 @@ export class RowBuilder {
       marker = layer.markers.lastOrDefault(t => t.line === line) ?? marker;
     }
 
+    const hiding: CodeFold | null = piece.isLast && !Object.isNull(fold) && fold.collapsed ? fold : null;
     if (piece.isLast && piece.index === 0)
-      return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold, documentLine);
+      return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold, documentLine, hiding);
     const isFirst: boolean = piece.index === 0;
 
     return new CodeRow(isFirst ? number : null, isFirst ? otherNumber : null, text.slice(piece.start, piece.end), RowBuilder.within(segments, piece), kind, paints,
-      isFirst ? marker : RowBuilder.continued(marker), spans, null, isFirst ? fold : null, documentLine);
+      isFirst ? marker : RowBuilder.continued(marker), spans, null, isFirst ? fold : null, documentLine, hiding);
   }
 
   private static continued(marker: CodeGutterMarker | null): CodeGutterMarker | null {

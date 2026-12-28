@@ -61,7 +61,7 @@ export class CodeBlocks {
       const hidden: number = Math.min(fold.lineCount, lineCount - fold.startLine);
       if (hidden === 0 || fold.startLine < end)
         continue;
-      kept.push(new CodeBlock(fold.startLine, 1, hidden, null, fold));
+      kept.push(new CodeBlock(fold.startLine, fold.headed ? 0 : 1, hidden, null, fold));
       end = fold.startLine + hidden;
     }
 

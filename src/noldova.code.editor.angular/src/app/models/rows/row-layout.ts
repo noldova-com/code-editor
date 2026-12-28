@@ -43,7 +43,12 @@ export class RowLayout {
   public rowOfLine(line: number): number {
     const count: number = BinarySearchService.upperBound(this.lines, line);
 
-    return this.hidingAt(line, count) ? Required.at(this.starts, count - 1) : this.wrapped.rowOf(line) + Required.at(this.before, count);
+    if (!this.hidingAt(line, count))
+      return this.wrapped.rowOf(line) + Required.at(this.before, count);
+    const block: CodeBlock = Required.at(this.blocks, count - 1);
+
+    // A headed fold has no row of its own, so its lines stand on the one before them.
+    return block.length === 0 ? this.rowOfLine(block.line - 1) : Required.at(this.starts, count - 1);
   }
 
   public rowAt(row: number): LayoutRow {
