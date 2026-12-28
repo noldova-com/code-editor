@@ -27,7 +27,7 @@ describe("DiffEditorComponent without a background", () => {
   it.each([DiffLayout.SideBySide, DiffLayout.Inline])("lets what lies behind it show in both sides and their headers, and keeps the changes' colors (%s)", async layout => {
     const view: DiffFixture = await DiffFixture.renderAsync(BEFORE, AFTER, layout, null, undefined, { headers: true });
     const code: string = PageStyle.paintOf("var(--nol-code)", view.host);
-    const paints = (): readonly string[] => view.all(view.host, ".nol-code-editor-paint").map(t => getComputedStyle(t).backgroundColor);
+    const paints = (): readonly string[] => view.all(view.host, ".nol-code-editor-row > .nol-code-editor-paint").map(t => getComputedStyle(t).backgroundColor);
     const before: readonly string[] = grounds(view);
     const changes: readonly string[] = paints();
 
@@ -51,8 +51,10 @@ describe("DiffEditorComponent without a background", () => {
       await expect.poll(() => getComputedStyle(view.one(pane, ".nol-code-editor-content")).clipPath, { timeout: 10_000 }).toBe(clip);
     }
 
-    const blanks: readonly HTMLElement[] = view.all(view.pane(0), ".nol-code-editor-line-number.nol-code-editor-row-spacer");
+    const pane: DOMRect = view.one(view.pane(0), ".nol-code-editor-scroller").getBoundingClientRect();
+    const blanks: readonly HTMLElement[] = view.all(view.pane(0), ".nol-code-editor-row.nol-code-editor-row-spacer");
     expect(blanks.length).toBeGreaterThan(0);
-    expect(blanks.every(t => getComputedStyle(t).backgroundImage.startsWith("repeating-linear-gradient("))).toBe(true);
+    expect(blanks.every(t => getComputedStyle(t, "::before").backgroundImage.startsWith("repeating-linear-gradient("))).toBe(true);
+    expect(blanks.map(t => t.getBoundingClientRect()).every(t => t.left <= pane.left && t.right >= pane.right)).toBe(true);
   });
 });

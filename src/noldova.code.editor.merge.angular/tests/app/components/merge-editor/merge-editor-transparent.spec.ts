@@ -31,7 +31,7 @@ describe("MergeEditorComponent without a background", () => {
     const view: MergeFixture = await renderAsync();
     const code: string = PageStyle.paintOf("var(--nol-code)", view.host);
     const panel: string = PageStyle.paintOf("var(--nol-panel)", view.host);
-    const paints = (): readonly string[] => view.all(view.host, ".nol-code-editor-paint").map(t => groundOf(t));
+    const paints = (): readonly string[] => view.all(view.host, ".nol-code-editor-row > .nol-code-editor-paint").map(t => groundOf(t));
     const before: readonly string[] = [groundOf(view.host), groundOf(view.one(view.host, ".nol-merge-editor-bar"))];
     const conflicts: readonly string[] = paints();
 

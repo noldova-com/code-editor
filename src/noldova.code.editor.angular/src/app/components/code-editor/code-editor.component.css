@@ -352,13 +352,13 @@
 }
 
 :host(.nol-code-editor-transparent),
-:host(.nol-code-editor-transparent) .nol-code-editor-line-number:not(.nol-code-editor-row-fold) {
+:host(.nol-code-editor-transparent) .nol-code-editor-line-number {
   background-color: transparent;
 }
 
-/* The code ends at the gutter's edge here, and its stripes with it. */
-:host(.nol-code-editor-transparent) .nol-code-editor-line-number.nol-code-editor-row-spacer {
-  background-image: repeating-linear-gradient(-45deg, var(--nol-card-border) 0 var(--nol-border-width), transparent var(--nol-border-width) var(--nol-space-2));
+/* Each row is one box here, beneath its number and its code, so no seam shows between them. The strip stays unpainted. */
+:host(.nol-code-editor-transparent) .nol-code-editor-gutter-strip ~ .nol-code-editor-rows .nol-code-editor-paint {
+  inset-inline-start: calc(var(--nol-code-editor-sideways) + var(--nol-code-editor-strip-width));
 }
 
 .nol-code-editor-row-fold {
@@ -381,11 +381,6 @@
 
 @media (forced-colors: active) {
   .nol-code-editor-row.nol-code-editor-row-spacer::before {
-    background-image: repeating-linear-gradient(-45deg, GrayText 0 var(--nol-border-width), transparent var(--nol-border-width) var(--nol-space-2));
-    forced-color-adjust: none;
-  }
-
-  :host(.nol-code-editor-transparent) .nol-code-editor-line-number.nol-code-editor-row-spacer {
     background-image: repeating-linear-gradient(-45deg, GrayText 0 var(--nol-border-width), transparent var(--nol-border-width) var(--nol-space-2));
     forced-color-adjust: none;
   }

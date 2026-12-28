@@ -8,6 +8,7 @@
 
 import "@noldova/context.core";
 
+import { NgTemplateOutlet } from "@angular/common";
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
   type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
@@ -64,7 +65,7 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
 
 @Component({
   selector: "noldova-code-editor",
-  imports: [FindBarComponent, IconButtonComponent, TooltipDirective],
+  imports: [FindBarComponent, IconButtonComponent, NgTemplateOutlet, TooltipDirective],
   providers: [KeyScope],
   templateUrl: "./code-editor.component.html",
   styleUrl: "./code-editor.component.css",
@@ -264,6 +265,7 @@ export class CodeEditorComponent {
   protected readonly barShapes: Signal<readonly BarShape[]> = computed(() => this.barShapesOf());
   // Without a background of its own the gutter can't cover the code scrolled beneath it, so the code ends at the gutter's edge.
   protected readonly codeClip: Signal<string | null> = computed(() => this.transparent() && !this.textOnly() ? Resources.formatCodeClip(this.scrollLeft()) : null);
+  protected readonly sideways: Signal<number> = computed(() => Math.abs(this.scrollLeft()));
   protected readonly barLeft: Signal<number> = this.scrollLeft.asReadonly();
   protected readonly barWidth: Signal<number> = this.viewportWidth.asReadonly();
   protected readonly selectionShapes: Signal<readonly CodeShape[]> = computed(() => this.selectionShapesOf());

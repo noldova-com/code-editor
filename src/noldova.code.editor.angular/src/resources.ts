@@ -182,8 +182,8 @@ export class Resources {
   }
 
   // A view that runs from right to left scrolls to negative places, and its line numbers stand at the right.
-  public static formatCodeClip(scrollLeft: number): string {
-    return `inset(0 ${Math.max(0, -scrollLeft)}px 0 ${Math.max(0, scrollLeft)}px)`;
+  public static formatCodeClip(scrollLeft: number): string | null {
+    return scrollLeft === 0 ? null : `inset(0 ${Math.max(0, -scrollLeft)}px 0 ${Math.max(0, scrollLeft)}px)`;
   }
 
   public static rowClass(kind: CodeRowKind): string {

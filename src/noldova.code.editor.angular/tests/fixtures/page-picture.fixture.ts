@@ -23,8 +23,12 @@ export class PagePicture {
 
   /** The colors inside the element's box, a pixel in from its edges, row by row. */
   public colorsOf(element: HTMLElement): readonly string[] {
+    return this.colorsIn(element.getBoundingClientRect());
+  }
+
+  /** The colors inside a box of the page, a pixel in from its edges, row by row. */
+  public colorsIn({ left, right, top, bottom }: DOMRect): readonly string[] {
     const scale: number = this.width / this.box.width;
-    const { left, right, top, bottom } = element.getBoundingClientRect();
     const colors: string[] = [];
     for (let y: number = Math.ceil((Math.max(top, this.box.top) - this.box.top) * scale) + 1; y < Math.floor((Math.min(bottom, this.box.bottom) - this.box.top) * scale) - 1; y++)
       for (let x: number = Math.ceil((left - this.box.left) * scale) + 1; x < Math.floor((right - this.box.left) * scale) - 1; x++) {
