@@ -140,6 +140,9 @@ export class Resources {
   public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
   public static readonly wrapClass: string = "nol-code-editor-wrap";
   public static readonly wrapClassBinding: string = `[class.${Resources.wrapClass}]`;
+  public static readonly strongClass: string = "nol-code-editor-strong";
+  public static readonly strongClassBinding: string = `[class.${Resources.strongClass}]`;
+  public static readonly platformMac: string = "mac";
   public static readonly codeTextClass: string = "nol-code-text";
   public static readonly findBarClass: string = "nol-find-bar";
   public static readonly findCommand: string = "editor.action.find";

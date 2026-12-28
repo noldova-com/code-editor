@@ -18,6 +18,7 @@ import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.an
 
 import { Resources } from "../../../resources.ts";
 import { CodeRowKind } from "../../enums/code-row-kind.ts";
+import { CodeTextStrength } from "../../enums/code-text-strength.ts";
 import type { FoldShortcut } from "../../enums/fold-shortcut.ts";
 import type { ICodeDecorations } from "../../interfaces/i-code-decorations.ts";
 import { BarShape } from "../../models/shapes/bar-shape.ts";
@@ -71,7 +72,8 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
     "class": Resources.codeEditorClass,
     [Resources.focusedClassBinding]: "focused()",
     [Resources.textOnlyClassBinding]: "textOnly()",
-    [Resources.wrapClassBinding]: "wrap()"
+    [Resources.wrapClassBinding]: "wrap()",
+    [Resources.strongClassBinding]: "strong()"
   }
 })
 export class CodeEditorComponent {
@@ -98,6 +100,8 @@ export class CodeEditorComponent {
   private readonly pendingTasks: PendingTasks = inject(PendingTasks);
   private endColoring: (() => void) | null = null;
   protected readonly held: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly strong: Signal<boolean> = computed(() => this.textStrength() === CodeTextStrength.Strong &&
+    this.conditions.get(CoreConditions.platform.name) === Resources.platformMac);
   private readonly window: Window = Required.value(inject(DOCUMENT).defaultView);
   private holdTimer: number | null = null;
   private isHoldSpent: boolean = false;
@@ -144,6 +148,7 @@ export class CodeEditorComponent {
   public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly sidewaysRange: InputSignal<number> = input<number>(0);
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
+  public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
   public readonly leastRows: InputSignal<ReadonlyMap<number, number>> = input<ReadonlyMap<number, number>>(CodeBlocks.noRows);
   public readonly selectionsChange: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();
   public readonly selectionsFollow: OutputEmitterRef<IReadOnlyList<TextSelection>> = output<IReadOnlyList<TextSelection>>();

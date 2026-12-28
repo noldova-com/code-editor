@@ -8,6 +8,7 @@
 
 import type { InputSignal, OutputEmitterRef, Signal } from "@angular/core";
 import type { ILanguageDefinition } from "@noldova/code.editor";
+import type { CodeTextStrength } from "@noldova/code.editor.angular";
 import type { ConflictChoice, ConflictMarkersException, ConflictState } from "@noldova/code.editor.merge";
 import type { IReadOnlyList } from "@noldova/context.collections";
 
@@ -156,6 +157,11 @@ export declare class MergeEditorComponent {
    * conflict's base lines under a bar; false when not bound.
    */
   readonly showBase: InputSignal<boolean>;
+
+  /**
+   * How strong the code and line numbers of the sides and the result are drawn on macOS, changed at once; {@link CodeTextStrength.Thin} when not bound. Windows and Linux ignore it.
+   */
+  readonly textStrength: InputSignal<CodeTextStrength>;
 
   /**
    * Emits the result's version after every change to it: the

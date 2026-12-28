@@ -373,10 +373,10 @@
   position: relative;
 }
 
-/* The kit draws an app's text thinner on macOS; code this small reads better at its usual strength. */
-.nol-code-editor-line:not(.nol-code-editor-line-fold),
-.nol-code-editor-gutter-text,
-.nol-code-editor-composition {
+/* The kit draws an app's text thinner on macOS; strong text is drawn at its usual strength. */
+:host(.nol-code-editor-strong) .nol-code-editor-line:not(.nol-code-editor-line-fold),
+:host(.nol-code-editor-strong) .nol-code-editor-gutter-text,
+:host(.nol-code-editor-strong) .nol-code-editor-composition {
   -webkit-font-smoothing: auto;
 }
 

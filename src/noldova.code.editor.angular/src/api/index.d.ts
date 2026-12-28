@@ -1454,6 +1454,23 @@ export declare class CodeEditorRegistries {
 }
 
 /**
+ * Names how strong {@link CodeEditorComponent} draws its text on macOS,
+ * where the kit draws an app's text thinner than the system does; Windows
+ * and Linux draw both alike.
+ */
+export declare enum CodeTextStrength {
+  /**
+   * As thin as the rest of the app.
+   */
+  Thin = "Thin",
+  /**
+   * The code, the text being composed, and the gutter's numbers and signs
+   * at the system's usual strength.
+   */
+  Strong = "Strong"
+}
+
+/**
  * The `noldova-code-editor` component: the code view, which shows and edits
  * one {@link TextDocument}, drawing only the lines in view.
  *
@@ -1579,6 +1596,11 @@ export declare class CodeEditorComponent {
    * A line breaks after a space where it can. Its number, marker and buttons stay on its first row, its colors cover all of them, and Up, Down, Page Up and Page Down move by rows.
    */
   readonly wrap: InputSignal<boolean>;
+
+  /**
+   * How strong the code and its line numbers are drawn on macOS, changed at once; {@link CodeTextStrength.Thin} when not bound. Windows and Linux ignore it.
+   */
+  readonly textStrength: InputSignal<CodeTextStrength>;
 
   /**
    * How many rows a line takes at the least, by its index from 0; a line it doesn't name takes as many as its text needs. The rows past its text are blank, in the line's own colors.

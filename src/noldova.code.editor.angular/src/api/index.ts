@@ -25,6 +25,7 @@ export { CodePlace } from "../app/models/rows/code-place.ts";
 export { CodeRangeDecoration } from "../app/models/decorations/code-range-decoration.ts";
 export { CodeSpacer } from "../app/models/rows/code-spacer.ts";
 export { CodeTextComponent } from "../app/components/code-text/code-text.component.ts";
+export { CodeTextStrength } from "../app/enums/code-text-strength.ts";
 export type { ICodeDecorations } from "../app/interfaces/i-code-decorations.ts";
 export type { ICodeNumbering } from "../app/interfaces/i-code-numbering.ts";
 export { BackgroundJobFailedException } from "../app/exceptions/background-job-failed.exception.ts";

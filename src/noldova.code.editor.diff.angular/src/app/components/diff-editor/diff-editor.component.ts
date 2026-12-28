@@ -12,7 +12,7 @@ import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef,
   viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
-import { BackgroundTicker, type CodeBarActionEvent, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeGutterActionEvent, type CodeInsertedRows,
+import { BackgroundTicker, type CodeBarActionEvent, CodeEditorComponent, CodeEmbeddedLines, type CodeFold, type CodeGutterActionEvent, CodeTextStrength, type CodeInsertedRows,
   type CodePlace, ColoringScope, type ICodeDecorations, KeyScope,
   LanguageTokenizer } from "@noldova/code.editor.angular";
 import { DiffSide, type DocumentDiff, type LineChange } from "@noldova/code.editor.diff";
@@ -86,6 +86,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly barAction: OutputEmitterRef<DiffBarActionEvent> = output<DiffBarActionEvent>();
   public readonly actions: InputSignal<IDiffActions | null> = input<IDiffActions | null>(null);
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
+  public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
   public readonly headers: InputSignal<boolean> = input<boolean>(false);
   public readonly startPlace: InputSignal<DiffPlace | null> = input<DiffPlace | null>(null);
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();

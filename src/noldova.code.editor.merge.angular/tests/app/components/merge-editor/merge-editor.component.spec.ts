@@ -12,7 +12,7 @@ import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { BuiltInTokenTypes, CoreCommands, type IKeyBindingRule, type ILanguageDefinition, KeyBindingRule, TextDocument, TextPosition, TextSelection } from "@noldova/code.editor";
-import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries } from "@noldova/code.editor.angular";
+import { CodeEditorClasses, CodeEditorComponent, CodeEditorRegistries, CodeTextStrength } from "@noldova/code.editor.angular";
 import { ConflictChoice, ConflictState } from "@noldova/code.editor.merge";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
@@ -24,6 +24,7 @@ import { MergeBaseHost } from "../../../fixtures/merge-base-host.fixture.ts";
 import { MergeHeadsHost } from "../../../fixtures/merge-heads-host.fixture.ts";
 import { MergeFixture } from "../../../fixtures/merge.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
+import { PlatformFixture } from "../../../fixtures/platform.fixture.ts";
 import { SlowLanguage } from "../../../fixtures/slow-language.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 
@@ -789,8 +790,30 @@ describe("MergeEditorComponent", () => {
     expect(seen.at(-1)).toEqual(["colored next", "colored next", "colored next", "colored next"]);
   });
 
-  it("draws the code and numbers of the sides and the result at their usual strength, and the bars, buttons and summary as the kit does", async () => {
+  it.each<[string, string | null, string | null]>([["with both sides", "a\nX\nc\n", "a\nY\nc\n"], ["without ours", null, "a\nY\nc\n"], ["without theirs", "a\nX\nc\n", null]])(
+    "draws every line as the kit does until its owner asks for strong text, and changes at once while it is open, %s", async (_case, ours, theirs) => {
+      PlatformFixture.use("mac");
+      const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", ours, theirs);
+      view.fixture.componentRef.setInput("showBase", true);
+      await view.fixture.whenStable();
+      await DomWait.untilAsync("the lines render", () => view.all(view.host, "noldova-code-editor").every(t => view.all(t, ".nol-code-editor-line").length > 0));
+      const drawn = (): readonly string[] =>
+        [...new Set(view.all(view.host, ".nol-code-editor-line, .nol-code-editor-number").map(t => getComputedStyle(t).getPropertyValue("-webkit-font-smoothing")))];
+      expect(drawn()).toEqual(["antialiased"]);
+
+      for (const [strength, smoothing] of [[CodeTextStrength.Strong, "auto"], [CodeTextStrength.Thin, "antialiased"]]) {
+        view.fixture.componentRef.setInput("textStrength", strength);
+        await view.fixture.whenStable();
+
+        expect(drawn()).toEqual([smoothing]);
+      }
+    });
+
+  it("draws strong code and numbers of the sides and the result at their usual strength on macOS, and the bars, buttons and summary as the kit does", async () => {
+    PlatformFixture.use("mac");
     const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
+    view.fixture.componentRef.setInput("textStrength", CodeTextStrength.Strong);
+    await view.fixture.whenStable();
     await MergeFixture.linesAsync(view, view.result);
     const smoothingOf = (inside: HTMLElement, selector: string): readonly string[] =>
       [...new Set(view.all(inside, selector).map(t => getComputedStyle(t).getPropertyValue("-webkit-font-smoothing")))];
