@@ -9,11 +9,14 @@
 import "@noldova/context.core";
 
 import { List } from "@noldova/context.collections";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { page } from "vitest/browser";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
+import type { CodeGutterMarker } from "../../../../src/app/models/decorations/code-gutter-marker.ts";
 import { CodeLineDecoration } from "../../../../src/app/models/decorations/code-line-decoration.ts";
+import type { CodeRangeDecoration } from "../../../../src/app/models/decorations/code-range-decoration.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
+import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { DecoratedFixture } from "../../../fixtures/decorated.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { PagePicture } from "../../../fixtures/page-picture.fixture.ts";
@@ -35,7 +38,6 @@ describe("CodeEditorComponent's rows without a background", () => {
   };
 
   it.each(["ltr", "rtl"])("draws a changed line in one color across the edge of its line number, at each zoom and number of digits, scrolled sideways or not (%s)", async direction => {
-    await page.viewport(1280, 900);
     const wall: HTMLElement = document.body.appendChild(document.createElement("div"));
     onTestFinished(() => wall.remove());
     wall.style.cssText = `display: flex; flex-wrap: wrap; width: 1200px; background-color: ${BEHIND}`;
@@ -89,6 +91,28 @@ describe("CodeEditorComponent's rows without a background", () => {
     view.one(view.host, ".nol-code-editor-scroller").scrollLeft = direction === "rtl" ? -50 : 50;
 
     expect(before).toBe(0);
-    await expect.poll(() => [Math.abs(view.one(view.host, ".nol-code-editor-scroller").scrollLeft), gap()], { timeout: 10_000 }).toEqual([50, 0]);
+    await vi.waitFor(() => expect([Math.abs(view.one(view.host, ".nol-code-editor-scroller").scrollLeft), gap()]).toEqual([50, 0]), { timeout: 10_000 });
+  });
+
+  it("keeps each row's color and stripes level with the text of a text-only view with a block inset, with and without a background", async () => {
+    const text: string = Array.from({ length: 4 }, (_, i) => `line ${i}`).join("\n");
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync(text, [
+      new CodeDecorations(new List<CodeLineDecoration>([new CodeLineDecoration(0, 2, TINT)]), new List<CodeRangeDecoration>(), new List<CodeGutterMarker>(),
+        new List<CodeInsertedRows>([new CodeSpacer(2, 1)]))
+    ], [], new Map<string, string>([["--nol-code-editor-block-inset", "8px"]]));
+    view.fixture.componentRef.setInput("textOnly", true);
+    await view.fixture.whenStable();
+    const topOf = (element: HTMLElement): number => PageStyle.rem(element.getBoundingClientRect().top - view.one(view.host, ".nol-code-editor-sizer").getBoundingClientRect().top);
+    const tops = (): readonly (readonly number[])[] => [view.all(".nol-code-editor-row").map(topOf), view.all(".nol-code-editor-line").map(topOf),
+      view.all(".nol-code-editor-row > .nol-code-editor-paint").map(topOf)];
+
+    const before: readonly (readonly number[])[] = tops();
+    view.fixture.componentRef.setInput("transparent", true);
+    await view.fixture.whenStable();
+
+    expect([before[0]?.length, before[0]?.[0]]).toEqual([5, 0.5]);
+    expect(before[1]).toEqual(before[0]);
+    expect(before[2]).toEqual(before[0]?.slice(0, 2));
+    expect(tops()).toEqual(before);
   });
 });

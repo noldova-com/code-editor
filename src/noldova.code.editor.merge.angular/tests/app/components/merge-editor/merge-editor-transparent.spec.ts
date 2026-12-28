@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MergeFixture } from "../../../fixtures/merge.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
@@ -66,6 +66,6 @@ describe("MergeEditorComponent without a background", () => {
       view.one(pane, ".nol-code-editor-scroller").scrollLeft = direction === "rtl" ? -100 : 100;
 
     const clip: string = direction === "rtl" ? "inset(0px 100px 0px 0px)" : "inset(0px 0px 0px 100px)";
-    await expect.poll(() => panes.map(t => getComputedStyle(view.one(t, ".nol-code-editor-content")).clipPath), { timeout: 10_000 }).toEqual([clip, clip, clip]);
+    await vi.waitFor(() => expect(panes.map(t => getComputedStyle(view.one(t, ".nol-code-editor-content")).clipPath)).toEqual([clip, clip, clip]), { timeout: 10_000 });
   });
 });

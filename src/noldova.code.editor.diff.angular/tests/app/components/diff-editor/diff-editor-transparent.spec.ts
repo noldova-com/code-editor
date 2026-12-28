@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
@@ -48,7 +48,7 @@ describe("DiffEditorComponent without a background", () => {
     const clip: string = direction === "rtl" ? "inset(0px 100px 0px 0px)" : "inset(0px 0px 0px 100px)";
     for (const pane of [view.pane(0), view.pane(1)]) {
       view.one(pane, ".nol-code-editor-scroller").scrollLeft = direction === "rtl" ? -100 : 100;
-      await expect.poll(() => getComputedStyle(view.one(pane, ".nol-code-editor-content")).clipPath, { timeout: 10_000 }).toBe(clip);
+      await vi.waitFor(() => expect(getComputedStyle(view.one(pane, ".nol-code-editor-content")).clipPath).toBe(clip), { timeout: 10_000 });
     }
 
     const pane: DOMRect = view.one(view.pane(0), ".nol-code-editor-scroller").getBoundingClientRect();

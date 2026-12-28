@@ -263,8 +263,9 @@ export class CodeEditorComponent {
   private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
   protected readonly changeShapes: Signal<readonly ChangeShape[]> = computed(() => this.changeShapesOf());
   protected readonly barShapes: Signal<readonly BarShape[]> = computed(() => this.barShapesOf());
-  // Without a background of its own the gutter can't cover the code scrolled beneath it, so the code ends at the gutter's edge.
-  protected readonly codeClip: Signal<string | null> = computed(() => this.transparent() && !this.textOnly() ? Resources.formatCodeClip(this.scrollLeft()) : null);
+  // Without a background of its own the gutter can't cover the code scrolled beneath it, so the code ends at the gutter's edge, and each row's colors are one box beneath both.
+  protected readonly spansGutter: Signal<boolean> = computed(() => this.transparent() && !this.textOnly());
+  protected readonly codeClip: Signal<string | null> = computed(() => this.spansGutter() ? Resources.formatCodeClip(this.scrollLeft()) : null);
   protected readonly sideways: Signal<number> = computed(() => Math.abs(this.scrollLeft()));
   protected readonly barLeft: Signal<number> = this.scrollLeft.asReadonly();
   protected readonly barWidth: Signal<number> = this.viewportWidth.asReadonly();
