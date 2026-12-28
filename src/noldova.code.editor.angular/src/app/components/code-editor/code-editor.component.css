@@ -50,6 +50,11 @@
   min-width: calc(100% + var(--nol-code-editor-reach, 0px));
 }
 
+/* At least as tall as the view, so the gutter goes down to its end past a short text's last line. */
+:host(:not(.nol-code-editor-text-only)) .nol-code-editor-sizer {
+  min-height: 100%;
+}
+
 /* Unseen while its first lines get their colors, yet laid out and able to hold the focus. */
 .nol-code-editor-held {
   opacity: 0;
@@ -76,6 +81,13 @@
   color: var(--nol-text-muted);
   text-align: end;
   user-select: none;
+  cursor: default;
+}
+
+/* A drag that began in the code keeps the text pointer while it crosses the gutter. */
+:host(.nol-code-editor-dragging) .nol-code-editor-gutter,
+:host(.nol-code-editor-dragging) .nol-code-editor-gutter * {
+  cursor: text;
 }
 
 .nol-code-editor-gutter-strip {
