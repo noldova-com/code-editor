@@ -843,4 +843,12 @@ describe("MergeEditorComponent", () => {
     await view.stableAsync();
     expect([view.editor.result(), view.editor.unresolvedCount(), view.editor.dirty()]).toEqual(["a\nb\nc\n", 1, false]);
   });
+
+  it("shows the arrow over the line numbers of the sides and the result, and the text pointer over their code", async () => {
+    const view: MergeFixture = await MergeFixture.renderAsync("a\nb\nc\n", "a\nX\nc\n", "a\nY\nc\n");
+    await MergeFixture.linesAsync(view, view.result);
+
+    for (const pane of [view.side(0), view.side(1), view.result])
+      expect([".nol-code-editor-number", ".nol-code-editor-line"].map(t => [...new Set(view.all(pane, t).map(u => getComputedStyle(u).cursor))])).toEqual([["default"], ["text"]]);
+  });
 });

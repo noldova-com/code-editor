@@ -424,6 +424,10 @@ export declare class CodeTextComponent {
    */
   readonly language: InputSignal<string | ILanguageDefinition | null>;
 
+  /**
+   * How strong the code is drawn on macOS, changed at once; {@link CodeTextStrength.Thin} when not bound. Windows and Linux ignore it.
+   */
+  readonly textStrength: InputSignal<CodeTextStrength>;
 }
 
 /**
@@ -1454,7 +1458,7 @@ export declare class CodeEditorRegistries {
 }
 
 /**
- * Names how strong {@link CodeEditorComponent} draws its text on macOS,
+ * Names how strong {@link CodeEditorComponent} and {@link CodeTextComponent} draw their text on macOS,
  * where the kit draws an app's text thinner than the system does; Windows
  * and Linux draw both alike.
  */

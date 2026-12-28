@@ -10,6 +10,7 @@ import { Component, computed, inject, input, type InputSignal, type Signal } fro
 import { type EditorRegistries, type ILanguageDefinition, TextDocument, UndoHistory } from "@noldova/code.editor";
 
 import { Resources } from "../../../resources.ts";
+import { CodeTextStrength } from "../../enums/code-text-strength.ts";
 import { CodeEditorRegistries } from "../../services/code-editor-registries.ts";
 import { CodeEditorComponent } from "../code-editor/code-editor.component.ts";
 
@@ -25,6 +26,7 @@ import { CodeEditorComponent } from "../code-editor/code-editor.component.ts";
 export class CodeTextComponent {
   public readonly text: InputSignal<string> = input.required<string>();
   public readonly language: InputSignal<string | ILanguageDefinition | null> = input<string | ILanguageDefinition | null>(null);
+  public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
 
   protected readonly document: Signal<TextDocument> = computed(() => {
     const text: string = this.text();
