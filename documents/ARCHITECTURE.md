@@ -166,6 +166,11 @@ The code view's owner draws on it through a public API of marks over its lines a
 - Each decoration is a class whose later fields come as optional constructor parameters at the end, so an addition never breaks an owner, and colors are CSS values, so they reach the view's emulated styles.
   In 0.0.x a decoration's positions are its owner's to move after an edit, as the diff and merge views do by building their layers again.
 - The code view's element takes seven public custom properties, each with the kit's value when unset: `--nol-code-editor-font-size`, `--nol-code-editor-line-height`, `--nol-code-editor-gutter-width`, `--nol-code-editor-gutter-end`, `--nol-code-editor-signs` and `--nol-code-editor-inset`, which the merge view sets on its panes, and `--nol-code-editor-block-inset`, which only a text-only view reads: "takes its font size, line height, gutter width and end, signs and text inset from the public custom properties on its element".
+- `transparent`, off by default, on the code, diff and merge views, is for a view that fills a whole view of an app: it paints no `--nol-code` on its area, its line numbers, its headers and the merge view's bar, so what lies behind it shows, solid or see-through.
+  An editor in a card or a chat leaves it off and keeps the code color. The app decides, since these packages know no window.
+  Changed lines, folded rows, bars with actions, the find bar and the merge view's `panels` keep their own colors.
+  Without a ground the line numbers can't cover the code scrolled sideways beneath them, so the code's box is clipped by the scrolled distance, at the edge where the numbers stand, left or right by the writing direction: "shows what lies behind it, and never the code scrolled sideways beneath its line numbers".
+  A row's colors and stripes are then one box beneath its number and its code, outside that clip, so no seam shows where the two meet: "draws a changed line in one color across the edge of its line number".
 
 ## The text view
 

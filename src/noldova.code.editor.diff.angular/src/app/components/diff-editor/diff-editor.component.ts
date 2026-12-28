@@ -47,7 +47,8 @@ import { DiffEditorSettings } from "../../services/diff-editor-settings.ts";
   styleUrl: "./diff-editor.component.css",
   host: {
     "class": Resources.hostClass,
-    [Resources.inlineClassBinding]: "onePane()"
+    [Resources.inlineClassBinding]: "onePane()",
+    [Resources.transparentClassBinding]: "transparent()"
   }
 })
 export class DiffEditorComponent implements IDiffNavigator {
@@ -88,6 +89,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
   public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
   public readonly headers: InputSignal<boolean> = input<boolean>(false);
+  public readonly transparent: InputSignal<boolean> = input<boolean>(false);
   public readonly startPlace: InputSignal<DiffPlace | null> = input<DiffPlace | null>(null);
   public readonly action: OutputEmitterRef<DiffActionEvent> = output<DiffActionEvent>();
   public readonly keySequencePending: OutputEmitterRef<string | null> = output<string | null>();

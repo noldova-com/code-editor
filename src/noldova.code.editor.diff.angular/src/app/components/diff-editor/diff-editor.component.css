@@ -24,6 +24,10 @@
   background-color: var(--nol-code);
 }
 
+:host(.nol-diff-editor-transparent) {
+  background-color: transparent;
+}
+
 .nol-diff-editor-pane {
   grid-row: 3;
 }

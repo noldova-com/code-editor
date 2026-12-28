@@ -31,7 +31,8 @@ import { MergeOpening } from "../../models/merge-opening.ts";
   styleUrl: "./merge-editor.component.css",
   host: {
     "class": Resources.mergeEditorClass,
-    [Resources.panelsClassBinding]: "panels()"
+    [Resources.panelsClassBinding]: "panels()",
+    [Resources.transparentClassBinding]: "transparent()"
   }
 })
 export class MergeEditorComponent {
@@ -56,6 +57,7 @@ export class MergeEditorComponent {
   public readonly readOnly: InputSignal<boolean> = input<boolean>(false);
   public readonly toolbar: InputSignal<boolean> = input<boolean>(true);
   public readonly panels: InputSignal<boolean> = input<boolean>(false);
+  public readonly transparent: InputSignal<boolean> = input<boolean>(false);
   public readonly showBase: InputSignal<boolean> = input<boolean>(false);
   public readonly textStrength: InputSignal<CodeTextStrength> = input<CodeTextStrength>(CodeTextStrength.Thin);
   public readonly resultChange: OutputEmitterRef<number> = output<number>();

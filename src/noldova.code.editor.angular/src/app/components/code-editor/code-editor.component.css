@@ -351,6 +351,16 @@
   content: "";
 }
 
+:host(.nol-code-editor-transparent),
+:host(.nol-code-editor-transparent) .nol-code-editor-line-number {
+  background-color: transparent;
+}
+
+/* Each row is one box here, beneath its number and its code, so no seam shows between them. The strip stays unpainted. */
+:host(.nol-code-editor-transparent) .nol-code-editor-gutter-strip ~ .nol-code-editor-rows .nol-code-editor-paint {
+  inset-inline-start: calc(var(--nol-code-editor-sideways) + var(--nol-code-editor-strip-width));
+}
+
 .nol-code-editor-row-fold {
   background-color: var(--nol-code-header);
 }

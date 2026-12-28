@@ -141,6 +141,8 @@ export class Resources {
   public static readonly gutterSelector: string = ".nol-code-editor-gutter";
   public static readonly textOnlyClass: string = "nol-code-editor-text-only";
   public static readonly textOnlyClassBinding: string = `[class.${Resources.textOnlyClass}]`;
+  public static readonly transparentClass: string = "nol-code-editor-transparent";
+  public static readonly transparentClassBinding: string = `[class.${Resources.transparentClass}]`;
   public static readonly wrapClass: string = "nol-code-editor-wrap";
   public static readonly wrapClassBinding: string = `[class.${Resources.wrapClass}]`;
   public static readonly strongClass: string = "nol-code-editor-strong";
@@ -177,6 +179,11 @@ export class Resources {
 
   public static formatClassList(classes: IReadOnlyList<string>): string {
     return classes.aggregate(Resources.empty, (total, t) => total === Resources.empty ? t : `${total}${Resources.space}${t}`);
+  }
+
+  // A view that runs from right to left scrolls to negative places, and its line numbers stand at the right.
+  public static formatCodeClip(scrollLeft: number): string | null {
+    return scrollLeft === 0 ? null : `inset(0 ${Math.max(0, -scrollLeft)}px 0 ${Math.max(0, scrollLeft)}px)`;
   }
 
   public static rowClass(kind: CodeRowKind): string {

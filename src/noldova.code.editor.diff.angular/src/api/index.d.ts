@@ -677,6 +677,12 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   readonly headers: InputSignal<boolean>;
 
   /**
+   * Whether the view, its headers and both sides paint no background, so what lies behind them shows, as for a comparison that fills a whole view of an app;
+   * false when not bound, and then they paint `--nol-code`. The colors of the changes stay.
+   */
+  readonly transparent: InputSignal<boolean>;
+
+  /**
    * Whether long lines wrap at each side's width instead of scrolling sideways; false when not bound.
    * Side by side, each pair of lines takes the rows of its taller side, so the two sides stay level.
    */

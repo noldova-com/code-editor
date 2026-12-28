@@ -1583,6 +1583,12 @@ export declare class CodeEditorComponent {
   readonly textOnly: InputSignal<boolean>;
 
   /**
+   * Whether the view paints no background, so what lies behind it shows, as for an editor that fills a whole view of an app; false when not bound,
+   * and then the view paints `--nol-code`. Code scrolled sideways ends at the edge of the line numbers. Changed lines, folded rows, bars and the find bar keep their colors.
+   */
+  readonly transparent: InputSignal<boolean>;
+
+  /**
    * Whether the gutter starts with an action strip, 3.25rem wide on every row,
    * showing each marker's {@link CodeGutterMarker.actions} as icon buttons on
    * its line; false when not bound.

@@ -11,19 +11,19 @@ LICENSE file in the root directory of this source tree.
   <div class="nol-merge-editor-sides">
     <div class="nol-merge-editor-side">
       <ng-content select="[nolMergeOursHead]" />
-      <noldova-code-editor class="nol-merge-editor-pane" [document]="oursDocument()" [history]="oursHistory()" [language]="language()" [textStrength]="textStrength()" [label]="oursLabel()"
+      <noldova-code-editor class="nol-merge-editor-pane" [document]="oursDocument()" [history]="oursHistory()" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()" [label]="oursLabel()"
         [readOnly]="true" [decorations]="oursDecorations()" (barAction)="onSideAction($event, choices.Ours)" />
     </div>
     @if (showBase()) {
       <div class="nol-merge-editor-side nol-merge-editor-base">
         <ng-content select="[nolMergeBaseHead]" />
-        <noldova-code-editor class="nol-merge-editor-pane" [document]="baseDocument()" [history]="baseHistory()" [language]="language()" [textStrength]="textStrength()" [label]="resources.baseLabel"
+        <noldova-code-editor class="nol-merge-editor-pane" [document]="baseDocument()" [history]="baseHistory()" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()" [label]="resources.baseLabel"
           [readOnly]="true" [decorations]="baseDecorations()" />
       </div>
     }
     <div class="nol-merge-editor-side">
       <ng-content select="[nolMergeTheirsHead]" />
-      <noldova-code-editor class="nol-merge-editor-pane" [document]="theirsDocument()" [history]="theirsHistory()" [language]="language()" [textStrength]="textStrength()" [label]="theirsLabel()"
+      <noldova-code-editor class="nol-merge-editor-pane" [document]="theirsDocument()" [history]="theirsHistory()" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()" [label]="theirsLabel()"
         [readOnly]="true" [decorations]="theirsDecorations()" (barAction)="onSideAction($event, choices.Theirs)" />
     </div>
   </div>
@@ -41,17 +41,17 @@ LICENSE file in the root directory of this source tree.
   }
   <div class="nol-merge-editor-output">
     <ng-content select="[nolMergeResultHead]" />
-    <noldova-code-editor #result class="nol-merge-editor-result" [document]="merge.document" [history]="merge.history" [language]="language()" [textStrength]="textStrength()"
+    <noldova-code-editor #result class="nol-merge-editor-result" [document]="merge.document" [history]="merge.history" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()"
       [label]="resources.resultLabel" [readOnly]="readOnly()" [decorations]="resultDecorations()" (selectionsChange)="onSelections(merge, $event)"
       (barAction)="onResultAction(merge, $event)" />
   </div>
 } @else {
   <p class="nol-merge-editor-note" role="note">{{ deletedNote() }}</p>
   @if (survivorIsOurs()) {
-    <noldova-code-editor class="nol-merge-editor-result" [document]="oursDocument()" [history]="oursHistory()" [language]="language()" [textStrength]="textStrength()" [label]="oursLabel()"
+    <noldova-code-editor class="nol-merge-editor-result" [document]="oursDocument()" [history]="oursHistory()" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()" [label]="oursLabel()"
       [readOnly]="true" />
   } @else {
-    <noldova-code-editor class="nol-merge-editor-result" [document]="theirsDocument()" [history]="theirsHistory()" [language]="language()" [textStrength]="textStrength()"
+    <noldova-code-editor class="nol-merge-editor-result" [document]="theirsDocument()" [history]="theirsHistory()" [language]="language()" [transparent]="transparent()" [textStrength]="textStrength()"
       [label]="theirsLabel()" [readOnly]="true" />
   }
 }
