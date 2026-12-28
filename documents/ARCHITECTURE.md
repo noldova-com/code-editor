@@ -118,6 +118,14 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   They move with every change of the document, also one made from outside the view, such as a side taken in a merge, so they stay at their text; the view tells its owner of that apart from what is done in the view, so a diff keeps its current change on the side the person used last.
 - For screen readers, the textarea holds the caret's line and the lines around it, with the selection mirrored into it, so a screen reader reads the line, the character and the selection as it would in a native field; the view is a `textbox` with `aria-multiline`, named by its owner, and announces a jump to another line by reading the line.
 - Keyboard: every key runs a command through the key bindings, below: the platform's text-field keys, with Home and End to the line's ends everywhere and Ctrl with them to the document's ends on Windows and Linux only, Ctrl or Cmd with Z, Y and Shift+Z for undo and redo, Tab and Shift+Tab indent and outdent when the owner allows it and otherwise move the focus, and Escape leaves a multiple selection or search.
+  These keys scroll the view, by rows, and move neither the caret nor the selection, also when the caret leaves the view; typing brings it back:
+
+  | Command | Windows and Linux | Mac |
+  | --- | --- | --- |
+  | `editor.scrollLineUp`, `editor.scrollLineDown` | Ctrl+Up, Ctrl+Down | Ctrl+PageUp, Ctrl+PageDown |
+  | `editor.scrollPageUp`, `editor.scrollPageDown` | Alt+PageUp, Alt+PageDown | Cmd+PageUp, Cmd+PageDown |
+
+  A page is the whole rows the view shows; the diff view's two sides scroll together, and a merge view's panes each on their own, as with the wheel.
 - Search finds text or a regular expression, with case and whole-word options, through the core's incremental search, highlights every match in view, and moves between matches; replace is part of it.
   The code view's find bar opens with Ctrl+F, or Cmd+F on Mac, seeded with the selected text, and with its replace row on Ctrl+H, or Cmd+Alt+F on Mac, unless the view is read-only; Enter and Shift+Enter move to the next and previous match, Escape on any of its controls closes it and gives the focus back, and a replace or a replace-all is one undo step.
   The bar is one row of a fixed width, so nothing in it moves while the number of matches changes; in a narrow view the find field gets shorter first, down to 6.5rem, and then the number, which shows whole in a tooltip once it is cut off.

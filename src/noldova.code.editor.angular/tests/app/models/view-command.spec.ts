@@ -23,7 +23,7 @@ describe("ViewCommand", () => {
     const command: ViewCommand = new ViewCommand("test.open", t => opened.push(t));
 
     expect(command.run(context)).toBe(false);
-    const view: CodeEditorView = new CodeEditorView(() => undefined, () => undefined, () => undefined);
+    const view: CodeEditorView = new CodeEditorView(() => undefined, () => undefined, () => undefined, () => undefined);
     using _provided = features.provide(CodeEditorFeatures.view, view);
     expect([command.run(context), opened]).toEqual([true, [view]]);
   });

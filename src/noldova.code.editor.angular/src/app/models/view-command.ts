@@ -15,9 +15,9 @@ import { CodeEditorFeatures } from "../services/code-editor-features.ts";
 
 export class ViewCommand implements ICommand {
   public readonly id: string;
-  private readonly action: (view: ICodeEditorView) => void;
+  private readonly action: (view: ICodeEditorView, context: CommandContext) => void;
 
-  public constructor(id: string, action: (view: ICodeEditorView) => void) {
+  public constructor(id: string, action: (view: ICodeEditorView, context: CommandContext) => void) {
     this.id = id;
     this.action = action;
   }
@@ -26,7 +26,7 @@ export class ViewCommand implements ICommand {
     const view: ICodeEditorView | null = context.feature(CodeEditorFeatures.view);
     if (Object.isNull(view))
       return false;
-    this.action(view);
+    this.action(view, context);
 
     return true;
   }

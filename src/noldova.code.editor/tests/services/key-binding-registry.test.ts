@@ -34,7 +34,7 @@ export class KeyBindingRegistryTests {
     const expected: readonly string[] = [
       CoreCommands.cursorLeft.id, CoreCommands.cursorLeft.select.id, CoreCommands.cursorWordLeft.id, NONE, NONE,
       CoreCommands.cursorRight.id, CoreCommands.cursorWordRight.id, NONE, NONE,
-      CoreCommands.cursorUp.id, CoreCommands.cursorTop.id, NONE, CoreCommands.cursorDown.id, CoreCommands.cursorBottom.id, NONE,
+      CoreCommands.cursorUp.id, NONE, NONE, CoreCommands.cursorDown.id, NONE, NONE,
       CoreCommands.cursorPageUp.id, CoreCommands.cursorPageDown.select.id, CoreCommands.cursorHome.id, CoreCommands.cursorTop.id, CoreCommands.cursorEnd.id, CoreCommands.cursorBottom.select.id,
       CoreCommands.deleteLeft.id, CoreCommands.deleteLeft.id, CoreCommands.deleteWordLeft.id, NONE, CoreCommands.deleteRight.id, CoreCommands.deleteWordRight.id, NONE,
       CoreCommands.newLine.id, CoreCommands.newLine.id, CoreCommands.indent.id, CoreCommands.outdent.id, CoreCommands.cancelSelection.id,

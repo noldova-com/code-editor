@@ -20,9 +20,14 @@ export class CodeEditorContribution implements IEditorContribution {
   public static readonly closeFind: ICommand = new ViewCommand(Resources.closeFindCommand, t => t.closeSearch());
   public static readonly fold: ICommand = new ViewCommand(Resources.foldCommand, t => t.toggleFold(FoldShortcut.Fold));
   public static readonly unfold: ICommand = new ViewCommand(Resources.unfoldCommand, t => t.toggleFold(FoldShortcut.Unfold));
+  public static readonly scrollLineUp: ICommand = new ViewCommand(Resources.scrollLineUpCommand, t => t.scrollRows(-1));
+  public static readonly scrollLineDown: ICommand = new ViewCommand(Resources.scrollLineDownCommand, t => t.scrollRows(1));
+  public static readonly scrollPageUp: ICommand = new ViewCommand(Resources.scrollPageUpCommand, (t, context) => t.scrollRows(-Math.max(1, context.pageLines)));
+  public static readonly scrollPageDown: ICommand = new ViewCommand(Resources.scrollPageDownCommand, (t, context) => t.scrollRows(Math.max(1, context.pageLines)));
 
   public static readonly commands: readonly ICommand[] = [
-    CodeEditorContribution.find, CodeEditorContribution.replace, CodeEditorContribution.closeFind, CodeEditorContribution.fold, CodeEditorContribution.unfold
+    CodeEditorContribution.find, CodeEditorContribution.replace, CodeEditorContribution.closeFind, CodeEditorContribution.fold, CodeEditorContribution.unfold,
+    CodeEditorContribution.scrollLineUp, CodeEditorContribution.scrollLineDown, CodeEditorContribution.scrollPageUp, CodeEditorContribution.scrollPageDown
   ];
 
   public static readonly keyBindings: IReadOnlyList<IKeyBindingRule> = new List<IKeyBindingRule>([
@@ -34,7 +39,15 @@ export class CodeEditorContribution implements IEditorContribution {
     new KeyBindingRule(CodeEditorContribution.fold.id, Resources.foldKeys, CoreConditions.offMac),
     new KeyBindingRule(CodeEditorContribution.fold.id, Resources.foldMacKeys, CoreConditions.onMac),
     new KeyBindingRule(CodeEditorContribution.unfold.id, Resources.unfoldKeys, CoreConditions.offMac),
-    new KeyBindingRule(CodeEditorContribution.unfold.id, Resources.unfoldMacKeys, CoreConditions.onMac)
+    new KeyBindingRule(CodeEditorContribution.unfold.id, Resources.unfoldMacKeys, CoreConditions.onMac),
+    new KeyBindingRule(CodeEditorContribution.scrollLineUp.id, Resources.scrollLineUpKeys, CoreConditions.offMac),
+    new KeyBindingRule(CodeEditorContribution.scrollLineUp.id, Resources.scrollLineUpMacKeys, CoreConditions.onMac),
+    new KeyBindingRule(CodeEditorContribution.scrollLineDown.id, Resources.scrollLineDownKeys, CoreConditions.offMac),
+    new KeyBindingRule(CodeEditorContribution.scrollLineDown.id, Resources.scrollLineDownMacKeys, CoreConditions.onMac),
+    new KeyBindingRule(CodeEditorContribution.scrollPageUp.id, Resources.scrollPageUpKeys, CoreConditions.offMac),
+    new KeyBindingRule(CodeEditorContribution.scrollPageUp.id, Resources.scrollPageUpMacKeys, CoreConditions.onMac),
+    new KeyBindingRule(CodeEditorContribution.scrollPageDown.id, Resources.scrollPageDownKeys, CoreConditions.offMac),
+    new KeyBindingRule(CodeEditorContribution.scrollPageDown.id, Resources.scrollPageDownMacKeys, CoreConditions.onMac)
   ]);
 
   public readonly id: string = Resources.viewContribution;

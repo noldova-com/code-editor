@@ -248,9 +248,7 @@ export class Resources {
   public static readonly cmdRightKey: string = "cmd+right";
   public static readonly upKey: string = "up";
   public static readonly downKey: string = "down";
-  public static readonly ctrlUpKey: string = "ctrl+up";
   public static readonly cmdUpKey: string = "cmd+up";
-  public static readonly ctrlDownKey: string = "ctrl+down";
   public static readonly cmdDownKey: string = "cmd+down";
   public static readonly pageUpKey: string = "pageup";
   public static readonly pageDownKey: string = "pagedown";

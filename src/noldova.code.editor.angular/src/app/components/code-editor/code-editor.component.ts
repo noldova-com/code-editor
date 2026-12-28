@@ -94,7 +94,7 @@ export class CodeEditorComponent {
   private readonly registries: EditorRegistries = new EditorRegistries(inject(CodeEditorRegistries).registries);
   private readonly conditions: ConditionValues = new ConditionValues(this.registries.conditions);
   protected readonly tokenTypes: TokenTypeRegistry = this.registries.tokenTypes;
-  private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
+  private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t), t => this.scrollRows(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly colors: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
   private readonly prepared: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
@@ -989,6 +989,12 @@ export class CodeEditorComponent {
       scroller.scrollLeft = caret.left;
     else if (start + caret.left + measure.spaceWidth > scroller.scrollLeft + scroller.clientWidth)
       scroller.scrollLeft = start + caret.left + measure.spaceWidth - scroller.clientWidth;
+  }
+
+  private scrollRows(rows: number): void {
+    if (this.hasScrolled())
+      this.onScroll();
+    this.scrollTo(this.top() + rows * this.lineHeight());
   }
 
   private syncInput(): void {

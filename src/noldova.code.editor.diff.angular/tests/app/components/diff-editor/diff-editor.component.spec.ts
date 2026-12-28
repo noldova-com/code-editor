@@ -45,6 +45,7 @@ import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RemovedChainTokenizer } from "../../../fixtures/removed-chain-tokenizer.fixture.ts";
+import { ScrollKeys } from "../../../fixtures/scroll-keys.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
@@ -184,6 +185,27 @@ describe(DiffEditorComponent.name, () => {
     left.scrollTop = 20 * lineHeight;
     await DomWait.untilEventAsync("the right pane follows the left", right, DiffValues.scroll, () => right.scrollTop === left.scrollTop);
     expect(right.scrollTop).toBe(left.scrollTop);
+  });
+
+  it("keeps the two sides together while either is scrolled by lines and pages from the keyboard, with both carets where they were", async () => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), ["new", ...before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t)].join("\n"), DiffLayout.SideBySide);
+    const scrollers: readonly HTMLElement[] = [0, 1].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const [left = view.host, right = view.host] = scrollers;
+    const tops = (): readonly number[] => scrollers.map(t => t.scrollTop);
+    const seen: number[] = [];
+    for (const [side, keys] of [[1, ScrollKeys.pageDown], [1, ScrollKeys.lineDown], [0, ScrollKeys.pageDown], [0, ScrollKeys.lineUp]] as const) {
+      view.view(side).focus();
+      const from: number = left.scrollTop;
+      await userEvent.keyboard(keys);
+      await DomWait.untilAsync("both sides scroll", () => left.scrollTop !== from && left.scrollTop === right.scrollTop);
+      await view.stableAsync();
+      expect(new Set(tops()).size).toBe(1);
+      seen.push(left.scrollTop - from);
+    }
+
+    expect(seen.map(t => Math.sign(t))).toEqual([1, 1, 1, -1]);
+    expect([0, 1].map(t => DiffFixture.where(view.view(t).caret()))).toEqual(["0:0", "0:0"]);
   });
 
   it("lines up side by side the lines of a change that share most of their words, with filler rows where one side has more lines, and shows them inline as one block", async () => {
