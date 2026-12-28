@@ -68,6 +68,33 @@ describe("CodeEditorComponent, the pointer over its parts", () => {
     }
   });
 
+  it("is the arrow over the whole column of a one-line text in a tall view, the text pointer beside it, and a press below the line still reaches the text", async () => {
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("one line", [], []);
+    view.host.style.height = "40rem";
+    await view.fixture.whenStable();
+    const scroller: HTMLElement = view.one(view.host, ".nol-code-editor-scroller");
+    const box: DOMRect = scroller.getBoundingClientRect();
+    const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
+    const across: readonly number[] = [gutter.left + 1, gutter.left + gutter.width / 2, gutter.right - 1, gutter.right + 1, box.right - 1];
+    const targetAt = (x: number, y: number): Element => document.elementFromPoint(x, y) ?? view.host;
+    const pointersAt = (y: number): readonly string[] => across.map(t => getComputedStyle(targetAt(t, y)).cursor);
+    const expected: readonly string[] = ["default", "default", "default", "text", "text"];
+
+    expect([box.top + 1, box.top + box.height / 2, box.bottom - 1].map(pointersAt)).toEqual([expected, expected, expected]);
+    expect([scroller.scrollHeight, scroller.scrollWidth]).toEqual([scroller.clientHeight, scroller.clientWidth]);
+
+    const seen: TextPosition[] = [];
+    view.fixture.componentInstance.selectionsChange.subscribe(t => seen.push(...t.select(u => u.head)));
+    const point: MouseEventInit = { clientX: box.right - 1, clientY: box.bottom - 1, bubbles: true, cancelable: true, button: 0 };
+    targetAt(box.right - 1, box.bottom - 1).dispatchEvent(new MouseEvent("mousedown", point));
+    await view.fixture.whenStable();
+    const dragged: readonly string[] = pointersAt(box.bottom - 1);
+    document.dispatchEvent(new MouseEvent("mouseup", point));
+
+    expect(dragged).toEqual(["text", "text", "text", "text", "text"]);
+    expect(seen.map(t => [t.line, t.column])).toEqual([[0, 8]]);
+  });
+
   it("stays the arrow over the gutter while a line number is pressed", async () => {
     const view: DecoratedFixture = await renderAsync();
 

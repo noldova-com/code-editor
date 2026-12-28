@@ -69,8 +69,8 @@ export class DecoratedFixture {
     });
   }
 
-  public sizerHeight(): number {
-    return PageStyle.rem(this.one(this.host, ".nol-code-editor-sizer").getBoundingClientRect().height);
+  public textHeight(): number {
+    return PageStyle.rem(Number.parseFloat(this.one(this.host, ".nol-code-editor-sizer").style.height));
   }
 
   public static stacked(count: number): readonly string[] {

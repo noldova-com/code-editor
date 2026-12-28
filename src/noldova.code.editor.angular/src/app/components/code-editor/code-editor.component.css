@@ -50,6 +50,11 @@
   min-width: calc(100% + var(--nol-code-editor-reach, 0px));
 }
 
+/* At least as tall as the view, so the gutter goes down to its end past a short text's last line. */
+:host(:not(.nol-code-editor-text-only)) .nol-code-editor-sizer {
+  min-height: 100%;
+}
+
 /* Unseen while its first lines get their colors, yet laid out and able to hold the focus. */
 .nol-code-editor-held {
   opacity: 0;

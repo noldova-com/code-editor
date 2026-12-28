@@ -255,7 +255,7 @@ describe("CodeEditorComponent's decorations", () => {
     }
 
     expect(view.rowGeometry()).toEqual(DecoratedFixture.stacked(6));
-    expect(view.sizerHeight()).toBe(6 * ROW);
+    expect(view.textHeight()).toBe(6 * ROW);
 
     buttons[1]?.click();
     buttons[0]?.click();
@@ -274,7 +274,7 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.texts(".nol-code-editor-line")).toEqual(["", "a", "", "b", "", "c"]);
     expect(view.signs()).toEqual(["", "", "!", "", "?", ""]);
     expect(view.rowGeometry()).toEqual(DecoratedFixture.stacked(6));
-    expect(view.sizerHeight()).toBe(6 * ROW);
+    expect(view.textHeight()).toBe(6 * ROW);
     expect(view.paints(".nol-code-editor-row", 2)).toEqual([RED]);
     expect(getComputedStyle(view.at(".nol-code-editor-row", 0), "::before").backgroundImage).toContain("repeating-linear-gradient");
     expect(view.at(".nol-code-editor-row", 0).getBoundingClientRect().left + Number.parseFloat(getComputedStyle(view.at(".nol-code-editor-row", 0), "::before").left))
@@ -297,7 +297,7 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.texts(".nol-code-editor-line")).toEqual(["a", "other 98", "other 99", "b", "other 0"]);
     expect(view.numbers()).toEqual(["1", "99", "100", "2", "1"]);
     expect(view.rowGeometry()).toEqual(DecoratedFixture.stacked(5));
-    expect(view.sizerHeight()).toBe(5 * ROW);
+    expect(view.textHeight()).toBe(5 * ROW);
     expect([1, 2].map(t => view.paints(".nol-code-editor-row", t))).toEqual([[], [RED]]);
     expect(getComputedStyle(view.at(".nol-code-editor-sizer", 0)).getPropertyValue("--nol-code-editor-digits").trim()).toBe("3");
   });
@@ -325,7 +325,7 @@ describe("CodeEditorComponent's decorations", () => {
     expect(view.texts(".nol-code-editor-fold-toggle")).toEqual(["", "chevron_right", "", "", "", "chevron_right", "", ""]);
     expect(view.all(".nol-code-editor-line-fold").length).toBe(2);
     expect(view.rowGeometry()).toEqual(DecoratedFixture.stacked(8));
-    expect(view.sizerHeight()).toBe(8 * ROW);
+    expect(view.textHeight()).toBe(8 * ROW);
     const icon: DOMRect = view.one(view.at(".nol-code-editor-fold-toggle", 1), ".nol-code-editor-fold-icon").getBoundingClientRect();
     const row: DOMRect = view.at(".nol-code-editor-row", 1).getBoundingClientRect();
     expect([PageStyle.rem(icon.top - row.top), PageStyle.rem(icon.height), PageStyle.rem(icon.width)]).toEqual([0, ROW, 1.5]);
@@ -374,9 +374,8 @@ describe("CodeEditorComponent's decorations", () => {
 
     expect(view.texts(".nol-code-editor-line")).toEqual(["Outer", "line 10", "line 11", "line 12", "line 13", "line 14", "Tail"]);
     expect(view.kinds()).toEqual(["fold", "line", "line", "line", "line", "line", "fold"]);
-    const sizer: DOMRect = view.one(view.host, ".nol-code-editor-sizer").getBoundingClientRect();
     const first: DOMRect = view.at(".nol-code-editor-row", 0).getBoundingClientRect();
-    expect(PageStyle.rem(sizer.height)).toBeCloseTo(PageStyle.rem(first.height) * 7, 5);
+    expect(view.textHeight()).toBeCloseTo(PageStyle.rem(first.height) * 7, 5);
   });
 
   it("ends at the line after its last line, at a fold's line after it when the fold ends it, or, inside inserted rows, at the line they stand before with the rows it draws", async () => {
@@ -414,7 +413,7 @@ describe("CodeEditorComponent's decorations", () => {
     const gutter: DOMRect = view.one(view.host, ".nol-code-editor-gutter").getBoundingClientRect();
     const number: DOMRect = view.one(view.at(".nol-code-editor-line-number", 0), ".nol-code-editor-number").getBoundingClientRect();
     expect([PageStyle.rem(Number.parseFloat(getComputedStyle(line).fontSize)), PageStyle.rem(line.getBoundingClientRect().height)]).toEqual([1, 1.5]);
-    expect(PageStyle.rem(view.one(view.host, ".nol-code-editor-sizer").getBoundingClientRect().height)).toBe(4.5);
+    expect(view.textHeight()).toBe(4.5);
     expect([PageStyle.rem(gutter.width), PageStyle.rem(gutter.right - number.right)]).toEqual([5, 1]);
     expect(view.all(".nol-code-editor-sign").map(t => getComputedStyle(t).display)).toEqual(["none", "none", "none"]);
     expect(PageStyle.rem(DecoratedFixture.columnLeft(line, 0) - gutter.right)).toBeCloseTo(0, 2);

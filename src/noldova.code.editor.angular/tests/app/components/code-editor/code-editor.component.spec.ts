@@ -193,7 +193,7 @@ describe("CodeEditorComponent", () => {
 
     view.host.style.setProperty("--nol-code-editor-line-height", "2rem");
     view.host.style.setProperty("--nol-code-editor-font-size", "1.5rem");
-    await DomWait.untilAsync("the text grows to three rows of 2rem", () => PageStyle.rem(view.one(".nol-code-editor-sizer").getBoundingClientRect().height) === 6);
+    await DomWait.untilAsync("the text grows to three rows of 2rem", () => PageStyle.rem(Number.parseFloat(view.one(".nol-code-editor-sizer").style.height)) === 6);
 
     const caret: DOMRect = view.one(".nol-code-editor-caret").getBoundingClientRect();
     expect([PageStyle.rem(caret.top - view.lineBox(0).top), PageStyle.rem(caret.height), PageStyle.rem(view.lineBox(2).top - view.lineBox(0).top)]).toEqual([0, 2, 4]);
