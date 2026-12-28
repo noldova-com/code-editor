@@ -70,6 +70,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   private readonly modifiedRows: WritableSignal<ReadonlyMap<number, number>> = signal<ReadonlyMap<number, number>>(new Map<number, number>());
   private readonly waitingScroll: WritableSignal<SideScroll | null> = signal<SideScroll | null>(null);
   private readonly edits: WritableSignal<number> = signal<number>(0);
+  private leading: SideScroll | null = null;
   private levelEdits: number = 0;
   private readonly placing: WritableSignal<DiffPlace | null> = signal<DiffPlace | null>(null);
   private isCompared: boolean = false;
@@ -258,7 +259,7 @@ export class DiffEditorComponent implements IDiffNavigator {
         if (Object.isNull(scroll) || !this.isLevel(scroll))
           return;
         this.waitingScroll.set(null);
-        untracked(() => scroll.follow());
+        untracked(() => this.lead(scroll));
       }
     });
     afterRenderEffect(() => {
@@ -291,7 +292,7 @@ export class DiffEditorComponent implements IDiffNavigator {
           return;
         const scroll: SideScroll = new SideScroll(original, this.modifiedView(), place.lead);
         if (this.isLevel(scroll) && !scroll.isLevel)
-          untracked(() => scroll.follow());
+          untracked(() => this.lead(scroll));
       }
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -338,14 +339,13 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   protected onScroll(original: CodeEditorComponent, modified: CodeEditorComponent, side: DiffSide): void {
     const scroll: SideScroll = new SideScroll(original, modified, side);
-    const place: DiffPlace | null = this.placing();
-    if (!Object.isNull(place) && place.lead !== side && scroll.isLevel)
+    if (this.leading?.isEchoedBy(scroll) ?? false)
       return;
     this.endPlacing();
     const isLevel: boolean = this.isLevel(scroll);
     this.waitingScroll.set(isLevel ? null : scroll);
     if (isLevel)
-      scroll.follow();
+      this.lead(scroll);
     else
       scroll.keep();
   }
@@ -399,6 +399,11 @@ export class DiffEditorComponent implements IDiffNavigator {
 
   private static caretOf(side: DiffSide, selections: IReadOnlyList<TextSelection>): DiffCaret {
     return new DiffCaret(side, selections.get(selections.count() - 1).head.line);
+  }
+
+  private lead(scroll: SideScroll): void {
+    scroll.follow();
+    this.leading = scroll;
   }
 
   private isLevel(scroll: SideScroll): boolean {

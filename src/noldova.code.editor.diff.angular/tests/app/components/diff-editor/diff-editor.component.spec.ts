@@ -208,6 +208,29 @@ describe(DiffEditorComponent.name, () => {
     expect([0, 1].map(t => DiffFixture.where(view.view(t).caret()))).toEqual(["0:0", "0:0"]);
   });
 
+  it.each([[0, 1], [1, 0]])("loses no step of a held key on side %i when side %i's own scroll event comes after the next step", async (held, other) => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    const [lead = view.host, follower = view.host] = [held, other].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const input: HTMLElement = view.one(view.pane(held), DiffSelectors.input);
+    const tell = (scroller: HTMLElement): boolean => scroller.dispatchEvent(new Event("scroll"));
+
+    ScrollKeys.hold(input);
+    const step: number = lead.scrollTop;
+    tell(lead);
+    const followed: number = follower.scrollTop;
+    ScrollKeys.hold(input);
+    tell(follower);
+    const kept: number = lead.scrollTop;
+    tell(lead);
+    await view.stableAsync();
+
+    expect(step).toBeGreaterThan(0);
+    expect(followed).toBe(step);
+    expect(Math.abs(kept - 2 * step)).toBeLessThan(1);
+    expect([lead.scrollTop, follower.scrollTop]).toEqual([kept, kept]);
+  });
+
   it("lines up side by side the lines of a change that share most of their words, with filler rows where one side has more lines, and shows them inline as one block", async () => {
     const original: string = "a\nconst name = read(b);\ngone();\nuse(name, size);\nz";
     const modified: string = "a\nlog();\nflush();\nconst name = await read(b);\nuse(name, size, 2);\nz";
