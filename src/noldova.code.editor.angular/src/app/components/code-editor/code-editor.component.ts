@@ -746,12 +746,16 @@ export class CodeEditorComponent {
     };
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
-      owner.removeEventListener(Resources.mouseUp, stop);
+      owner.removeEventListener(Resources.mouseUp, release);
       this.dragsFromCode.set(false);
       this.stopDrag = null;
     };
+    const release: (released: MouseEvent) => void = released => {
+      if (released.button === 0)
+        stop();
+    };
     owner.addEventListener(Resources.mouseMove, move);
-    owner.addEventListener(Resources.mouseUp, stop);
+    owner.addEventListener(Resources.mouseUp, release);
     this.stopDrag = stop;
   }
 
@@ -881,6 +885,8 @@ export class CodeEditorComponent {
       this.dropCaret.set(this.caretOf(new TextSelection(this.positionAt(event.clientX, event.clientY))));
     }, { signal: listening.signal });
     owner.addEventListener(Resources.mouseUp, event => {
+      if (event.button !== 0)
+        return;
       end();
       const position: TextPosition = this.positionAt(event.clientX, event.clientY);
       if (moved)

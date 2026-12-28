@@ -68,6 +68,37 @@ describe("CodeEditorComponent, the pointer over its parts", () => {
     }
   });
 
+  it.each<[string, TextSelection, number, string, string]>([
+    ["selects", new TextSelection(new TextPosition(0, 6)), 5, "one two", "0:1>0:5"],
+    ["moves the selected text", new TextSelection(new TextPosition(0, 0), new TextPosition(0, 3)), 7, " twoone", "0:4>0:7"]
+  ])("goes on with a drag that %s when another button is released, and ends it with the left one", async (_case, selected, end, text, last) => {
+    const view: DecoratedFixture = await DecoratedFixture.renderAsync("one two", [], []);
+    view.fixture.componentRef.setInput("readOnly", false);
+    view.fixture.componentInstance.select(new List<TextSelection>([selected]));
+    await view.fixture.whenStable();
+    const seen: string[] = [];
+    view.fixture.componentInstance.selectionsChange.subscribe(t => seen.push(t.select(u => `${u.anchor.line}:${u.anchor.column}>${u.head.line}:${u.head.column}`).toArray().join(" ")));
+    const line: HTMLElement = view.at(".nol-code-editor-line", 0);
+    const row: DOMRect = line.getBoundingClientRect();
+    const mouse = (target: EventTarget, type: string, column: number, button: number, buttons: number): void => {
+      const point: MouseEventInit = { clientX: DecoratedFixture.columnLeft(line, column), clientY: row.top + row.height / 2 };
+      target.dispatchEvent(new MouseEvent(type, { ...point, bubbles: true, cancelable: true, button, buttons }));
+    };
+    const shown = (): readonly string[] => [view.fixture.componentInstance.document().text(), pointerOf(view, ".nol-code-editor-gutter")];
+
+    mouse(line, "mousedown", 1, 0, 1);
+    mouse(document, "mousemove", 4, 0, 1);
+    mouse(document, "mouseup", 4, 1, 1);
+    await view.fixture.whenStable();
+    const during: readonly string[] = shown();
+    mouse(document, "mousemove", end, 0, 1);
+    mouse(document, "mouseup", end, 0, 0);
+    await view.fixture.whenStable();
+
+    expect(during).toEqual(["one two", "text"]);
+    expect([shown(), seen.at(-1)]).toEqual([[text, "default"], last]);
+  });
+
   it("is the arrow over the whole column of a one-line text in a tall view, the text pointer beside it, and a press below the line still reaches the text", async () => {
     const view: DecoratedFixture = await DecoratedFixture.renderAsync("one line", [], []);
     view.host.style.height = "40rem";
