@@ -281,11 +281,11 @@ export class DiffFixture {
     return await DiffFixture.openAsync(diff, layout, tokenizer, inputs);
   }
 
-  public static async openAsync(diff: DocumentDiff, layout: DiffLayout, tokenizer: ILineTokenizer | null = null,
-    inputs: Readonly<Record<string, unknown>> = {}): Promise<DiffFixture> {
+  public static open(diff: DocumentDiff, layout: DiffLayout, tokenizer: ILineTokenizer | null = null, inputs: Readonly<Record<string, unknown>> = {}, display: string = ""): DiffFixture {
     const fixture: ComponentFixture<DiffEditorComponent> = TestBed.createComponent(DiffEditorComponent);
     fixture.nativeElement.style.height = "20rem";
     fixture.nativeElement.style.width = "40rem";
+    fixture.nativeElement.style.display = display;
     fixture.componentRef.setInput(DiffInputs.diff, diff);
     fixture.componentRef.setInput(DiffInputs.history, new UndoHistory(diff.modified));
     fixture.componentRef.setInput(DiffInputs.originalLabel, "Original");
@@ -297,7 +297,14 @@ export class DiffFixture {
       fixture.componentRef.setInput(name, value);
     const rendered: DiffFixture = new DiffFixture(fixture, diff);
     fixture.autoDetectChanges();
-    await fixture.whenStable();
+
+    return rendered;
+  }
+
+  public static async openAsync(diff: DocumentDiff, layout: DiffLayout, tokenizer: ILineTokenizer | null = null,
+    inputs: Readonly<Record<string, unknown>> = {}): Promise<DiffFixture> {
+    const rendered: DiffFixture = DiffFixture.open(diff, layout, tokenizer, inputs);
+    await rendered.stableAsync();
     await DomWait.untilAsync("the lines render", () => rendered.all(rendered.host, DiffSelectors.line).length > 0);
 
     return rendered;

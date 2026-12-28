@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, untracked,
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, untracked,
   viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
@@ -294,9 +294,12 @@ export class DiffEditorComponent implements IDiffNavigator {
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);
-    const observer: ResizeObserver = new ResizeObserver(entries => {
-      for (const entry of entries)
-        this.width.set(entry.contentRect.width);
+    const observer: ResizeObserver = new ResizeObserver(() => this.width.set(host.clientWidth));
+    afterNextRender({
+      earlyRead: () => {
+        if (host.clientWidth > 0)
+          this.width.set(host.clientWidth);
+      }
     });
     observer.observe(host);
     host.addEventListener(Resources.keyDown, listener);

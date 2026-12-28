@@ -9,10 +9,10 @@
 import "@noldova/context.core";
 
 import { TestBed } from "@angular/core/testing";
-import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, EditorFeatureSet, type IKeyBindingRule, KeyBindingRule, TextEdit, TextPosition, TextRange,
+import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, EditorFeatureSet, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange,
   TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
-import { DiffSide } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -585,6 +585,28 @@ describe(DiffEditorComponent.name, () => {
     view.host.style.width = "20rem";
     await view.stableAsync();
     expect(view.panes).toBe(2);
+  });
+
+  it.each([["narrower", 41, 1], ["wider", 39, 2]])("has its layout as soon as it is rendered, before anything is painted, in a view %s than the breakpoint", async (_case, breakpoint, panes) => {
+    DiffFixture.useSettings({ [DiffEditorSettings.inlineBreakpoint.id]: breakpoint });
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
+    await diff.settledAsync();
+
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic);
+
+    expect(view.panes).toBe(panes);
+  });
+
+  it("opens side by side while it is hidden, and takes the layout of its width once it shows", async () => {
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
+    await diff.settledAsync();
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, "none");
+    await view.stableAsync();
+    expect(view.panes).toBe(2);
+
+    view.host.style.display = "";
+
+    await DomWait.untilAsync("the view turns inline", () => view.panes === 1);
   });
 
   it("keeps the original read-only by default, and lets a person edit it with its own undo when asked", async () => {
