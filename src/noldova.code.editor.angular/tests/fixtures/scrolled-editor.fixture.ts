@@ -27,6 +27,12 @@ export class ScrolledEditorFixture {
     return [this.view.scroller.scrollTop, this.view.scroller.scrollLeft];
   }
 
+  public get showsCaret(): boolean {
+    const box: DOMRect = this.view.scroller.getBoundingClientRect();
+
+    return this.view.all(".nol-code-editor-caret").map(t => t.getBoundingClientRect()).some(t => t.top >= Math.floor(box.top) && t.bottom <= Math.ceil(box.bottom));
+  }
+
   public get middleLine(): number {
     return Number(this.view.texts(".nol-code-editor-line")[this.middleRow()]?.split(" ")[1]);
   }

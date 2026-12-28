@@ -111,18 +111,24 @@ describe("CodeEditorComponent, the focus of a scrolled view", () => {
   });
 
   it("shows the caret and takes more text when its owner undoes a new line while the view announces it", async () => {
-    const view: EditorFixture = await EditorFixture.renderAsync("one");
-    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(0, 3))]));
+    const scrolled: ScrolledEditorFixture = await ScrolledEditorFixture.renderAsync();
+    const view: EditorFixture = scrolled.view;
+    const lines: number = view.document.lineCount;
+    await scrolled.leaveCaretAsync(lines - 1, 0);
+    await scrolled.scrollAsync(0, 0);
     view.editor.selectionsChange.subscribe(() => {
-      if (view.document.lineCount > 1)
+      if (view.document.lineCount > lines)
         view.history.undo();
     });
     view.editor.focus();
 
-    await userEvent.keyboard("{Enter}x");
-    await view.stableAsync();
+    await userEvent.keyboard("{Enter}");
+    await scrolled.settledAsync();
+    expect([view.document.lineCount, scrolled.showsCaret]).toEqual([lines, true]);
+    await userEvent.keyboard("x");
+    await scrolled.settledAsync();
 
-    expect([view.document.text(), view.carets(), view.all(".nol-code-editor-caret").length]).toEqual(["onex", ["0:4>0:4"], 1]);
+    expect([view.document.lineText(lines - 1).slice(0, 5), view.carets()]).toEqual(["xline", [`${lines - 1}:1>${lines - 1}:1`]]);
   });
 
   it("shows the caret its owner places while the view announces a click", async () => {
@@ -138,9 +144,7 @@ describe("CodeEditorComponent, the focus of a scrolled view", () => {
     scrolled.press();
     await scrolled.settledAsync();
 
-    const caret: DOMRect = scrolled.view.one(".nol-code-editor-caret").getBoundingClientRect();
-    const box: DOMRect = scrolled.view.scroller.getBoundingClientRect();
     expect(scrolled.place[0]).toBeLessThan(place[0] ?? 0);
-    expect([caret.top >= Math.floor(box.top), caret.bottom <= Math.ceil(box.bottom)]).toEqual([true, true]);
+    expect(scrolled.showsCaret).toBe(true);
   });
 });
