@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, untracked,
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, type InputSignal, output, type OutputEmitterRef, signal, type Signal, untracked,
   viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, EditorFeatureSet, EditorRegistries, type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, type Setting, type TextDocument, TextPosition,
   TextSelection, TokenCache, UndoHistory } from "@noldova/code.editor";
@@ -298,6 +298,12 @@ export class DiffEditorComponent implements IDiffNavigator {
       for (const entry of entries)
         this.width.set(entry.contentRect.width);
     });
+    afterNextRender({
+      earlyRead: () => {
+        if (host.clientWidth > 0)
+          this.width.set(DiffEditorComponent.contentWidth(host));
+      }
+    });
     observer.observe(host);
     host.addEventListener(Resources.keyDown, listener);
     inject(DestroyRef).onDestroy(() => {
@@ -496,6 +502,12 @@ export class DiffEditorComponent implements IDiffNavigator {
       return line;
 
     return line < change.modifiedEnd ? change.originalEnd : line - change.modifiedEnd + change.originalEnd;
+  }
+
+  private static contentWidth(host: HTMLElement): number {
+    const style: CSSStyleDeclaration = getComputedStyle(host);
+
+    return [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((width, t) => width - Number.parseFloat(t), Number.parseFloat(style.width));
   }
 
   private static remPixels(): number {

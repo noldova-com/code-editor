@@ -9,10 +9,10 @@
 import "@noldova/context.core";
 
 import { TestBed } from "@angular/core/testing";
-import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, EditorFeatureSet, type IKeyBindingRule, KeyBindingRule, TextEdit, TextPosition, TextRange,
+import { BuiltInTokenTypes, CommandContext, ConditionValues, CoreConditions, EditorFeatureSet, type IKeyBindingRule, KeyBindingRule, TextDocument, TextEdit, TextPosition, TextRange,
   TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeBar, CodeBarAction, CodeBarActionEvent, CodeEditorClasses, CodeEditorRegistries } from "@noldova/code.editor.angular";
-import { DiffSide } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -585,6 +585,41 @@ describe(DiffEditorComponent.name, () => {
     view.host.style.width = "20rem";
     await view.stableAsync();
     expect(view.panes).toBe(2);
+  });
+
+  it.each<[string, Readonly<Record<string, string>>, number]>([
+    ["narrower than the breakpoint", { width: "39rem" }, 1],
+    ["a quarter of a pixel narrower", { width: "calc(40rem - 0.25px)" }, 1],
+    ["narrower without its padding and border", { width: "41rem", padding: "0 0.5rem", border: "0.0625rem solid" }, 1],
+    ["as wide as the breakpoint", { width: "40rem" }, 2],
+    ["as wide without its padding and border", { width: "41.125rem", padding: "0 0.5rem", border: "0.0625rem solid" }, 2]
+  ])("has its layout as soon as it is rendered, before anything is painted, keeps it, and takes it again after a resize, in a view %s", async (_case, styles, panes) => {
+    DiffFixture.useSettings({ [DiffEditorSettings.inlineBreakpoint.id]: 40 });
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
+    await diff.settledAsync();
+
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, styles);
+    const first: number = view.panes;
+    await new Promise<number>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await view.stableAsync();
+    expect([first, view.panes]).toEqual([panes, panes]);
+
+    view.host.style.width = panes === 1 ? "60rem" : "20rem";
+    await DomWait.untilAsync("the view takes the other layout", () => view.panes !== panes);
+    view.host.style.width = styles["width"] ?? "";
+    await DomWait.untilAsync("the view takes its own layout again", () => view.panes === panes);
+  });
+
+  it("opens side by side while it is hidden, and takes the layout of its width once it shows", async () => {
+    const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
+    await diff.settledAsync();
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, { display: "none" });
+    await view.stableAsync();
+    expect(view.panes).toBe(2);
+
+    view.host.style.display = "";
+
+    await DomWait.untilAsync("the view turns inline", () => view.panes === 1);
   });
 
   it("keeps the original read-only by default, and lets a person edit it with its own undo when asked", async () => {
