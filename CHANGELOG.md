@@ -10,7 +10,7 @@ The seven packages over CONTEXT 0.0.24, the kit 0.0.137 and `@noldova/diff` 0.0.
 
 **Contract changes:**
 
-- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, 0.0.137 or later as their peer, in place of 0.0.133 (#332).
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, as their peer from 0.0.137, below 0.1.0, in place of from 0.0.133 (#332).
 - `CodeEditorComponent.focus()` no longer scrolls, neither the view nor the page around it. An app that relied on it to show the caret or the editor scrolls there itself (#338, #335).
 
 **New:**
