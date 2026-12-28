@@ -23,7 +23,7 @@ LICENSE file in the root directory of this source tree.
       <div class="nol-code-editor-bar" [style.top.px]="shape.top" [style.left.px]="barLeft()" [style.width.px]="barWidth()" [style.background]="shape.bar.background"
         [style.color]="shape.bar.color" (mousedown)="$event.stopPropagation()">@if (shape.bar.icon; as icon) {<span class="nol-code-editor-bar-icon material-symbols-rounded" aria-hidden="true">{{ icon }}</span>}<span class="nol-code-editor-bar-note">{{ shape.bar.note }}</span>@for (action of shape.bar.actions; track action.id) {<button type="button" class="nol-code-editor-action" (click)="onAction(shape.bar, action)">@if (action.icon; as icon) {<span class="nol-code-editor-action-icon material-symbols-rounded" aria-hidden="true">{{ icon }}</span>}{{ action.label }}</button>}</div>
     }
-    <div #content class="nol-code-editor-content">
+    <div #content class="nol-code-editor-content" [style.clip-path]="codeClip()">
       @if (rowed()) {
         <div class="nol-code-editor-rows" aria-hidden="true" [style.transform]="'translateY(' + offset() + 'px)'">
           @for (row of rows(); track $index) {

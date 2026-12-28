@@ -15,6 +15,8 @@ export class Resources {
   public static readonly mergeEditorClass: string = "nol-merge-editor";
   public static readonly panelsClass: string = "nol-merge-editor-panels";
   public static readonly panelsClassBinding: string = `[class.${Resources.panelsClass}]`;
+  public static readonly transparentClass: string = "nol-merge-editor-transparent";
+  public static readonly transparentClassBinding: string = `[class.${Resources.transparentClass}]`;
   public static readonly conflictSign: string = "!";
   public static readonly warningColor: string = "var(--nol-warning)";
   public static readonly textColor: string = "var(--nol-text)";

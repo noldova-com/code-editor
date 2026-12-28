@@ -23,6 +23,8 @@ export class Resources {
   public static readonly hostClass: string = "nol-diff-editor";
   public static readonly inlineClass: string = "nol-diff-editor-inline";
   public static readonly inlineClassBinding: string = `[class.${Resources.inlineClass}]`;
+  public static readonly transparentClass: string = "nol-diff-editor-transparent";
+  public static readonly transparentClassBinding: string = `[class.${Resources.transparentClass}]`;
   public static readonly paneClass: string = "nol-diff-editor-pane";
   public static readonly statusClass: string = "nol-diff-editor-status";
   public static readonly diffContribution: string = "noldova.code.editor.diff.angular";

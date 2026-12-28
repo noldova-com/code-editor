@@ -73,6 +73,7 @@ import { FindBarComponent } from "../find-bar/find-bar.component.ts";
     [Resources.focusedClassBinding]: "focused()",
     [Resources.draggingClassBinding]: "dragsFromCode()",
     [Resources.textOnlyClassBinding]: "textOnly()",
+    [Resources.transparentClassBinding]: "transparent()",
     [Resources.wrapClassBinding]: "wrap()",
     [Resources.strongClassBinding]: "strong()"
   }
@@ -146,6 +147,7 @@ export class CodeEditorComponent {
   public readonly decorations: InputSignal<IReadOnlyList<ICodeDecorations>> = input<IReadOnlyList<ICodeDecorations>>(CodeEditorComponent.NO_DECORATIONS);
   public readonly folds: InputSignal<IReadOnlyList<CodeFold>> = input<IReadOnlyList<CodeFold>>(CodeEditorComponent.NO_FOLDS);
   public readonly textOnly: InputSignal<boolean> = input<boolean>(false);
+  public readonly transparent: InputSignal<boolean> = input<boolean>(false);
   public readonly actionStrip: InputSignal<boolean> = input<boolean>(false);
   public readonly sidewaysRange: InputSignal<number> = input<number>(0);
   public readonly wrap: InputSignal<boolean> = input<boolean>(false);
@@ -260,6 +262,8 @@ export class CodeEditorComponent {
   private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
   protected readonly changeShapes: Signal<readonly ChangeShape[]> = computed(() => this.changeShapesOf());
   protected readonly barShapes: Signal<readonly BarShape[]> = computed(() => this.barShapesOf());
+  // Without a background of its own the gutter can't cover the code scrolled beneath it, so the code ends at the gutter's edge.
+  protected readonly codeClip: Signal<string | null> = computed(() => this.transparent() && !this.textOnly() ? Resources.formatCodeClip(this.scrollLeft()) : null);
   protected readonly barLeft: Signal<number> = this.scrollLeft.asReadonly();
   protected readonly barWidth: Signal<number> = this.viewportWidth.asReadonly();
   protected readonly selectionShapes: Signal<readonly CodeShape[]> = computed(() => this.selectionShapesOf());

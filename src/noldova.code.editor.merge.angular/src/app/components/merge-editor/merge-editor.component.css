@@ -46,6 +46,7 @@
   border-inline-start: var(--nol-border-width) solid var(--nol-card-border);
 }
 
+:host(.nol-merge-editor-transparent),
 :host(.nol-merge-editor-panels) {
   background-color: transparent;
 }
@@ -80,6 +81,10 @@
   padding: var(--nol-space-1) var(--nol-space-2);
   border-block: var(--nol-border-width) solid var(--nol-card-border);
   background-color: var(--nol-panel);
+}
+
+:host(.nol-merge-editor-transparent) .nol-merge-editor-bar {
+  background-color: transparent;
 }
 
 .nol-merge-editor-summary {

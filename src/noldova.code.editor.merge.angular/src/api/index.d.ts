@@ -153,6 +153,12 @@ export declare class MergeEditorComponent {
   readonly panels: InputSignal<boolean>;
 
   /**
+   * Whether the view, its bar and its panes paint no background, so what lies behind them shows, as for a merge that fills a whole view of an app;
+   * false when not bound, and then they paint `--nol-code` and the bar `--nol-panel`. With {@link panels} the cards keep theirs. The colors of the conflicts stay.
+   */
+  readonly transparent: InputSignal<boolean>;
+
+  /**
    * Whether the base shows read-only between ours and theirs, with each
    * conflict's base lines under a bar; false when not bound.
    */
