@@ -587,20 +587,33 @@ describe(DiffEditorComponent.name, () => {
     expect(view.panes).toBe(2);
   });
 
-  it.each([["narrower", 41, 1], ["wider", 39, 2]])("has its layout as soon as it is rendered, before anything is painted, in a view %s than the breakpoint", async (_case, breakpoint, panes) => {
-    DiffFixture.useSettings({ [DiffEditorSettings.inlineBreakpoint.id]: breakpoint });
+  it.each<[string, Readonly<Record<string, string>>, number]>([
+    ["narrower than the breakpoint", { width: "39rem" }, 1],
+    ["a quarter of a pixel narrower", { width: "calc(40rem - 0.25px)" }, 1],
+    ["narrower without its padding and border", { width: "41rem", padding: "0 0.5rem", border: "0.0625rem solid" }, 1],
+    ["as wide as the breakpoint", { width: "40rem" }, 2],
+    ["as wide without its padding and border", { width: "41.125rem", padding: "0 0.5rem", border: "0.0625rem solid" }, 2]
+  ])("has its layout as soon as it is rendered, before anything is painted, keeps it, and takes it again after a resize, in a view %s", async (_case, styles, panes) => {
+    DiffFixture.useSettings({ [DiffEditorSettings.inlineBreakpoint.id]: 40 });
     const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
     await diff.settledAsync();
 
-    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic);
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, styles);
+    const first: number = view.panes;
+    await new Promise<number>(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await view.stableAsync();
+    expect([first, view.panes]).toEqual([panes, panes]);
 
-    expect(view.panes).toBe(panes);
+    view.host.style.width = panes === 1 ? "60rem" : "20rem";
+    await DomWait.untilAsync("the view takes the other layout", () => view.panes !== panes);
+    view.host.style.width = styles["width"] ?? "";
+    await DomWait.untilAsync("the view takes its own layout again", () => view.panes === panes);
   });
 
   it("opens side by side while it is hidden, and takes the layout of its width once it shows", async () => {
     const diff: DocumentDiff = new DocumentDiff(TextDocument.fromText("a\nb"), TextDocument.fromText("a\nc"));
     await diff.settledAsync();
-    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, "none");
+    const view: DiffFixture = DiffFixture.open(diff, DiffLayout.Automatic, null, {}, { display: "none" });
     await view.stableAsync();
     expect(view.panes).toBe(2);
 

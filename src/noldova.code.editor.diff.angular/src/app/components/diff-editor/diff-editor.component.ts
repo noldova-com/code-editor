@@ -294,11 +294,14 @@ export class DiffEditorComponent implements IDiffNavigator {
     });
     const host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const listener: (event: KeyboardEvent) => void = event => this.onKeyDown(event);
-    const observer: ResizeObserver = new ResizeObserver(() => this.width.set(host.clientWidth));
+    const observer: ResizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries)
+        this.width.set(entry.contentRect.width);
+    });
     afterNextRender({
       earlyRead: () => {
         if (host.clientWidth > 0)
-          this.width.set(host.clientWidth);
+          this.width.set(DiffEditorComponent.contentWidth(host));
       }
     });
     observer.observe(host);
@@ -499,6 +502,12 @@ export class DiffEditorComponent implements IDiffNavigator {
       return line;
 
     return line < change.modifiedEnd ? change.originalEnd : line - change.modifiedEnd + change.originalEnd;
+  }
+
+  private static contentWidth(host: HTMLElement): number {
+    const style: CSSStyleDeclaration = getComputedStyle(host);
+
+    return [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((width, t) => width - Number.parseFloat(t), Number.parseFloat(style.width));
   }
 
   private static remPixels(): number {
