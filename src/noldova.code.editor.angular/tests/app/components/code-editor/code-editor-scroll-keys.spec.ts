@@ -96,6 +96,40 @@ describe("CodeEditorComponent scrolled with the keyboard", () => {
     expect(view.scroller.scrollTop).toBeCloseTo(11 * line, 0);
   });
 
+  it.each<[string, (view: EditorFixture) => void]>([
+    ["a key", view => ScrollKeys.hold(view.input, true)],
+    ["the caret", view => view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(50, 0))]))]
+  ])("tells a scroll by %s once, at once, and by the browser's event only what moved since, sideways too", async (_, scroll) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 100 }, () => "wide ".repeat(100)).join("\n"));
+    const line: number = view.lineBox(1).height;
+    const told: number[] = [];
+    const sideways: number[] = [];
+    view.editor.scrollChange.subscribe(t => told.push(t));
+    view.editor.sidewaysScroll.subscribe(t => sideways.push(t));
+    const browserAsync = (): Promise<unknown> => new Promise<unknown>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+
+    let event: Promise<unknown> = browserAsync();
+    scroll(view);
+    const first: number = view.editor.scrollPosition();
+    const atOnce: readonly number[] = [...told];
+    await event;
+    const after: readonly number[] = [...told];
+    view.editor.scrollTo(0);
+    await browserAsync();
+    told.length = 0;
+    event = browserAsync();
+    scroll(view);
+    view.scroller.scrollTop += line;
+    view.scroller.scrollLeft = 20;
+    await event;
+
+    expect(first).toBeGreaterThan(0);
+    expect([atOnce, after]).toEqual([[first], [first]]);
+    expect(told).toEqual([first, view.editor.scrollPosition()]);
+    expect(view.editor.scrollPosition()).toBeCloseTo(first + line, 0);
+    expect(sideways).toEqual([20]);
+  });
+
   it("moves by one row of a wrapped line, and past a collapsed fold as one row", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(`${WrapFixture.words}\n${EditorFixture.lines(60)}`);
     const wrapped: WrapFixture = await WrapFixture.ofAsync(view);

@@ -137,6 +137,7 @@ export class CodeEditorComponent {
   private keptAt: number = 0;
   private readonly waitingPlace: WritableSignal<CodePlace | null> = signal<CodePlace | null>(null);
   private isPlaced: boolean = false;
+  private toldAt: number | null = null;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -635,7 +636,9 @@ export class CodeEditorComponent {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(from + this.scale().topOf(scroller.scrollTop)));
     }
-    if (this.keptTop?.isBlank !== true && !this.isPlaced)
+    const isTold: boolean = this.toldAt === this.top();
+    this.toldAt = null;
+    if (!isTold && this.keptTop?.isBlank !== true && !this.isPlaced)
       this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
       this.followed = null;
@@ -997,12 +1000,14 @@ export class CodeEditorComponent {
     this.moveTo(this.top() + rows * this.lineHeight());
   }
 
-  // Tells the scroll now, since the browser tells it only a frame late, when a view beside this one may already have put it back.
+  // Tells the scroll now, and not again by the browser's event a frame later, when a view beside this one may already have put it back or gone on.
   private moveTo(top: number): void {
     const from: number = this.top();
     this.scrollTo(top);
-    if (this.top() !== from)
-      this.scrollChange.emit(this.top());
+    if (this.top() === from)
+      return;
+    this.toldAt = this.top();
+    this.scrollChange.emit(this.top());
   }
 
   private syncInput(): void {
