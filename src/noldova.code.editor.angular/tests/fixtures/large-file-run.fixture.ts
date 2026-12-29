@@ -15,6 +15,7 @@ import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
 import { userEvent } from "vitest/browser";
 
+import { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 import { DomWait } from "./dom-wait.fixture.ts";
 import { EditorFixture } from "./editor.fixture.ts";
 import { RenderOptions } from "./render-options.fixture.ts";
@@ -34,6 +35,7 @@ export class LargeFileRun {
   public static readonly HIGHLIGHTED_SCROLL_FRAME: string = "highlighted, a scroll frame, the slowest of 30, work before the frame";
   public static readonly WRAPPED_KEYSTROKE_FRAME: string = "wrapped, a keystroke in the middle, the slowest of 20, work before the frame";
   public static readonly WRAPPED_SCROLL_FRAME: string = "wrapped, a scroll frame, the slowest of 30, work before the frame";
+  public static readonly FOLDED_SCROLL_FRAME: string = "folded, a scroll frame, the slowest of 30, work before the frame";
   private static readonly LONG_LINE: string = "a line far wider than the view ".repeat(12);
   private static readonly LONG_EVERY: number = 100;
   private static readonly NARROW: string = "16rem";
@@ -51,6 +53,7 @@ export class LargeFileRun {
   private static readonly STATUS: string = ".nol-find-bar-status";
   private static readonly NO_RESULTS: string = "No results";
   private static readonly REPLACE_ALL: string = "button[aria-label='Replace all']";
+  private static readonly LINE_NUMBER: string = ".nol-code-editor-line-number";
   private static readonly PLAIN_TEXT: string = "text/plain";
 
   public static textOf(lines: number): string {
@@ -253,6 +256,36 @@ export class LargeFileRun {
     await LargeFileRun.selectAsync(shown, Math.floor(lines / 2));
     measures.push(await LargeFileRun.keystrokeFramesAsync(LargeFileRun.WRAPPED_KEYSTROKE_FRAME, shown));
     measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.WRAPPED_SCROLL_FRAME, shown.scroller, shown.fixture));
+    shown.fixture.destroy();
+
+    return measures;
+  }
+
+  // A headed fold in each block of ten lines, as many as code of that length has.
+  public static async foldedAsync(lines: number): Promise<readonly StepMeasure[]> {
+    const shown: EditorFixture = await EditorFixture.renderDocumentAsync(await TextDocument.fromTextAsync(LargeFileRun.textOf(lines)));
+    const measures: StepMeasure[] = [];
+    const every: number = LargeFileRun.BLOCK.length;
+    const count: number = lines / every;
+    const middle: number = Math.floor(count / 2);
+    const showAsync = async (folds: readonly CodeFold[], line: number, isShown: boolean): Promise<void> => {
+      shown.fixture.componentRef.setInput("folds", new List<CodeFold>(folds));
+      await shown.stableAsync();
+      await LargeFileRun.nextFrameAsync();
+      if ([...shown.host.querySelectorAll(LargeFileRun.LINE_NUMBER)].some(t => t.textContent.trim() === String(line + 1)) !== isShown)
+        throw new Error(`The folds ${isShown ? "hide" : "show"} line ${line}.`);
+    };
+    const folds: readonly CodeFold[] = Array.from({ length: count }, (_, i) => new CodeFold(i * every + 2, 2, true, null, true));
+    const opened: readonly CodeFold[] = folds.with(middle, new CodeFold(middle * every + 2, 2, false, null, true));
+    shown.editor.focus();
+    measures.push(await LargeFileRun.measureAsync("fold every block", () => showAsync(folds, 2, false)));
+    await LargeFileRun.selectAsync(shown, middle * every);
+    measures.push(await LargeFileRun.measureAsync("open one fold in the middle", () => showAsync(opened, middle * every + 2, true)));
+    measures.push(await LargeFileRun.measureAsync("close it again", () => showAsync(folds, middle * every + 2, false)));
+    measures.push(await LargeFileRun.measureAsync("move the caret down past 5 folds", () => LargeFileRun.typeAsync(shown, "{ArrowDown}".repeat(5 * (every - 2)))));
+    if (shown.editor.caret().line !== (middle + 5) * every)
+      throw new Error(`The caret is on line ${shown.editor.caret().line}, not ${(middle + 5) * every}.`);
+    measures.push(await LargeFileRun.scrollFramesAsync(LargeFileRun.FOLDED_SCROLL_FRAME, shown.scroller, shown.fixture));
     shown.fixture.destroy();
 
     return measures;

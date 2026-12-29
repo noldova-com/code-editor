@@ -48,7 +48,7 @@ export class TopRow {
     if (Object.isNull(this.inserted) && !Object.isNull(this.embedded))
       return layout.rowOfEmbedded(this.line, this.embedded) ?? start;
     if (Object.isNull(this.inserted))
-      return Object.isNull(layout.rowAt(start).block) ? start + TopRow.startsOf(wraps, this.line).findLastIndex(t => t <= place.column) : start;
+      return layout.shows(this.line, start) ? start + TopRow.startsOf(wraps, this.line).findLastIndex(t => t <= place.column) : start;
 
     return layout.rowOfInserted(this.line, this.inserted, place) ?? start;
   }

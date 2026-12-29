@@ -19,6 +19,7 @@ const LINES: number = 1_000_000;
 const PLAIN_STEPS: number = 15;
 const HIGHLIGHTED_STEPS: number = 6;
 const WRAPPED_STEPS: number = 4;
+const FOLDED_STEPS: number = 5;
 const TIMEOUT: number = 180_000;
 
 describe("CodeEditorComponent on a 1,000,000-line document", () => {
@@ -43,6 +44,14 @@ describe("CodeEditorComponent on a 1,000,000-line document", () => {
     const factor: number = TimingLimit.factor;
 
     expect(measures).toHaveLength(WRAPPED_STEPS);
+    expect(StepBudget.overBudget(measures, factor), `Over budget at a limit factor of ${factor}`).toEqual([]);
+  }, TIMEOUT);
+
+  it("with 100,000 headed folds, keeps a scroll frame's work within 16 ms and blocks the page for no step over 50 ms, closing them all, opening one and moving the caret past them included, each times the shared timing limit factor", async () => {
+    const measures: readonly StepMeasure[] = await LargeFileRun.foldedAsync(LINES);
+    const factor: number = TimingLimit.factor;
+
+    expect(measures).toHaveLength(FOLDED_STEPS);
     expect(StepBudget.overBudget(measures, factor), `Over budget at a limit factor of ${factor}`).toEqual([]);
   }, TIMEOUT);
 });

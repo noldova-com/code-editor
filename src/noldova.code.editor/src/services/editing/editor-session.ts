@@ -71,11 +71,11 @@ export class EditorSession {
   }
 
   public moveLeft(extend: boolean, word: boolean): boolean {
-    return this.move(t => SelectionMoves.left(this.document, t, extend, word));
+    return this.move(t => SelectionMoves.left(this.document, t, extend, word), false);
   }
 
   public moveRight(extend: boolean, word: boolean): boolean {
-    return this.move(t => SelectionMoves.right(this.document, t, extend, word));
+    return this.move(t => SelectionMoves.right(this.document, t, extend, word), true);
   }
 
   public moveLines(lines: number, extend: boolean): boolean {
@@ -90,23 +90,23 @@ export class EditorSession {
   }
 
   public moveLineStart(extend: boolean): boolean {
-    return this.move(t => SelectionMoves.lineStart(this.document, t, extend));
+    return this.move(t => SelectionMoves.lineStart(this.document, t, extend), false);
   }
 
   public moveLineEnd(extend: boolean): boolean {
-    return this.move(t => SelectionMoves.lineEnd(this.document, t, extend));
+    return this.move(t => SelectionMoves.lineEnd(this.document, t, extend), true);
   }
 
   public moveLineFirstColumn(extend: boolean): boolean {
-    return this.move(t => SelectionMoves.lineFirstColumn(t, extend));
+    return this.move(t => SelectionMoves.lineFirstColumn(t, extend), false);
   }
 
   public moveDocumentStart(extend: boolean): boolean {
-    return this.move(t => SelectionMoves.documentStart(t, extend));
+    return this.move(t => SelectionMoves.documentStart(t, extend), false);
   }
 
   public moveDocumentEnd(extend: boolean): boolean {
-    return this.move(t => SelectionMoves.documentEnd(this.document, t, extend));
+    return this.move(t => SelectionMoves.documentEnd(this.document, t, extend), true);
   }
 
   public selectAll(): boolean {
@@ -225,10 +225,16 @@ export class EditorSession {
     }
   }
 
-  private move(to: (selection: TextSelection) => TextSelection): boolean {
-    this.select(this.current.select(to).toList());
+  private move(to: (selection: TextSelection) => TextSelection, isForward: boolean): boolean {
+    this.select(this.current.select(t => this.standing(to(t), isForward)).toList());
 
     return true;
+  }
+
+  private standing(selection: TextSelection, isForward: boolean): TextSelection {
+    const head: TextPosition = this.caretRows?.standOf?.(selection.head, isForward) ?? selection.head;
+
+    return head.equals(selection.head) ? selection : new TextSelection(selection.anchor.equals(selection.head) ? head : selection.anchor, head);
   }
 
   private restore(selections: IReadOnlyList<TextSelection> | null): boolean {

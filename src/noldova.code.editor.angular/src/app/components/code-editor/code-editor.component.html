@@ -14,7 +14,7 @@ LICENSE file in the root directory of this source tree.
       <div class="nol-code-editor-gutter" [class.nol-code-editor-gutter-strip]="actionStrip()" [attr.aria-hidden]="actionStrip() ? null : true">
         <div class="nol-code-editor-numbers" [style.transform]="'translateY(' + offset() + 'px)'">
           @for (row of rows(); track $index) {
-            <div class="nol-code-editor-line-number" [class]="resources.rowClass(row.kind)" [style.color]="row.marker?.colorsNumber ? row.marker?.color : null">@if (actionStrip()) {<span class="nol-code-editor-strip" [class.nol-code-editor-strip-shown]="showsActions(row)" [class.nol-code-editor-strip-current]="runShown(row)">@if (row.marker; as marker) {@if (marker.actions; as actions) {@for (action of actions.actions; track action.id) {<button nol-icon-button [tabAction]="true" [compact]="true" type="button" class="nol-code-editor-strip-action" [icon]="action.icon" [label]="action.label" [nolTooltip]="action.label" (mousedown)="$event.stopPropagation()" (click)="onGutterAction(marker, action)"></button>}}}</span>}<span class="nol-code-editor-gutter-text" aria-hidden="true">@if (!spansGutter()) {@for (paint of row.paints; track $index) {<span class="nol-code-editor-paint" [style.background]="paint"></span>}}@if (row.marker?.edge; as edge) {<span class="nol-code-editor-edge" [style.background]="edge"></span>}@if (paired()) {<span class="nol-code-editor-number">{{ row.otherNumber }}</span>}<span class="nol-code-editor-number">{{ row.number }}</span>@if (marked()) {<span class="nol-code-editor-sign" [style.color]="row.marker?.color ?? null">{{ row.marker?.text ?? resources.empty }}</span>}@if (foldable()) {<span class="nol-code-editor-fold-toggle">@if (row.fold; as fold) {<span class="nol-code-editor-fold-icon material-symbols-rounded" (mousedown)="onFoldToggle($event, fold)">{{ fold.collapsed ? resources.foldClosedIcon : resources.foldOpenIcon }}</span>}</span>}</span></div>
+            <div class="nol-code-editor-line-number" [class]="resources.rowClass(row.kind)" [style.color]="row.marker?.colorsNumber ? row.marker?.color : null">@if (actionStrip()) {<span class="nol-code-editor-strip" [class.nol-code-editor-strip-shown]="showsActions(row)" [class.nol-code-editor-strip-current]="runShown(row)">@if (row.marker; as marker) {@if (marker.actions; as actions) {@for (action of actions.actions; track action.id) {<button nol-icon-button [tabAction]="true" [compact]="true" type="button" class="nol-code-editor-strip-action" [icon]="action.icon" [label]="action.label" [nolTooltip]="action.label" (mousedown)="$event.stopPropagation()" (click)="onGutterAction(marker, action)"></button>}}}</span>}<span class="nol-code-editor-gutter-text" aria-hidden="true">@if (!spansGutter()) {@for (paint of row.paints; track $index) {<span class="nol-code-editor-paint" [style.background]="paint"></span>}}@if (row.marker?.edge; as edge) {<span class="nol-code-editor-edge" [style.background]="edge"></span>}@if (paired()) {<span class="nol-code-editor-number">{{ row.otherNumber }}</span>}<span class="nol-code-editor-number">{{ row.number }}</span>@if (marked()) {<span class="nol-code-editor-sign" [style.color]="row.marker?.color ?? null">{{ row.marker?.text ?? resources.empty }}</span>}@if (foldable()) {<span class="nol-code-editor-fold-toggle">@if (row.fold; as fold) {<span class="nol-code-editor-fold-icon material-symbols-rounded" [class.nol-code-editor-fold-closed]="fold.collapsed" (mousedown)="onFoldToggle($event, fold)">{{ fold.collapsed ? resources.foldClosedIcon : resources.foldOpenIcon }}</span>}</span>}</span></div>
           }
         </div>
       </div>
@@ -47,7 +47,7 @@ LICENSE file in the root directory of this source tree.
       }
       <div #lines class="nol-code-editor-lines" [attr.aria-hidden]="textOnly() ? null : true" [style.transform]="'translateY(' + offset() + 'px)'">
         @for (row of rows(); track $index) {
-          <div class="nol-code-editor-line" [class.nol-code-editor-line-fold]="row.kind === foldKind">@for (segment of row.segments; track $index) {<span [class]="resources.segmentClass(tokenTypes, segment)">{{ row.text.slice(segment.start, segment.end) }}</span>}</div>
+          <div class="nol-code-editor-line" [class.nol-code-editor-line-fold]="row.kind === foldKind">@for (segment of row.segments; track $index) {<span [class]="resources.segmentClass(tokenTypes, segment)">{{ row.text.slice(segment.start, segment.end) }}</span>}@if (row.hiding; as fold) {<span class="nol-code-editor-fold-mark" [class.nol-code-editor-fold-marked]="fold.markColor !== null" [style.color]="fold.markColor" (mousedown)="onFoldToggle($event, fold)"></span>}</div>
         }
       </div>
       @for (shape of caretShapes(); track $index) {
@@ -65,6 +65,9 @@ LICENSE file in the root directory of this source tree.
         (compositionstart)="onCompositionStart()" (compositionupdate)="onCompositionUpdate($event)" (compositionend)="onCompositionEnd($event)"
         (paste)="onPaste($event)" (copy)="onCopy($event)" (cut)="onCut($event)" (focus)="focused.set(true)" (blur)="onBlur()"></textarea>
       <span #probe class="nol-code-editor-probe" aria-hidden="true">0</span>
+      @if (headed()) {
+        <span #markProbe class="nol-code-editor-probe" aria-hidden="true"><span class="nol-code-editor-probe-mark"></span></span>
+      }
     </div>
   </div>
 </div>

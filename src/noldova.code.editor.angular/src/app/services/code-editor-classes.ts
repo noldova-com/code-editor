@@ -19,6 +19,9 @@ export class CodeEditorClasses {
   public static readonly lineFold: string = Resources.lineFoldClass;
   public static readonly foldToggle: string = Resources.foldToggleClass;
   public static readonly foldIcon: string = Resources.foldIconClass;
+  public static readonly foldClosed: string = Resources.foldClosedClass;
+  public static readonly foldMark: string = Resources.foldMarkClass;
+  public static readonly foldMarked: string = Resources.foldMarkedClass;
   public static readonly scroller: string = Resources.scrollerClass;
   public static readonly input: string = Resources.inputClass;
   public static readonly caret: string = Resources.caretClass;

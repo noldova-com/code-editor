@@ -13,6 +13,7 @@ import { CommandContext, ConditionValues, CoreCommands, CoreContribution, Editor
 
 import { Expect } from "../../support/expect.js";
 import { HalvedRows } from "../../support/halved-rows.js";
+import { HiddenRows } from "../../support/hidden-rows.js";
 
 @TestClass
 export class EditorSessionTests {
@@ -265,6 +266,20 @@ export class EditorSessionTests {
     editor.caretRows = null;
     EditorSessionTests.run(editor, CoreCommands.cursorUp.id);
     Expect.same(["1:2>1:2"], EditorSessionTests.shown(editor));
+  }
+
+  @TestMethod
+  public movesACaretPastTheLinesAViewHidesAndKeepsASelectionsAnchor(): void {
+    const editor = EditorSessionTests.session("ab\ncd\nef");
+    editor.caretRows = new HiddenRows();
+    editor.placeCaret(EditorSessionTests.at(0, 2), false, false);
+
+    EditorSessionTests.run(editor, CoreCommands.cursorRight.id);
+    Expect.same(["2:0>2:0"], EditorSessionTests.shown(editor));
+    EditorSessionTests.run(editor, CoreCommands.cursorLeft.id);
+    Expect.same(["0:2>0:2"], EditorSessionTests.shown(editor));
+    EditorSessionTests.run(editor, CoreCommands.cursorRight.select.id);
+    Expect.same(["0:2>2:0"], EditorSessionTests.shown(editor));
   }
 
   @TestMethod
