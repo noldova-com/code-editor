@@ -26,6 +26,7 @@ import { HeldRunner } from "../../../fixtures/held-runner.fixture.ts";
 import { LeftPlace } from "../../../fixtures/left-place.fixture.ts";
 import { OtherLook } from "../../../fixtures/other-look.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
+import { ScrollKeys } from "../../../fixtures/scroll-keys.fixture.ts";
 import { SeenFrames } from "../../../fixtures/seen-frames.fixture.ts";
 import { WrappedSides } from "../../../fixtures/wrapped-sides.fixture.ts";
 
@@ -308,6 +309,30 @@ describe("DiffEditorComponent's place", () => {
     await WrappedSides.settledAsync(view);
 
     expect(tops(view)).toEqual(["line 60", "line 60"]);
+  });
+
+  it.each([[0, 1, "scroll key", "line 20"], [1, 0, "scroll key", "line 20"], [0, 1, "arrow key", "line 1"], [1, 0, "arrow key", "line 1"]] as const)("lets side %i's first step lead side %i in the next diff, at the row it followed to in the last one, by a %s to %s", async (stepped, led, way, shown) => {
+    whole();
+    const same: string = LINES.join("\n");
+    const place: DiffPlace | null = await leftAt(await DiffFixture.renderAsync(same, EDITED, DiffLayout.SideBySide), 19);
+    const view: DiffFixture = await DiffFixture.renderAsync(same, EDITED, DiffLayout.SideBySide);
+    await WrappedSides.settledAsync(view);
+    const height: number = view.box(0, DiffSelectors.line, 0).height;
+    WrappedSides.scrollInSteps(view, led, 20, 20 * height);
+    await WrappedSides.settledAsync(view);
+    const followed: readonly string[] = tops(view);
+    view.fixture.componentRef.setInput("startPlace", place);
+    view.fixture.componentRef.setInput("diff", await settledDiff(same, EDITED));
+    await WrappedSides.settledAsync(view);
+    const opened: readonly string[] = tops(view);
+    const input: HTMLElement = view.one(view.pane(stepped), DiffSelectors.input);
+    if (way === "scroll key")
+      ScrollKeys.hold(input);
+    else
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true }));
+    await WrappedSides.settledAsync(view);
+
+    expect([followed, opened, tops(view), positions(view)]).toEqual([["line 20", "line 20"], ["line 19", "line 19"], [shown, shown], 1]);
   });
 
   it("keeps a part after a change of whitespace alone when the texts were compared without such changes before", async () => {

@@ -208,18 +208,25 @@ describe(DiffEditorComponent.name, () => {
     expect([0, 1].map(t => DiffFixture.where(view.view(t).caret()))).toEqual(["0:0", "0:0"]);
   });
 
-  it.each([[0, 1], [1, 0]])("loses no step of a held key on side %i when side %i's own scroll event comes after the next step", async (held, other) => {
+  it.each([[0, 1, "key"], [1, 0, "key"], [0, 1, "wheel"], [1, 0, "wheel"]] as const)("loses no step on side %i when side %i's own scroll event comes after the next step of a held %s", async (held, other, way) => {
     const before: readonly string[] = DiffFixture.lines(200);
     const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
     const [lead = view.host, follower = view.host] = [held, other].map(t => view.one(view.pane(t), DiffSelectors.scroller));
     const input: HTMLElement = view.one(view.pane(held), DiffSelectors.input);
     const tell = (scroller: HTMLElement): boolean => scroller.dispatchEvent(new Event("scroll"));
+    const line: number = view.box(held, DiffSelectors.line, 0).height;
+    const scroll = (): void => {
+      if (way === "key")
+        ScrollKeys.hold(input);
+      else
+        lead.scrollTop += line;
+    };
 
-    ScrollKeys.hold(input);
+    scroll();
     const step: number = lead.scrollTop;
     tell(lead);
     const followed: number = follower.scrollTop;
-    ScrollKeys.hold(input);
+    scroll();
     tell(follower);
     const kept: number = lead.scrollTop;
     tell(lead);

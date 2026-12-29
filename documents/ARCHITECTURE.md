@@ -125,8 +125,8 @@ An app keeps one `EditorRegistries`, the code view's `CodeEditorRegistries`, and
   | `editor.scrollLineUp`, `editor.scrollLineDown` | Ctrl+Up, Ctrl+Down | Ctrl+PageUp, Ctrl+PageDown |
   | `editor.scrollPageUp`, `editor.scrollPageDown` | Alt+PageUp, Alt+PageDown | Cmd+PageUp, Cmd+PageDown |
 
-  A page is the whole rows the view shows; the diff view's two sides scroll together, and a merge view's panes each on their own, as with the wheel.
-  In the diff view the side that follows never leads back: `SideScroll` ignores the scroll event the browser sends for it a frame late, so a held key loses no step.
+  A page is the whole rows the view shows; the diff view's two sides scroll together, and a merge view's panes each on their own, as with the wheel; a text-only view takes these keys on its focused region too.
+  In the diff view the side that follows never leads back: `SideScroll` ignores the scroll event the browser sends for it a frame late, so a held key loses no step; another diff or a restored place starts it anew.
 - Search finds text or a regular expression, with case and whole-word options, through the core's incremental search, highlights every match in view, and moves between matches; replace is part of it.
   The code view's find bar opens with Ctrl+F, or Cmd+F on Mac, seeded with the selected text, and with its replace row on Ctrl+H, or Cmd+Alt+F on Mac, unless the view is read-only; Enter and Shift+Enter move to the next and previous match, Escape on any of its controls closes it and gives the focus back, and a replace or a replace-all is one undo step.
   The bar is one row of a fixed width, so nothing in it moves while the number of matches changes; in a narrow view the find field gets shorter first, down to 6.5rem, and then the number, which shows whole in a tooltip once it is cut off.
