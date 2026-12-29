@@ -238,6 +238,41 @@ describe(DiffEditorComponent.name, () => {
     expect([lead.scrollTop, follower.scrollTop]).toEqual([kept, kept]);
   });
 
+  it.each([[0, 1], [1, 0]])("keeps a wheel step on side %i's other side, %i, made before the browser tells the scroll of a key", async (held, other) => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    const [keyed = view.host, wheeled = view.host] = [held, other].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const line: number = view.box(held, DiffSelectors.line, 0).height;
+
+    ScrollKeys.hold(view.one(view.pane(held), DiffSelectors.input));
+    const followed: number = wheeled.scrollTop;
+    wheeled.scrollTop += line;
+    for (const scroller of [keyed, wheeled])
+      scroller.dispatchEvent(new Event("scroll"));
+    await view.stableAsync();
+
+    expect(followed).toBeCloseTo(line, 0);
+    expect(keyed.scrollTop).toBeCloseTo(2 * line, 0);
+    expect(wheeled.scrollTop).toBe(keyed.scrollTop);
+  });
+
+  it.each([0, 1])("keeps the sides level while lines are added at the end of side %i", async side => {
+    const before: readonly string[] = DiffFixture.lines(60);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    view.fixture.componentRef.setInput("originalReadOnly", false);
+    const scrollers: readonly HTMLElement[] = [0, 1].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    view.one(view.pane(side), DiffSelectors.input).focus();
+    await userEvent.keyboard(navigator.platform.startsWith("Mac") ? "{Meta>}{ArrowDown}{/Meta}" : "{Control>}{End}{/Control}");
+    await view.stableAsync();
+    const from: number = scrollers[side]?.scrollTop ?? 0;
+
+    for (let count: number = 0; count < 3; count++)
+      await userEvent.keyboard("{Enter}");
+
+    await vi.waitFor(() => expect(scrollers[side]?.scrollTop).toBeGreaterThan(from));
+    await vi.waitFor(() => expect(scrollers[0]?.scrollTop).toBe(scrollers[1]?.scrollTop));
+  });
+
   it("lines up side by side the lines of a change that share most of their words, with filler rows where one side has more lines, and shows them inline as one block", async () => {
     const original: string = "a\nconst name = read(b);\ngone();\nuse(name, size);\nz";
     const modified: string = "a\nlog();\nflush();\nconst name = await read(b);\nuse(name, size, 2);\nz";
