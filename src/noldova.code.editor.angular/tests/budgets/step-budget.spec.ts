@@ -49,10 +49,11 @@ describe("StepBudget", () => {
   });
 
   it("judges a repeated step by the repeat with the middle CPU time in a task, so slow ones fail it only when most are slow", () => {
-    const repeat = (task: number): StepMeasure => new StepMeasure(FIND, 900, task, new TraceCpu(task, 300));
+    // The CPU time of each repeat's longest task, then its elapsed time, which a stalled runner makes longer.
+    const middleOf = (repeats: readonly (readonly [number, number])[]): StepMeasure => StepMeasure.middleOf(repeats.map(([cpu, task]) => new StepMeasure(FIND, 900, task, new TraceCpu(cpu, 300))));
 
-    expect(StepBudget.overBudget([StepMeasure.middleOf([102, 45, 101, 30, 60].map(repeat))], FACTOR)).toEqual([]);
-    expect(StepBudget.overBudget([StepMeasure.middleOf([102, 45, 101, 30, 103].map(repeat))], FACTOR)).toEqual([
+    expect(StepBudget.overBudget([middleOf([[102, 102], [45, 105], [101, 101], [30, 200], [60, 150]])], FACTOR)).toEqual([]);
+    expect(StepBudget.overBudget([middleOf([[102, 102], [45, 105], [101, 101], [30, 200], [103, 150]])], FACTOR)).toEqual([
       "find a word only on the last line: 900 ms, 300 ms of it on the CPU, longest task 101 ms, most CPU time in a task 101 ms"
     ]);
     expect(() => StepMeasure.middleOf([])).toThrow("The step was not measured.");
