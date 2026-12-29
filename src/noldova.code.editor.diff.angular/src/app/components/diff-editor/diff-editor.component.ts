@@ -199,6 +199,7 @@ export class DiffEditorComponent implements IDiffNavigator {
       const diff: DocumentDiff = this.diff();
       const start: DiffPlace | null = untracked(this.startPlace);
       this.isCompared = false;
+      this.leading = null;
       if (Object.isNull(start))
         this.endPlacing();
       else
@@ -414,6 +415,7 @@ export class DiffEditorComponent implements IDiffNavigator {
   }
 
   private placeAt(place: DiffPlace): void {
+    this.leading = null;
     this.opened.set(place.opened);
     this.placing.set(place);
   }

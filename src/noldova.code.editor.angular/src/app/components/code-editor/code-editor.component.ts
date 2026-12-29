@@ -658,7 +658,7 @@ export class CodeEditorComponent {
   }
 
   protected onScrollerKeyDown(event: KeyboardEvent): void {
-    if (event.target === this.scroller().nativeElement && (event.ctrlKey || event.metaKey))
+    if (event.target === this.scroller().nativeElement && (event.ctrlKey || event.altKey || event.metaKey))
       this.onKeyDown(event);
   }
 
@@ -979,9 +979,9 @@ export class CodeEditorComponent {
     const caret: CodeShape = this.caretOf(new TextSelection(shown));
     const top: number = caret.top + this.shift();
     if (top < this.top())
-      this.scrollTo(top);
+      this.moveTo(top);
     else if (top + caret.height > this.top() + this.visibleHeight(scroller))
-      this.scrollTo(top + caret.height - this.visibleHeight(scroller));
+      this.moveTo(top + caret.height - this.visibleHeight(scroller));
     if (this.wrap())
       return;
     const start: number = this.content().nativeElement.offsetLeft + measure.inset;
@@ -994,7 +994,15 @@ export class CodeEditorComponent {
   private scrollRows(rows: number): void {
     if (this.hasScrolled())
       this.onScroll();
-    this.scrollTo(this.top() + rows * this.lineHeight());
+    this.moveTo(this.top() + rows * this.lineHeight());
+  }
+
+  // Tells the scroll now, since the browser tells it only a frame late, when a view beside this one may already have put it back.
+  private moveTo(top: number): void {
+    const from: number = this.top();
+    this.scrollTo(top);
+    if (this.top() !== from)
+      this.scrollChange.emit(this.top());
   }
 
   private syncInput(): void {
