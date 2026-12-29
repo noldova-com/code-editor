@@ -325,9 +325,13 @@
   content: "";
 }
 
-.nol-code-editor-fold-mark {
+.nol-code-editor-fold-mark,
+.nol-code-editor-probe-mark {
   margin-inline-start: var(--nol-space-1);
   padding-inline: var(--nol-space-1);
+}
+
+.nol-code-editor-fold-mark {
   border-radius: var(--nol-radius-small, 0.25rem);
   background-color: var(--nol-hover);
   color: var(--nol-text-muted);
@@ -335,7 +339,8 @@
 }
 
 /* Drawn and not text, so nothing that reads the lines takes it for code. */
-.nol-code-editor-fold-mark::before {
+.nol-code-editor-fold-mark::before,
+.nol-code-editor-probe-mark::before {
   content: "\2026";
 }
 

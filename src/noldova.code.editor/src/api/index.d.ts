@@ -1901,7 +1901,7 @@ export declare class EditorSession {
   /**
    * The rows a view draws, which {@link EditorSession.moveLines} counts in
    * place of the document's lines; null, the default, when each line is one
-   * row. A view that wraps its lines sets it.
+   * row. A view that wraps its lines, or hides some of them, sets it.
    */
   caretRows: ICaretRows | null;
 
@@ -4651,6 +4651,17 @@ export interface ICaretRows {
    * @returns The position, which the session clamps into the document.
    */
   moved(position: TextPosition, rows: number, goal: number): TextPosition;
+  /**
+   * Where a caret stands that moves by a character, a word, or to the start or
+   * end of a line or the document, for a view that hides lines. Without it a
+   * caret stands wherever it moves.
+   *
+   * @param position Where the caret would stand.
+   * @param isForward Whether it moves towards the document's end.
+   * @returns The position itself when its line is in view, or the nearest one
+   * past the hidden lines, which the session clamps into the document.
+   */
+  standOf?(position: TextPosition, isForward: boolean): TextPosition;
 }
 
 /**

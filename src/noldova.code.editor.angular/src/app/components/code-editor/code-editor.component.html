@@ -65,6 +65,9 @@ LICENSE file in the root directory of this source tree.
         (compositionstart)="onCompositionStart()" (compositionupdate)="onCompositionUpdate($event)" (compositionend)="onCompositionEnd($event)"
         (paste)="onPaste($event)" (copy)="onCopy($event)" (cut)="onCut($event)" (focus)="focused.set(true)" (blur)="onBlur()"></textarea>
       <span #probe class="nol-code-editor-probe" aria-hidden="true">0</span>
+      @if (headed()) {
+        <span #markProbe class="nol-code-editor-probe" aria-hidden="true"><span class="nol-code-editor-probe-mark"></span></span>
+      }
     </div>
   </div>
 </div>

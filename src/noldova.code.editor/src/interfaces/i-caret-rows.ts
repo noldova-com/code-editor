@@ -12,4 +12,6 @@ export interface ICaretRows {
   goalOf(position: TextPosition): number;
 
   moved(position: TextPosition, rows: number, goal: number): TextPosition;
+
+  standOf?(position: TextPosition, isForward: boolean): TextPosition;
 }

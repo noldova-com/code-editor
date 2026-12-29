@@ -1279,7 +1279,9 @@ export declare class CodeDecorations implements ICodeDecorations {
  * owner holds each fold's state and gives the view new folds when it
  * changes. A headed fold, as code has them, leaves the line before it in view
  * with the toggle on it, and with a mark at its end while the fold is
- * collapsed. A fold of no lines shows nothing. In 0.0.x its lines are its
+ * collapsed. A caret stays out of a collapsed headed fold: it moves past the
+ * hidden lines, and stands at the end of the line before them when the fold
+ * collapses over it. A fold of no lines shows nothing. In 0.0.x its lines are its
  * owner's to remap after an edit.
  */
 export declare class CodeFold {
@@ -1682,8 +1684,10 @@ export declare class CodeEditorComponent {
   readonly sidewaysScroll: OutputEmitterRef<number>;
 
   /**
-   * Emits a fold whose row or toggle was clicked; the owner gives the view
-   * the fold's new state.
+   * Emits a fold whose row or toggle was clicked, or a collapsed headed fold
+   * that hides a caret or the start of a selection, as after a find or an
+   * edit, for its owner to expand it; the owner gives the view the fold's new
+   * state.
    */
   readonly foldToggle: OutputEmitterRef<CodeFold>;
 

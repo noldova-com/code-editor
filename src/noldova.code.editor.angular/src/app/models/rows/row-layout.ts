@@ -20,21 +20,26 @@ export class RowLayout {
   private readonly blocks: readonly CodeBlock[];
   private readonly lines: readonly number[];
   private readonly starts: readonly number[];
+  // The row that stands for the lines each block hides.
+  private readonly stands: readonly number[];
   private readonly before: readonly number[];
   private readonly wrapped: WrappedRows;
 
   public constructor(lineCount: number, blocks: readonly CodeBlock[], wrapped: WrappedRows = WrappedRows.unbroken(lineCount)) {
     const starts: number[] = [];
+    const stands: number[] = [];
     const before: number[] = [0];
     for (const block of blocks) {
       const row: number = wrapped.rowOf(block.line);
       const added: number = Required.at(before, before.length - 1);
       starts.push(row + added);
       before.push(added + block.length - wrapped.rowOf(block.line + block.hidden) + row);
+      stands.push(block.length > 0 ? row + added : RowLayout.headingRowOf(blocks, stands, before, wrapped));
     }
     this.blocks = blocks;
     this.lines = blocks.map(t => t.line);
     this.starts = starts;
+    this.stands = stands;
     this.before = before;
     this.wrapped = wrapped;
     this.rowCount = wrapped.rowOf(lineCount) + Required.at(before, blocks.length);
@@ -43,12 +48,7 @@ export class RowLayout {
   public rowOfLine(line: number): number {
     const count: number = BinarySearchService.upperBound(this.lines, line);
 
-    if (!this.hidingAt(line, count))
-      return this.wrapped.rowOf(line) + Required.at(this.before, count);
-    const block: CodeBlock = Required.at(this.blocks, count - 1);
-
-    // A headed fold has no row of its own, so its lines stand on the one before them.
-    return block.length === 0 ? this.rowOfLine(block.line - 1) : Required.at(this.starts, count - 1);
+    return this.hidingAt(line, count) ? Required.at(this.stands, count - 1) : this.wrapped.rowOf(line) + Required.at(this.before, count);
   }
 
   public rowAt(row: number): LayoutRow {
@@ -59,6 +59,13 @@ export class RowLayout {
       return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
 
     return this.wrapped.rowAt(row - Required.at(this.before, count));
+  }
+
+  // Whether the row is the line's own, not one that stands for it while it is hidden, nor one of the rows inserted before it.
+  public shows(line: number, row: number): boolean {
+    const at: LayoutRow = this.rowAt(row);
+
+    return Object.isNull(at.block) && at.line === line;
   }
 
   public insertedIndexOf(block: CodeBlock): number {
@@ -77,6 +84,17 @@ export class RowLayout {
     const index: number = firstLines.findLastIndex(t => t <= embedded.line);
 
     return index < 0 ? null : this.rowOfInserted(line, index, new TextPosition(embedded.line - Required.at(firstLines, index), embedded.column));
+  }
+
+  // A headed fold has no row of its own, so its lines stand on the line before them, or where that one stands when an earlier fold hides it.
+  private static headingRowOf(blocks: readonly CodeBlock[], stands: readonly number[], before: readonly number[], wrapped: WrappedRows): number {
+    const line: number = Required.at(blocks, stands.length).line - 1;
+    let last: number = stands.length - 1;
+    while (last >= 0 && Required.at(blocks, last).line > line)
+      last--;
+    const earlier: CodeBlock | undefined = blocks[last];
+
+    return !Object.isUndefined(earlier) && line < earlier.line + earlier.hidden ? Required.at(stands, last) : wrapped.rowOf(line) + Required.at(before, last + 1);
   }
 
   private hidingAt(line: number, count: number): boolean {

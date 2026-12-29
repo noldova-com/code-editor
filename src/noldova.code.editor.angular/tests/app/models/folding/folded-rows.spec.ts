@@ -17,6 +17,9 @@ import { CodeBlocks } from "../../../../src/app/models/folding/code-blocks.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
 import { FoldShortcuts } from "../../../../src/app/models/folding/fold-shortcuts.ts";
 import { FoldedRows } from "../../../../src/app/models/folding/folded-rows.ts";
+import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
+import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { LineBreaker } from "../../../../src/app/models/rows/line-breaker.ts";
 import { LineWraps } from "../../../../src/app/models/rows/line-wraps.ts";
 import { RowLayout } from "../../../../src/app/models/rows/row-layout.ts";
@@ -35,6 +38,25 @@ describe("A headed fold", () => {
     expect([2, 3, 6, 7, 8, 19].map(t => layout.rowOfLine(t))).toEqual([2, 2, 2, 3, 3, 3]);
   });
 
+  it("stands with a long chain of others that touch on the one line in view before them, and is passed with them in one step", () => {
+    const count: number = 100_000;
+    const chain: List<CodeFold> = new List<CodeFold>(Array.from({ length: count }, (_, i) => new CodeFold(i + 1, 1, true, null, true)));
+    const blocks: CodeBlocks = new CodeBlocks(count + 2, new List<ICodeDecorations>(), chain);
+    const layout: RowLayout = new RowLayout(count + 2, blocks.blocks);
+    const rows: FoldedRows = new FoldedRows(TextDocument.fromText("text\n".repeat(count + 1)), blocks.blocks, null);
+
+    expect([layout.rowCount, layout.rowOfLine(count), layout.rowOfLine(count + 1), layout.shows(count, 0), layout.shows(count + 1, 1)]).toEqual([2, 0, 1, false, true]);
+    expect([rows.moved(new TextPosition(0, 4), 1, 4).line, rows.standOf(new TextPosition(count, 2), false), rows.standOf(new TextPosition(5, 0), true).line])
+      .toEqual([count + 1, new TextPosition(0, 4), count + 1]);
+  });
+
+  it("stands on the row of a plain fold that hides its heading line, past the rows inserted before it", () => {
+    const rows: List<ICodeDecorations> = new List<ICodeDecorations>([new CodeDecorations(undefined, undefined, undefined, new List<CodeInsertedRows>([new CodeSpacer(3, 2), new CodeSpacer(6, 1)]))]);
+    const layout: RowLayout = new RowLayout(10, new CodeBlocks(10, rows, new List<CodeFold>([new CodeFold(1, 2, true), new CodeFold(3, 1, true, null, true), new CodeFold(6, 2, true, null, true)])).blocks);
+
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(t => layout.rowOfLine(t))).toEqual([1, 1, 1, 4, 5, 5, 5, 7]);
+  });
+
   it("isn't headed at the first line, which has none before it", () => {
     expect([new CodeFold(0, 2, true, null, true).headed, new CodeFold(1, 2, true, null, true).toggleLine]).toEqual([false, 0]);
   });
@@ -45,6 +67,14 @@ describe("A headed fold", () => {
 
     expect([0, 3, 5, 7].map(t => FoldShortcuts.foldAt(folds, t, FoldShortcut.Fold))).toEqual([outer, inner, inner, outer]);
     expect([10, 14].map(t => FoldShortcuts.foldAt(folds, t, FoldShortcut.Unfold))).toEqual([closed, null]);
+  });
+
+  it("unfolds by its heading line before a plain fold beside that line, in either order, and leaves that one the lines with no toggle", () => {
+    const [plain, headed] = [new CodeFold(0, 2, true), new CodeFold(3, 1, true, null, true)];
+
+    for (const folds of [[plain, headed], [headed, plain]])
+      expect([0, 2, 4].map(t => FoldShortcuts.foldAt(new List<CodeFold>(folds), t, FoldShortcut.Unfold))).toEqual([plain, headed, null]);
+    expect(FoldShortcuts.foldAt(new List<CodeFold>([plain]), 2, FoldShortcut.Unfold)).toBe(plain);
   });
 
   it("is passed by a caret that moves up and down, which stops at the first and the last line in view", () => {

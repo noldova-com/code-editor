@@ -36,6 +36,7 @@ import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
 import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
 import { FoldedRows } from "../../models/folding/folded-rows.ts";
+import { FoldedView } from "../../models/folding/folded-view.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
@@ -88,6 +89,7 @@ export class CodeEditorComponent {
   private readonly scroller: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("scroller");
   private readonly content: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("content");
   private readonly textInput: Signal<ElementRef<HTMLTextAreaElement>> = viewChild.required<ElementRef<HTMLTextAreaElement>>("input");
+  private readonly markProbe: Signal<ElementRef<HTMLSpanElement> | undefined> = viewChild<ElementRef<HTMLSpanElement>>("markProbe");
   private readonly probe: Signal<ElementRef<HTMLSpanElement>> = viewChild.required<ElementRef<HTMLSpanElement>>("probe");
   private readonly sizer: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("sizer");
   private readonly lines: Signal<ElementRef<HTMLDivElement>> = viewChild.required<ElementRef<HTMLDivElement>>("lines");
@@ -138,6 +140,7 @@ export class CodeEditorComponent {
   private keptAt: number = 0;
   private readonly waitingPlace: WritableSignal<CodePlace | null> = signal<CodePlace | null>(null);
   private isPlaced: boolean = false;
+  private foldedView: FoldedView | null = null;
   private toldAt: number | null = null;
   private readonly keys: KeyScope = inject(KeyScope);
 
@@ -260,6 +263,17 @@ export class CodeEditorComponent {
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
   protected readonly foldable: Signal<boolean> = computed(() => this.folds().any());
   protected readonly rowed: Signal<boolean> = computed(() => this.marked() || this.foldable());
+  protected readonly headed: Signal<boolean> = computed(() => this.folds().any(t => t.headed));
+  private readonly foldedRows: Signal<FoldedRows | null> = computed(() => {
+    const hidden: readonly CodeBlock[] = this.plan().blocks.filter(t => t.fold?.headed ?? false);
+
+    return hidden.length === 0 ? null : new FoldedRows(this.document(), hidden, this.wraps());
+  });
+  private readonly lineCount: Signal<number> = computed(() => {
+    this.textVersion();
+
+    return this.document().lineCount;
+  });
   private readonly lineFolds: Signal<ReadonlyMap<number, CodeFold>> = computed(() => this.lineFoldsOf());
   protected readonly rows: Signal<readonly CodeRow[]> = computed(() => this.rowsOf());
   private readonly hoveredActions: Signal<CodeGutterActions | null> = computed(() => this.actionsAtPoint(this.pointerY()));
@@ -455,9 +469,11 @@ export class CodeEditorComponent {
       untracked(() => this.wraps()?.ensureLines(lines));
     });
     effect(() => {
-      const wraps: LineWraps | null = this.wraps();
-      const headed: readonly CodeBlock[] = this.plan().blocks.filter(t => t.fold?.headed ?? false);
-      this.session().caretRows = headed.length === 0 ? wraps : new FoldedRows(this.document(), headed, wraps);
+      this.session().caretRows = this.foldedRows() ?? this.wraps();
+    });
+    effect(() => {
+      const view: FoldedView = new FoldedView(this.document(), this.folds(), this.foldedRows(), this.selections());
+      untracked(() => this.keepCaretsShown(view));
     });
     effect(() => {
       const history: UndoHistory = this.history();
@@ -489,6 +505,7 @@ export class CodeEditorComponent {
       this.actionStrip();
       this.rows();
       this.wrap();
+      this.markProbe();
       const width: number = this.viewportWidth();
       if (Object.isNull(measure) || width === 0)
         return;
@@ -857,9 +874,30 @@ export class CodeEditorComponent {
   }
 
   private toggleFold(shortcut: FoldShortcut): void {
-    const fold: CodeFold | null = FoldShortcuts.foldAt(this.folds(), this.session().primary.head.line, shortcut);
+    const lineCount: number = this.lineCount();
+    const fold: CodeFold | null = FoldShortcuts.foldAt(this.folds().where(t => t.startLine < lineCount).toList(), this.session().primary.head.line, shortcut);
     if (!Object.isNull(fold))
       this.foldToggle.emit(fold);
+  }
+
+  // A fold that closes over the caret puts it at the end of the line that heads the fold. A caret or a selection that comes to begin inside a closed fold, as by a find or an
+  // edit, asks the owner to open it.
+  private keepCaretsShown(view: FoldedView): void {
+    const last: FoldedView | null = this.foldedView;
+    this.foldedView = view;
+    const { folds, rows, selections }: FoldedView = view;
+    if (Object.isNull(rows))
+      return;
+    const before: FoldedView | null = last?.document === view.document ? last : null;
+    const shown = (position: TextPosition): TextPosition => before?.folds === folds || before?.rows?.hides(position.line) === true ? position : rows.standOf(position, false);
+    const kept: IReadOnlyList<TextSelection> = selections.select(t => new TextSelection(shown(t.anchor), shown(t.head))).toList();
+    if (!TextSelection.allEqual(selections, kept)) {
+      this.session().select(kept);
+      this.version.update(t => t + 1);
+      this.selectionsChange.emit(this.session().selections);
+    } else if (before?.selections !== selections && selections.any(t => rows.hides(t.anchor.line)))
+      for (const fold of folds.where(t => t.headed && t.collapsed && selections.any(u => t.startLine <= u.anchor.line && u.anchor.line < t.startLine + t.lineCount)))
+        this.foldToggle.emit(fold);
   }
 
   private contextAt(time: number): CommandContext {
@@ -1173,9 +1211,15 @@ export class CodeEditorComponent {
 
   private rowOf(position: TextPosition): number {
     const layout: RowLayout = this.layout();
-    const row: number = layout.rowOfLine(position.line);
+    const { line, column }: TextPosition = this.standOf(position);
+    const row: number = layout.rowOfLine(line);
 
-    return Object.isNull(layout.rowAt(row).block) ? row + this.pieceHolding(position, this.document().lineText(position.line)).index : row;
+    return layout.shows(line, row) ? row + this.pieceHolding(new TextPosition(line, column), this.document().lineText(line)).index : row;
+  }
+
+  // Where a caret is drawn: at the end of the line that heads the fold which hides it, as for the end of a selection of everything.
+  private standOf(position: TextPosition): TextPosition {
+    return this.foldedRows()?.standOf(position, false) ?? position;
   }
 
   private isClamped(scroller: HTMLDivElement): boolean {
@@ -1314,7 +1358,9 @@ export class CodeEditorComponent {
     const start: number = content.getBoundingClientRect().left - sizer.getBoundingClientRect().left + inset;
     sizer.style.setProperty(Resources.textStartProperty, `${start}px`);
     const end: number = Number.parseFloat(getComputedStyle(content).paddingInlineEnd);
-    this.textWidth.set(Math.max(0, Math.floor(width - start - end - Required.value(this.measure()).spaceWidth)));
+    // A row keeps room after its text for the caret, and for the mark of a fold where lines may head one.
+    const rest: number = Math.max(Required.value(this.measure()).spaceWidth, this.markProbe()?.nativeElement.getBoundingClientRect().width ?? 0);
+    this.textWidth.set(Math.max(0, Math.floor(width - start - end - rest)));
     this.ownRange.set(this.wrap() ? 0 : Math.max(0, start + this.longestLine() + end - width));
   }
 
@@ -1412,8 +1458,9 @@ export class CodeEditorComponent {
 
   private lineFoldsOf(): ReadonlyMap<number, CodeFold> {
     const shown: Map<number, CodeFold> = new Map<number, CodeFold>();
+    const lineCount: number = this.lineCount();
     for (const fold of this.folds())
-      if ((fold.headed || !fold.collapsed) && fold.lineCount > 0)
+      if ((fold.headed || !fold.collapsed) && fold.lineCount > 0 && fold.startLine < lineCount && shown.get(fold.toggleLine)?.collapsed !== true)
         shown.set(fold.toggleLine, fold);
 
     return shown;
@@ -1421,11 +1468,12 @@ export class CodeEditorComponent {
 
   private caretOf(selection: TextSelection): CodeShape {
     const measure: TextMeasure | null = this.measure();
-    const text: string = this.document().lineText(selection.head.line);
-    const start: number = this.pieceHolding(selection.head, text).start;
-    const left: number = Object.isNull(measure) ? 0 : measure.x(text.slice(start), selection.head.column - start);
+    const head: TextPosition = this.standOf(selection.head);
+    const text: string = this.document().lineText(head.line);
+    const start: number = this.pieceHolding(head, text).start;
+    const left: number = Object.isNull(measure) ? 0 : measure.x(text.slice(start), head.column - start);
 
-    return new CodeShape(this.rowTop(this.rowOf(selection.head)), left, 0, this.lineHeight());
+    return new CodeShape(this.rowTop(this.rowOf(head)), left, 0, this.lineHeight());
   }
 
   private static isText(data: DataTransfer): boolean {
