@@ -263,6 +263,29 @@ describe("CodeEditorComponent", () => {
     expect([laidOut, view.scroller.scrollLeft, told]).toEqual([own, own, [own]]);
   });
 
+  it.each([["ltr", 300], ["rtl", -300]])("goes back to where it was told once a range that shrank grows again, and tells its owner of neither (%s, %i)", async (direction, told) => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    view.host.dir = direction;
+    view.fixture.componentRef.setInput("sidewaysRange", 400);
+    await view.stableAsync();
+    const reported: number[] = [];
+    view.editor.sidewaysScroll.subscribe(t => reported.push(t));
+    const nextScroll: () => Promise<Event> = () => new Promise<Event>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+    const followed: Promise<Event> = nextScroll();
+    view.editor.scrollSidewaysTo(told);
+    await followed;
+
+    const shrunk: Promise<Event> = nextScroll();
+    view.fixture.componentRef.setInput("sidewaysRange", 200);
+    await shrunk;
+    await view.stableAsync();
+    const bounded: number = view.scroller.scrollLeft;
+    view.fixture.componentRef.setInput("sidewaysRange", 400);
+    await view.stableAsync();
+
+    expect([Math.abs(bounded), view.scroller.scrollLeft, reported]).toEqual([200, told, []]);
+  });
+
   it.each([["ltr", "plain"], ["rtl", "plain"], ["ltr", "colored"], ["rtl", "colored"]])("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit (%s, %s)", async (direction, look) => {
     document.documentElement.dir = direction;
     onTestFinished(() => document.documentElement.removeAttribute("dir"));
