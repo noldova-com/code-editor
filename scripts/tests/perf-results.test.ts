@@ -46,14 +46,25 @@ export class PerfResultsTests {
       ["scroll, work before the frame", [1]], ["scroll frame", [16]], ["search, work before the frame", [4]], ["search, first matches painted", [25]], ["search, last match", [600]], ["diff, 100,000 lines", [100, 90]]]), output);
   }
 
+  @TestMethod
+  public async readsTheCasesAFileMeasuresBesideTheListedOnesAfterThemAsync(): Promise<void> {
+    const output: unknown = JSON.parse(await PerfResultsTests.readAsync({
+      "a-large-file.json": JSON.stringify({ "10,000,000 lines, open": [7, 8], "10,000,000 lines, open, longest task": [3] }), "code-editor.json": PerfResultsTests.EDITOR,
+      "diff-editor.json": PerfResultsTests.DIFF
+    }));
+
+    Assert.areEqual(JSON.stringify([["diff, 100,000 lines", [100, 90]], ["10,000,000 lines, open", [7, 8]], ["10,000,000 lines, open, longest task", [3]]]),
+      JSON.stringify(Array.isArray(output) ? output.slice(-3) : output));
+  }
+
   @TestData("{}", "npm run perf found no samples of \"diff, 100,000 lines\".")
   @TestData("{\"diff, 100,000 lines\": []}", "npm run perf found no samples of \"diff, 100,000 lines\".")
-  @TestData("{\"diff, 100,000 lines\": [1], \"open, sideways\": [1]}", "diff-editor.json has samples of \"open, sideways\", which npm run perf doesn't list.")
+  @TestData("{\"diff, 100,000 lines\": [1], \"open, sideways\": []}", "npm run perf found no samples of \"open, sideways\".")
   @TestData("[1]", "diff-editor.json doesn't hold an object of each case's samples in milliseconds.")
   @TestData("{\"diff, 100,000 lines\": [\"1\"]}", "diff-editor.json doesn't hold an object of each case's samples in milliseconds.")
   @TestData("{\"diff, 100,000 lines\": 1}", "diff-editor.json doesn't hold an object of each case's samples in milliseconds.")
   @TestMethod
-  public async refusesACaseWithNoSamplesOrOneItDoesntListOrAFileOfSomethingElseAsync(diff: string, message: string): Promise<void> {
+  public async refusesACaseWithNoSamplesOrAFileOfSomethingElseAsync(diff: string, message: string): Promise<void> {
     Assert.areEqual(message, await PerfResultsTests.readAsync({ "code-editor.json": PerfResultsTests.EDITOR, "diff-editor.json": diff }));
   }
 
