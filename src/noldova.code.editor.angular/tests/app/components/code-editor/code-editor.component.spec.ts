@@ -241,10 +241,32 @@ describe("CodeEditorComponent", () => {
     expect([bounded, grown, view.scroller.scrollLeft]).toEqual([-200, -300, 0]);
   });
 
-  it.each(["ltr", "rtl"])("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit (%s)", async direction => {
+  it.each([["ltr", 150], ["ltr", 50], ["rtl", -150], ["rtl", -50]])("keeps a scroll of its own that a wider range is laid out before the event of, and tells its owner once (%s, %i)", async (direction, own) => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    view.host.dir = direction;
+    view.fixture.componentRef.setInput("sidewaysRange", 200);
+    await view.stableAsync();
+    const told: number[] = [];
+    view.editor.sidewaysScroll.subscribe(t => told.push(t));
+    const followed: Promise<Event> = new Promise<Event>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+    view.editor.scrollSidewaysTo(Math.sign(own) * 100);
+    await followed;
+
+    const scrolled: Promise<Event> = new Promise<Event>(resolve => view.scroller.addEventListener("scroll", resolve, { once: true }));
+    view.scroller.scrollLeft = own;
+    view.fixture.componentRef.setInput("sidewaysRange", 400);
+    view.fixture.detectChanges();
+    const laidOut: number = view.scroller.scrollLeft;
+    await scrolled;
+    await view.stableAsync();
+
+    expect([laidOut, view.scroller.scrollLeft, told]).toEqual([own, own, [own]]);
+  });
+
+  it.each([["ltr", "plain"], ["rtl", "plain"], ["ltr", "colored"], ["rtl", "colored"]])("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit (%s, %s)", async (direction, look) => {
     document.documentElement.dir = direction;
     onTestFinished(() => document.documentElement.removeAttribute("dir"));
-    const view: EditorFixture = await EditorFixture.renderAsync(`abc\n${"d".repeat(200)}\n`);
+    const view: EditorFixture = await EditorFixture.renderAsync(`abc\n    const ${"d".repeat(200)}\n`, new RenderOptions(look === "colored" ? new KeywordTokenizer() : null));
     const reach: number = view.scroller.scrollWidth - view.scroller.clientWidth;
 
     const own: number = view.editor.ownSidewaysRange();

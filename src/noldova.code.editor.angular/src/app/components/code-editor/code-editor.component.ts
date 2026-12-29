@@ -533,7 +533,7 @@ export class CodeEditorComponent {
     });
     afterRenderEffect(() => {
       this.sidewaysRange();
-      untracked(() => this.follow());
+      untracked(() => this.followAgain());
     });
     afterRenderEffect(() => {
       const place: CodePlace | null = this.waitingPlace();
@@ -544,7 +544,7 @@ export class CodeEditorComponent {
       this.rows();
       this.ownRange();
       if (this.isPlaced)
-        untracked(() => this.follow());
+        untracked(() => this.followAgain());
     });
     afterRenderEffect(() => {
       if (!this.textOnly())
@@ -1415,13 +1415,31 @@ export class CodeEditorComponent {
     this.ownRange.set(this.wrap() ? 0 : Math.max(0, start + this.longestLine() + end - width));
   }
 
+  // A line's first and last span aren't always its ends, since the browser orders its text by the direction it reads in.
   private longestLine(): number {
+    const lines: HTMLDivElement = this.lines().nativeElement;
+    const text: Range = lines.ownerDocument.createRange();
     let longest: number = 0;
-    for (const { firstElementChild: first, lastElementChild: last } of this.lines().nativeElement.children)
-      if (!Object.isNull(first) && !Object.isNull(last))
-        longest = Math.max(longest, last.getBoundingClientRect().right - first.getBoundingClientRect().left);
+    for (const line of lines.children) {
+      text.selectNodeContents(line);
+      longest = Math.max(longest, text.getBoundingClientRect().width);
+    }
 
     return longest;
+  }
+
+  // Leaves a scroll of the view's own in place, whose event is still to come.
+  private followAgain(): void {
+    if (!this.isMovedSideways(this.scroller().nativeElement))
+      this.follow();
+  }
+
+  // Whether the view stands elsewhere than it was last known to, other than at the end of a range that shrank.
+  private isMovedSideways(scroller: HTMLDivElement): boolean {
+    const known: number = Math.abs(this.scrollLeft());
+    const left: number = Math.abs(scroller.scrollLeft);
+
+    return left > known || left < known && left < scroller.scrollWidth - scroller.clientWidth - Resources.scrollStepPixels;
   }
 
   private follow(): void {
