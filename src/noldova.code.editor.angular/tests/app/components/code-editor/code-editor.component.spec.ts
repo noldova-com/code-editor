@@ -280,7 +280,9 @@ describe("CodeEditorComponent", () => {
     await shrunk;
     await view.stableAsync();
     const bounded: number = view.scroller.scrollLeft;
+    const grown: Promise<Event> = nextScroll();
     view.fixture.componentRef.setInput("sidewaysRange", 400);
+    await grown;
     await view.stableAsync();
 
     expect([Math.abs(bounded), view.scroller.scrollLeft, reported]).toEqual([200, told, []]);
