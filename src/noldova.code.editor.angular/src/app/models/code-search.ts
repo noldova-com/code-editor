@@ -89,6 +89,8 @@ export class CodeSearch {
     const { start, end }: CodeTail = placed.tail;
     const shapes: MatchShape[] = [];
     for (const match of results.matchesIn(end.line, end.line + 1)) {
+      if (match.end.column <= start.column)
+        continue;
       const left: number = placed.x(Math.max(match.start.column, start.column), measure);
       const right: number = placed.x(Math.min(match.end.column, end.column), measure);
       if (right > left)

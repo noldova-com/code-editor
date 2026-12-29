@@ -298,8 +298,13 @@ describe("CodeEditorComponent's tailed folds", () => {
     }
   });
 
-  it.each([["a bracket", 3, 4, 4], ["the closing line's indent", 4, 6, 1]])("marks the matches a find has in the closing line as it is shown: %s", async (_, start, end, count) => {
-    const view: EditorFixture = await EditorFixture.renderAsync("ab }  {\n  a\n  }, }\nnext }");
+  it.each([
+    ["after its indent", 3, 4, 5, ["0-1", "3-4"]],
+    ["the whole indent", 4, 6, 1, []],
+    ["across its indent's end", 4, 7, 2, ["0-1"]],
+    ["one space, in its indent and its text", 4, 5, 5, ["2-3"]]
+  ])("marks the matches a find has in the closing line as it is shown: %s", async (_, start, end, count, columns) => {
+    const view: EditorFixture = await EditorFixture.renderAsync("ab }  }{\n  a\n  }, }\nnext }");
     await FoldOwner.ofAsync(view.fixture, tailed(1, 2));
     await selectAsync(view, new TextPosition(0, start), new TextPosition(0, end));
     view.editor.focus();
@@ -307,11 +312,27 @@ describe("CodeEditorComponent's tailed folds", () => {
     await DomWait.untilAsync("the matches are marked", () => view.all(MATCH).length > 0);
     const closing: DOMRect = boxOf(view, TAIL);
     const boxes: readonly DOMRect[] = view.all(MATCH).map(t => t.getBoundingClientRect());
-    const edges: readonly number[] = boxes.filter(t => t.left >= closing.left - 1 && t.top < closing.bottom - 1).flatMap(t => [t.left - closing.left, t.right - closing.right]);
+    const width: number = view.columnLeft(0, 1) - view.columnLeft(0, 0);
+    const columnAt = (x: number): number => Math.round((x - closing.left) / width * 10) / 10;
+    const inClosing: readonly DOMRect[] = boxes.filter(t => t.left >= closing.left - 1 && t.top < closing.bottom - 1);
 
     expect(boxes.length).toBe(count);
-    expect(edges.length).toBe(count === 1 ? 0 : 4);
-    expect(PageStyle.rem(edges[0] ?? 0)).toBeCloseTo(0, 2);
-    expect(PageStyle.rem(edges[3] ?? 0)).toBeCloseTo(0, 2);
+    expect(inClosing.map(t => `${columnAt(t.left)}-${columnAt(t.right)}`)).toEqual(columns);
+  });
+
+  it("marks no match in the part of a closing line that a wrapped view cuts off", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`-\nhidden\n}${"-".repeat(100)}\nnext`);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await FoldOwner.ofAsync(view.fixture, tailed(1, 2));
+    await wrapped.settledAsync();
+    await selectAsync(view, new TextPosition(0, 0), new TextPosition(0, 1));
+    view.editor.focus();
+    await userEvent.keyboard(`{${MOD}>}f{/${MOD}}`);
+    await DomWait.untilAsync("the matches are marked", () => view.all(MATCH).length > 1);
+    const boxes: readonly DOMRect[] = view.all(MATCH).map(t => t.getBoundingClientRect());
+
+    expect(boxes.length).toBeLessThan(100);
+    expect(boxes.filter(t => t.width < 1).length).toBe(0);
+    expect(Math.max(...boxes.map(t => t.right))).toBeLessThanOrEqual(boxOf(view, TAIL).right + 0.5);
   });
 });
