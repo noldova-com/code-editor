@@ -47,4 +47,14 @@ describe("StepBudget", () => {
       "first paint: 2100 ms, 2050 ms of it on the CPU, longest task 0 ms, most CPU time in a task 40 ms"
     ]);
   });
+
+  it("judges a repeated step by the repeat with the middle CPU time in a task, so slow ones fail it only when most are slow", () => {
+    const repeat = (task: number): StepMeasure => new StepMeasure(FIND, 900, task, new TraceCpu(task, 300));
+
+    expect(StepBudget.overBudget([StepMeasure.middleOf([102, 45, 101, 30, 60].map(repeat))], FACTOR)).toEqual([]);
+    expect(StepBudget.overBudget([StepMeasure.middleOf([102, 45, 101, 30, 103].map(repeat))], FACTOR)).toEqual([
+      "find a word only on the last line: 900 ms, 300 ms of it on the CPU, longest task 101 ms, most CPU time in a task 101 ms"
+    ]);
+    expect(() => StepMeasure.middleOf([])).toThrow("The step was not measured.");
+  });
 });

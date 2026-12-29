@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import "@noldova/context.core";
+
 import type { TraceCpu } from "./trace-cpu.fixture.ts";
 
 export class StepMeasure {
@@ -25,6 +27,15 @@ export class StepMeasure {
 
   public get cpuWords(): string {
     return this.isOverFrames ? "on the CPU over all its frames" : "of it on the CPU";
+  }
+
+  // The one of a step's repeats with the middle CPU time in a task, so neither a collection of garbage nor the first run of its code decides.
+  public static middleOf(measures: readonly StepMeasure[]): StepMeasure {
+    const middle: StepMeasure | undefined = measures.toSorted((a, b) => a.cpu.longestTask - b.cpu.longestTask)[Math.floor(measures.length / 2)];
+    if (Object.isUndefined(middle))
+      throw new Error("The step was not measured.");
+
+    return middle;
   }
 
   public format(): string {
