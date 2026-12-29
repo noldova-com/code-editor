@@ -30,9 +30,9 @@ export default class PerfResults {
 
       for (const [name, found] of Object.entries(results)) {
         const values: unknown = found;
-        const list: number[] | undefined = samples.get(name);
-        if (Object.isUndefined(list))
-          throw new CommandFailedException(PerfResults.unknownCase(file, name));
+        // A file's own cases, such as the large file's steps, follow the listed ones.
+        const list: number[] = samples.get(name) ?? [];
+        samples.set(name, list);
         const numbers: readonly number[] = Array.isArray(values) ? values.filter((t: unknown): t is number => Object.isNumber(t)) : [];
         if (!Array.isArray(values) || numbers.length !== values.length)
           throw new CommandFailedException(PerfResults.notResults(file));
@@ -49,10 +49,6 @@ export default class PerfResults {
 
   private static notResults(file: string): string {
     return `${file} doesn't hold an object of each case's samples in milliseconds.`;
-  }
-
-  private static unknownCase(file: string, name: string): string {
-    return `${file} has samples of "${name}", which npm run perf doesn't list.`;
   }
 
   private static noSamples(cases: readonly string[]): string {
