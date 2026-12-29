@@ -28,7 +28,8 @@ const KEYWORD: string = "nol-code-editor-token-keyword";
 const MATCH: string = ".nol-code-editor-match";
 const QUERY: string = "line";
 const FIND: string = navigator.platform.startsWith("Mac") ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}";
-const COUNTED: RegExp = /^\d+ of \d+$/u;
+// The find bar's count with its separators, such as "1 of 1,000,000"; one that still counts ends with "+".
+const COUNTED: RegExp = /^[\d,]+ of [\d,]+$/u;
 const PLAIN: string = EditorFixture.lines(LINES);
 const CODE: string = EditorFixture.code(LINES, "let first = 0;");
 
