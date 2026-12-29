@@ -114,6 +114,14 @@ export class Resources {
   public static readonly foldMacKeys: string = "cmd+alt+BracketLeft";
   public static readonly unfoldKeys: string = "ctrl+shift+BracketRight";
   public static readonly unfoldMacKeys: string = "cmd+alt+BracketRight";
+  public static readonly scrollLineUpKeys: string = "ctrl+up";
+  public static readonly scrollLineUpMacKeys: string = "ctrl+pageup";
+  public static readonly scrollLineDownKeys: string = "ctrl+down";
+  public static readonly scrollLineDownMacKeys: string = "ctrl+pagedown";
+  public static readonly scrollPageUpKeys: string = "alt+pageup";
+  public static readonly scrollPageUpMacKeys: string = "cmd+pageup";
+  public static readonly scrollPageDownKeys: string = "alt+pagedown";
+  public static readonly scrollPageDownMacKeys: string = "cmd+pagedown";
   public static readonly lineClass: string = "nol-code-editor-line";
   public static readonly changeClass: string = "nol-code-editor-change";
   public static readonly lineNumberClass: string = "nol-code-editor-line-number";
@@ -155,6 +163,10 @@ export class Resources {
   public static readonly closeFindCommand: string = "editor.action.closeFind";
   public static readonly foldCommand: string = "editor.fold";
   public static readonly unfoldCommand: string = "editor.unfold";
+  public static readonly scrollLineUpCommand: string = "editor.scrollLineUp";
+  public static readonly scrollLineDownCommand: string = "editor.scrollLineDown";
+  public static readonly scrollPageUpCommand: string = "editor.scrollPageUp";
+  public static readonly scrollPageDownCommand: string = "editor.scrollPageDown";
   public static readonly findVisibleKey: string = "findVisible";
   public static readonly backgroundJobFailedExceptionName: string = "BackgroundJobFailedException";
   public static readonly decimalRadix: number = 10;

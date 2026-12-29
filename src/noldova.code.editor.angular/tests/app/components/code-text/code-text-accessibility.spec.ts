@@ -10,7 +10,7 @@ import "@noldova/context.core";
 
 import type { ComponentFixture } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
@@ -18,6 +18,7 @@ import type { CodeTextComponent } from "../../../../src/app/components/code-text
 import { AccessibleNode } from "../../../fixtures/accessible-node.fixture.ts";
 import { CodeTextFixture } from "../../../fixtures/code-text.fixture.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
+import { ScrollKeys } from "../../../fixtures/scroll-keys.fixture.ts";
 import { TextRun } from "../../../fixtures/text-run.fixture.ts";
 
 const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
@@ -120,6 +121,24 @@ describe("CodeTextComponent for assistive technology", () => {
     expect(scroller(short).getAttribute("tabindex")).toBe("-1");
     expect([document.activeElement, scroller(long).closest("[aria-hidden]")]).toEqual([scroller(long), null]);
     expect([copy.defaultPrevented, data.getData("text/plain")]).toEqual([true, lines.join("\n")]);
+  });
+
+  it("scrolls by a line and by a page with the editor's keys while the region itself has the focus", async () => {
+    const host: HTMLElement = await renderAsync(linesOf(DRAWN_LINES + 1).join("\n"), null, true);
+    const region: HTMLElement = scroller(host);
+    const line: number = lineOf(host, "line 1").getBoundingClientRect().top - lineOf(host, "line 0").getBoundingClientRect().top;
+    const drawn = (text: string): boolean => TextRun.runsOf(host).some(t => t.text === text);
+    await DomWait.untilAsync("the view draws the lines of its limited height", () => drawn("line 12") && !drawn("line 40"));
+    const page: number = Math.floor(region.clientHeight / line) * line;
+    region.focus();
+
+    for (const [keys, top] of [[ScrollKeys.pageDown, page], [ScrollKeys.lineDown, page + line], [ScrollKeys.pageUp, line], [ScrollKeys.lineUp, 0]] as const) {
+      await userEvent.keyboard(keys);
+      await vi.waitFor(() => expect(region.scrollTop).toBeCloseTo(top, 0));
+    }
+
+    expect(page).toBeGreaterThan(line);
+    expect(document.activeElement).toBe(region);
   });
 
   it("leaves a copy that starts on a line inside the region to the browser, even with the whole text selected", async () => {

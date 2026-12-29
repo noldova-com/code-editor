@@ -45,6 +45,7 @@ import { KeywordTokenizer } from "../../../fixtures/keyword-tokenizer.fixture.ts
 import { NextTask } from "../../../fixtures/next-task.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { RemovedChainTokenizer } from "../../../fixtures/removed-chain-tokenizer.fixture.ts";
+import { ScrollKeys } from "../../../fixtures/scroll-keys.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 import { ThemeMode } from "../../../fixtures/theme-mode.fixture.ts";
 import { RowKind } from "../../../fixtures/row-kind.fixture.ts";
@@ -184,6 +185,92 @@ describe(DiffEditorComponent.name, () => {
     left.scrollTop = 20 * lineHeight;
     await DomWait.untilEventAsync("the right pane follows the left", right, DiffValues.scroll, () => right.scrollTop === left.scrollTop);
     expect(right.scrollTop).toBe(left.scrollTop);
+  });
+
+  it("keeps the two sides together while either is scrolled by lines and pages from the keyboard, with both carets where they were", async () => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), ["new", ...before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t)].join("\n"), DiffLayout.SideBySide);
+    const scrollers: readonly HTMLElement[] = [0, 1].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const [left = view.host, right = view.host] = scrollers;
+    const tops = (): readonly number[] => scrollers.map(t => t.scrollTop);
+    const seen: number[] = [];
+    for (const [side, keys] of [[1, ScrollKeys.pageDown], [1, ScrollKeys.lineDown], [0, ScrollKeys.pageDown], [0, ScrollKeys.lineUp]] as const) {
+      view.view(side).focus();
+      const from: number = left.scrollTop;
+      await userEvent.keyboard(keys);
+      await DomWait.untilAsync("both sides scroll", () => left.scrollTop !== from && left.scrollTop === right.scrollTop);
+      await view.stableAsync();
+      expect(new Set(tops()).size).toBe(1);
+      seen.push(left.scrollTop - from);
+    }
+
+    expect(seen.map(t => Math.sign(t))).toEqual([1, 1, 1, -1]);
+    expect([0, 1].map(t => DiffFixture.where(view.view(t).caret()))).toEqual(["0:0", "0:0"]);
+  });
+
+  it.each([[0, 1, "key"], [1, 0, "key"], [0, 1, "wheel"], [1, 0, "wheel"]] as const)("loses no step on side %i when side %i's own scroll event comes after the next step of a held %s", async (held, other, way) => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    const [lead = view.host, follower = view.host] = [held, other].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const input: HTMLElement = view.one(view.pane(held), DiffSelectors.input);
+    const tell = (scroller: HTMLElement): boolean => scroller.dispatchEvent(new Event("scroll"));
+    const line: number = view.box(held, DiffSelectors.line, 0).height;
+    const scroll = (): void => {
+      if (way === "key")
+        ScrollKeys.hold(input);
+      else
+        lead.scrollTop += line;
+    };
+
+    scroll();
+    const step: number = lead.scrollTop;
+    tell(lead);
+    const followed: number = follower.scrollTop;
+    scroll();
+    tell(follower);
+    const kept: number = lead.scrollTop;
+    tell(lead);
+    await view.stableAsync();
+
+    expect(step).toBeGreaterThan(0);
+    expect(followed).toBe(step);
+    expect(Math.abs(kept - 2 * step)).toBeLessThan(1);
+    expect([lead.scrollTop, follower.scrollTop]).toEqual([kept, kept]);
+  });
+
+  it.each([[0, 1], [1, 0]])("keeps a wheel step on side %i's other side, %i, made before the browser tells the scroll of a key", async (held, other) => {
+    const before: readonly string[] = DiffFixture.lines(200);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    const [keyed = view.host, wheeled = view.host] = [held, other].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    const line: number = view.box(held, DiffSelectors.line, 0).height;
+
+    ScrollKeys.hold(view.one(view.pane(held), DiffSelectors.input));
+    const followed: number = wheeled.scrollTop;
+    wheeled.scrollTop += line;
+    for (const scroller of [keyed, wheeled])
+      scroller.dispatchEvent(new Event("scroll"));
+    await view.stableAsync();
+
+    expect(followed).toBeCloseTo(line, 0);
+    expect(keyed.scrollTop).toBeCloseTo(2 * line, 0);
+    expect(wheeled.scrollTop).toBe(keyed.scrollTop);
+  });
+
+  it.each([0, 1])("keeps the sides level while lines are added at the end of side %i", async side => {
+    const before: readonly string[] = DiffFixture.lines(60);
+    const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), before.map((t, i) => i % 5 === 0 ? t.toUpperCase() : t).join("\n"), DiffLayout.SideBySide);
+    view.fixture.componentRef.setInput("originalReadOnly", false);
+    const scrollers: readonly HTMLElement[] = [0, 1].map(t => view.one(view.pane(t), DiffSelectors.scroller));
+    view.one(view.pane(side), DiffSelectors.input).focus();
+    await userEvent.keyboard(navigator.platform.startsWith("Mac") ? "{Meta>}{ArrowDown}{/Meta}" : "{Control>}{End}{/Control}");
+    await view.stableAsync();
+    const from: number = scrollers[side]?.scrollTop ?? 0;
+
+    for (let count: number = 0; count < 3; count++)
+      await userEvent.keyboard("{Enter}");
+
+    await vi.waitFor(() => expect(scrollers[side]?.scrollTop).toBeGreaterThan(from));
+    await vi.waitFor(() => expect(scrollers[0]?.scrollTop).toBe(scrollers[1]?.scrollTop));
   });
 
   it("lines up side by side the lines of a change that share most of their words, with filler rows where one side has more lines, and shows them inline as one block", async () => {

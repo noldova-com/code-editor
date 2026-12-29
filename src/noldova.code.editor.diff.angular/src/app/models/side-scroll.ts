@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import "@noldova/context.core";
+
 import type { CodeEditorComponent } from "@noldova/code.editor.angular";
 import { DiffSide } from "@noldova/code.editor.diff";
 
@@ -15,6 +17,7 @@ export class SideScroll {
   public readonly original: CodeEditorComponent;
   public readonly modified: CodeEditorComponent;
   private readonly side: DiffSide;
+  private followedAt: number | null = null;
 
   public constructor(original: CodeEditorComponent, modified: CodeEditorComponent, side: DiffSide) {
     this.original = original;
@@ -31,8 +34,17 @@ export class SideScroll {
   }
 
   public follow(): void {
-    const other: CodeEditorComponent = this.side === DiffSide.Original ? this.modified : this.original;
-    other.scrollTo(this.scrolled.scrollPosition());
+    this.follower.scrollTo(this.scrolled.scrollPosition());
+    this.followedAt = this.follower.scrollPosition();
+  }
+
+  // Whether a later scroll is only the browser's word, a frame late, that the other side has followed this one, and so moves nothing.
+  public isEchoedBy(later: SideScroll): boolean {
+    return !Object.isNull(this.followedAt) && later.scrolled === this.follower && Math.abs(later.scrolled.scrollPosition() - this.followedAt) < Resources.levelPixels;
+  }
+
+  private get follower(): CodeEditorComponent {
+    return this.side === DiffSide.Original ? this.modified : this.original;
   }
 
   private get scrolled(): CodeEditorComponent {

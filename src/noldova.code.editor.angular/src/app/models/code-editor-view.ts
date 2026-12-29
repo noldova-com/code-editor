@@ -13,11 +13,13 @@ export class CodeEditorView implements ICodeEditorView {
   private readonly open: (replace: boolean) => void;
   private readonly close: () => void;
   private readonly fold: (shortcut: FoldShortcut) => void;
+  private readonly scroll: (rows: number) => void;
 
-  public constructor(open: (replace: boolean) => void, close: () => void, fold: (shortcut: FoldShortcut) => void) {
+  public constructor(open: (replace: boolean) => void, close: () => void, fold: (shortcut: FoldShortcut) => void, scroll: (rows: number) => void) {
     this.open = open;
     this.close = close;
     this.fold = fold;
+    this.scroll = scroll;
   }
 
   public openSearch(replace: boolean): void {
@@ -30,5 +32,9 @@ export class CodeEditorView implements ICodeEditorView {
 
   public toggleFold(shortcut: FoldShortcut): void {
     this.fold(shortcut);
+  }
+
+  public scrollRows(rows: number): void {
+    this.scroll(rows);
   }
 }

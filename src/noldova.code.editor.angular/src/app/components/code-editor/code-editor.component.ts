@@ -94,7 +94,7 @@ export class CodeEditorComponent {
   private readonly registries: EditorRegistries = new EditorRegistries(inject(CodeEditorRegistries).registries);
   private readonly conditions: ConditionValues = new ConditionValues(this.registries.conditions);
   protected readonly tokenTypes: TokenTypeRegistry = this.registries.tokenTypes;
-  private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t));
+  private readonly view: CodeEditorView = new CodeEditorView(t => this.openSearch(t), () => this.closeSearch(), t => this.toggleFold(t), t => this.scrollRows(t));
   private readonly query: WritableSignal<SearchQuery | null> = signal<SearchQuery | null>(null);
   private readonly colors: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
   private readonly prepared: WritableSignal<ViewColors | null> = signal<ViewColors | null>(null);
@@ -137,6 +137,7 @@ export class CodeEditorComponent {
   private keptAt: number = 0;
   private readonly waitingPlace: WritableSignal<CodePlace | null> = signal<CodePlace | null>(null);
   private isPlaced: boolean = false;
+  private toldAt: number | null = null;
   private readonly keys: KeyScope = inject(KeyScope);
 
   public readonly document: InputSignal<TextDocument> = input.required<TextDocument>();
@@ -635,7 +636,9 @@ export class CodeEditorComponent {
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(from + this.scale().topOf(scroller.scrollTop)));
     }
-    if (this.keptTop?.isBlank !== true && !this.isPlaced)
+    const isTold: boolean = this.toldAt === this.top();
+    this.toldAt = null;
+    if (!isTold && this.keptTop?.isBlank !== true && !this.isPlaced)
       this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
       this.followed = null;
@@ -658,7 +661,7 @@ export class CodeEditorComponent {
   }
 
   protected onScrollerKeyDown(event: KeyboardEvent): void {
-    if (event.target === this.scroller().nativeElement && (event.ctrlKey || event.metaKey))
+    if (event.target === this.scroller().nativeElement && (event.ctrlKey || event.altKey || event.metaKey))
       this.onKeyDown(event);
   }
 
@@ -979,9 +982,9 @@ export class CodeEditorComponent {
     const caret: CodeShape = this.caretOf(new TextSelection(shown));
     const top: number = caret.top + this.shift();
     if (top < this.top())
-      this.scrollTo(top);
+      this.moveTo(top);
     else if (top + caret.height > this.top() + this.visibleHeight(scroller))
-      this.scrollTo(top + caret.height - this.visibleHeight(scroller));
+      this.moveTo(top + caret.height - this.visibleHeight(scroller));
     if (this.wrap())
       return;
     const start: number = this.content().nativeElement.offsetLeft + measure.inset;
@@ -989,6 +992,22 @@ export class CodeEditorComponent {
       scroller.scrollLeft = caret.left;
     else if (start + caret.left + measure.spaceWidth > scroller.scrollLeft + scroller.clientWidth)
       scroller.scrollLeft = start + caret.left + measure.spaceWidth - scroller.clientWidth;
+  }
+
+  private scrollRows(rows: number): void {
+    if (this.hasScrolled())
+      this.onScroll();
+    this.moveTo(this.top() + rows * this.lineHeight());
+  }
+
+  // Tells the scroll now, and not again by the browser's event a frame later, when a view beside this one may already have put it back or gone on.
+  private moveTo(top: number): void {
+    const from: number = this.top();
+    this.scrollTo(top);
+    if (this.top() === from)
+      return;
+    this.toldAt = this.top();
+    this.scrollChange.emit(this.top());
   }
 
   private syncInput(): void {

@@ -1423,8 +1423,10 @@ export declare class CodeEditorClasses {
  *
  * @remarks
  * It holds the core's contribution, with its built-in token types, and this
- * package's: the find, replace, close-find, fold and unfold commands and their
- * keys, and the `findVisible` condition. A host injects it to add user key
+ * package's: the find, replace, close-find, fold and unfold commands, the
+ * commands `editor.scrollLineUp`, `editor.scrollLineDown`,
+ * `editor.scrollPageUp` and `editor.scrollPageDown`, which scroll and leave
+ * the cursor where it is, all with their keys, and the `findVisible` condition. A host injects it to add user key
  * bindings, settings, token types or its own contributions; every view styles
  * its tokens by the token types here, whose rules it puts in the page.
  *
@@ -1484,7 +1486,9 @@ export declare enum CodeTextStrength {
  * history. Its keys come from {@link CodeEditorRegistries}: each editor
  * takes a child of the app's set, so a host's bindings, settings and
  * contributions there reach every editor. Ctrl+F, or Cmd+F on Mac, opens its
- * find bar.
+ * find bar. Ctrl+Up and Ctrl+Down, or Ctrl+PageUp and Ctrl+PageDown on Mac,
+ * scroll one line, and Alt+PageUp and Alt+PageDown, or Cmd+PageUp and
+ * Cmd+PageDown on Mac, one page, without moving the cursor.
  *
  * Its element takes these custom properties, each with the interface kit's
  * value when unset: `--nol-code-editor-font-size` and

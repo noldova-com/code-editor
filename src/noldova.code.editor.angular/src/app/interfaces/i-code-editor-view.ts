@@ -12,4 +12,5 @@ export interface ICodeEditorView {
   openSearch(replace: boolean): void;
   closeSearch(): void;
   toggleFold(shortcut: FoldShortcut): void;
+  scrollRows(rows: number): void;
 }

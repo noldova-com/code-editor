@@ -25,6 +25,7 @@ import { MergeHeadsHost } from "../../../fixtures/merge-heads-host.fixture.ts";
 import { MergeFixture } from "../../../fixtures/merge.fixture.ts";
 import { PageStyle } from "../../../fixtures/page-style.fixture.ts";
 import { PlatformFixture } from "../../../fixtures/platform.fixture.ts";
+import { ScrollKeys } from "../../../fixtures/scroll-keys.fixture.ts";
 import { SlowLanguage } from "../../../fixtures/slow-language.fixture.ts";
 import { StyleColor } from "../../../fixtures/style-color.fixture.ts";
 
@@ -344,6 +345,37 @@ describe("MergeEditorComponent", () => {
     const scroller: DOMRect = view.box(view.one(view.result, ".nol-code-editor-scroller"));
     const conflict: DOMRect | undefined = view.all(view.result, ".nol-code-editor-line").find(t => t.textContent === "line 250")?.getBoundingClientRect();
     expect(!Object.isUndefined(conflict) && Math.round(conflict.top - scroller.top) >= 0 && Math.round(conflict.bottom - scroller.bottom) <= 0).toBe(true);
+  });
+
+  it("scrolls the pane with the focus by lines and pages from the keyboard, as the wheel does, and moves no caret and no conflict", async () => {
+    const lines: readonly string[] = Array.from({ length: 300 }, (_, i) => `line ${i}`);
+    const view: MergeFixture = await MergeFixture.renderAsync(lines.join("\n"), lines.with(250, "ours").join("\n"), lines.with(250, "theirs").join("\n"));
+    const panes: readonly HTMLElement[] = [view.side(0), view.side(1), view.result];
+    for (const pane of panes)
+      await MergeFixture.linesAsync(view, pane);
+    const carets = (): readonly TextPosition[] => panes.map(t => view.view(t).caret());
+    const before: readonly TextPosition[] = carets();
+    const told: number = view.actives.length;
+    const tops = (): readonly number[] => panes.map(t => view.one(t, ".nol-code-editor-scroller").scrollTop);
+    const line: number = view.box(view.one(view.result, ".nol-code-editor-line")).height;
+    const seen: (readonly number[])[] = [];
+    const pages: number[] = [];
+    for (const pane of panes) {
+      const scroller: HTMLElement = view.one(pane, ".nol-code-editor-scroller");
+      pages.push(Math.floor(scroller.clientHeight / line));
+      view.view(pane).focus();
+      for (const keys of [ScrollKeys.lineDown, ScrollKeys.pageDown]) {
+        const from: readonly number[] = tops();
+        await userEvent.keyboard(keys);
+        await view.stableAsync();
+        seen.push(tops().map((t, i) => Math.round((t - (from[i] ?? 0)) / line)));
+      }
+    }
+
+    const [first = 0, second = 0, result = 0] = pages;
+    expect(Math.min(...pages)).toBeGreaterThan(1);
+    expect(seen).toEqual([[1, 0, 0], [first, 0, 0], [0, 1, 0], [0, second, 0], [0, 0, 1], [0, 0, result]]);
+    expect([carets(), view.actives.length]).toEqual([before, told]);
   });
 
   it("has every conflict unresolved again once a deletion of the whole result is undone, and takes a side for one of them alone", async () => {
