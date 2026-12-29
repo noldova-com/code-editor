@@ -4,6 +4,26 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.22
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.140 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- On Windows and Linux, Ctrl+Up and Ctrl+Down scroll one line. They no longer go to the start and the end of the file, and Ctrl+Shift+Up and Ctrl+Shift+Down no longer select to there. Ctrl+Home, Ctrl+End and their Shift forms still do. An app that wants the earlier keys binds them in `CodeEditorRegistries` (#358, #356).
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, as their peer from 0.0.140, below 0.1.0, in place of from 0.0.137 (#352, #351).
+
+**New:**
+
+- **An editor can show what lies behind it:** `CodeEditorComponent`, `DiffEditorComponent` and `MergeEditorComponent` have the new input `transparent`, off by default. An app sets it on an editor that fills a view, whose own color then shows. The colors of changes, the selection and found words stay, and code scrolled sideways ends at the edge of the line numbers (#355, #353).
+- **Scrolling with the keyboard:** `editor.scrollLineUp`, `editor.scrollLineDown`, `editor.scrollPageUp` and `editor.scrollPageDown` scroll by a line or a page and leave the cursor and the selection where they are. Their keys are Ctrl+Up, Ctrl+Down, Alt+PageUp and Alt+PageDown, and on Mac Ctrl+PageUp, Ctrl+PageDown, Cmd+PageUp and Cmd+PageDown. The two sides of a diff scroll together (#358, #356).
+- **A block of code folds to its first line:** `CodeFold` takes `headed` and `markColor`. The line before a headed fold stays in view with the toggle on it and a "…" at its end, in the mark's color when one is given. `toggleLine` tells which line shows the toggle, and `CodeEditorClasses` has `foldClosed`, `foldMark` and `foldMarked`. The cursor never stands in the hidden lines, and a find or an edit that leads into them asks the owner, through `foldToggle`, to open the fold. For this `ICaretRows` in the core has the new optional method `standOf`. Folds that aren't headed stay as they were (#360, #357).
+
+**Fixed:**
+
+- In a diff, the side being scrolled no longer loses steps to the other side's late scroll event, and the first key after a restored place is no longer pulled back (#358, #356).
+- A narrow diff in the automatic layout opens with one column at once. It could show two sides for its first frame (#348, #336).
+
 ## 0.0.21
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.137 and `@noldova/diff` 0.0.4.
