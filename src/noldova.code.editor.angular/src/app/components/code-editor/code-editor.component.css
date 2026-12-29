@@ -348,6 +348,20 @@
   text-decoration: underline wavy;
 }
 
+/* A box of its own, so its tabs count from its start. */
+.nol-code-editor-fold-tail,
+.nol-code-editor-probe-tail {
+  display: inline-block;
+  margin-inline-start: var(--nol-space-1);
+  vertical-align: top;
+}
+
+/* A wrapped view has no way to a closing line's end past its edge. */
+:host(.nol-code-editor-wrap) .nol-code-editor-fold-tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .nol-code-editor-action-icon {
   font-size: 0.875rem;
 }

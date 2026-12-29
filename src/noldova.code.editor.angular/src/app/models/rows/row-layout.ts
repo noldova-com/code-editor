@@ -34,7 +34,7 @@ export class RowLayout {
       const added: number = Required.at(before, before.length - 1);
       starts.push(row + added);
       before.push(added + block.length - wrapped.rowOf(block.line + block.hidden) + row);
-      stands.push(block.length > 0 ? row + added : RowLayout.headingRowOf(blocks, stands, before, wrapped));
+      stands.push(block.length > 0 && Object.isNull(block.heading) ? row + added : RowLayout.headingRowOf(blocks, stands, before, wrapped));
     }
     this.blocks = blocks;
     this.lines = blocks.map(t => t.line);
@@ -55,8 +55,12 @@ export class RowLayout {
     const count: number = BinarySearchService.upperBound(this.starts, row);
     const block: CodeBlock | undefined = this.blocks[count - 1];
     const start: number = this.starts[count - 1] ?? 0;
-    if (!Object.isUndefined(block) && row < start + block.length)
+    if (!Object.isUndefined(block) && row < start + block.length) {
+      if (!Object.isNull(block.heading))
+        return new LayoutRow(block.heading, null, 0, this.wrapped.startsOf(block.heading).length + row - start);
+
       return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
+    }
 
     return this.wrapped.rowAt(row - Required.at(this.before, count));
   }

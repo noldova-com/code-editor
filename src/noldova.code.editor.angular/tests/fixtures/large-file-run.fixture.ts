@@ -276,8 +276,8 @@ export class LargeFileRun {
       if ([...shown.host.querySelectorAll(LargeFileRun.LINE_NUMBER)].some(t => t.textContent.trim() === String(line + 1)) !== isShown)
         throw new Error(`The folds ${isShown ? "hide" : "show"} line ${line}.`);
     };
-    const folds: readonly CodeFold[] = Array.from({ length: count }, (_, i) => new CodeFold(i * every + 2, 2, true, null, true));
-    const opened: readonly CodeFold[] = folds.with(middle, new CodeFold(middle * every + 2, 2, false, null, true));
+    const folds: readonly CodeFold[] = Array.from({ length: count }, (_, i) => new CodeFold(i * every + 2, 2, true, null, true, null, true));
+    const opened: readonly CodeFold[] = folds.with(middle, new CodeFold(middle * every + 2, 2, false, null, true, null, true));
     shown.editor.focus();
     const closings: StepMeasure[] = [];
     for (let closing: number = 0; closing < LargeFileRun.CLOSINGS; closing++) {

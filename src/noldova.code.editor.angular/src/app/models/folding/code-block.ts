@@ -26,6 +26,11 @@ export class CodeBlock {
     this.fold = fold;
   }
 
+  // The line that heads a fold, whose rows stand below that line's own.
+  public get heading(): number | null {
+    return this.fold?.headed === true ? this.line - 1 : null;
+  }
+
   public get isLine(): boolean {
     return Object.isNull(this.rows) && Object.isNull(this.fold);
   }

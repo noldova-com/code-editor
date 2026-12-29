@@ -47,7 +47,7 @@ describe("CodeEditorComponent on a 1,000,000-line document", () => {
     expect(StepBudget.overBudget(measures, factor), `Over budget at a limit factor of ${factor}`).toEqual([]);
   }, TIMEOUT);
 
-  it("with 100,000 headed folds, keeps a scroll frame's work within 16 ms and blocks the page for no step over 50 ms, closing them all, opening one and moving the caret past them included, each times the shared timing limit factor", async () => {
+  it("with 100,000 headed folds that show their closing lines, keeps a scroll frame's work within 16 ms and blocks the page for no step over 50 ms, closing them all, opening one and moving the caret past them included, each times the shared timing limit factor", async () => {
     const measures: readonly StepMeasure[] = await LargeFileRun.foldedAsync(LINES);
     const factor: number = TimingLimit.factor;
 
