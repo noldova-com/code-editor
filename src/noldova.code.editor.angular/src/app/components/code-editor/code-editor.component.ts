@@ -533,7 +533,7 @@ export class CodeEditorComponent {
     });
     afterRenderEffect(() => {
       this.sidewaysRange();
-      untracked(() => this.follow());
+      untracked(() => this.followAgain());
     });
     afterRenderEffect(() => {
       const place: CodePlace | null = this.waitingPlace();
@@ -544,7 +544,7 @@ export class CodeEditorComponent {
       this.rows();
       this.ownRange();
       if (this.isPlaced)
-        untracked(() => this.follow());
+        untracked(() => this.followAgain());
     });
     afterRenderEffect(() => {
       if (!this.textOnly())
@@ -637,7 +637,7 @@ export class CodeEditorComponent {
   public scrollSidewaysTo(left: number): void {
     if (Math.abs(left - this.scroller().nativeElement.scrollLeft) > Resources.scrollStepPixels)
       this.awaited = null;
-    this.followed = Math.max(0, left);
+    this.followed = left;
     this.follow();
   }
 
@@ -1403,22 +1403,43 @@ export class CodeEditorComponent {
   private measureText(inset: number, width: number): void {
     const sizer: HTMLDivElement = this.sizer().nativeElement;
     const content: HTMLDivElement = this.content().nativeElement;
-    const start: number = content.getBoundingClientRect().left - sizer.getBoundingClientRect().left + inset;
+    const style: CSSStyleDeclaration = getComputedStyle(content);
+    const inner: DOMRect = content.getBoundingClientRect();
+    const outer: DOMRect = sizer.getBoundingClientRect();
+    const start: number = (style.direction === Resources.rightToLeft ? outer.right - inner.right : inner.left - outer.left) + inset;
     sizer.style.setProperty(Resources.textStartProperty, `${start}px`);
-    const end: number = Number.parseFloat(getComputedStyle(content).paddingInlineEnd);
+    const end: number = Number.parseFloat(style.paddingInlineEnd);
     // A row keeps room after its text for the caret, and for the mark of a fold where lines may head one.
     const rest: number = Math.max(Required.value(this.measure()).spaceWidth, this.markProbe()?.nativeElement.getBoundingClientRect().width ?? 0);
     this.textWidth.set(Math.max(0, Math.floor(width - start - end - rest)));
     this.ownRange.set(this.wrap() ? 0 : Math.max(0, start + this.longestLine() + end - width));
   }
 
+  // A line's first and last span aren't always its ends, since the browser orders its text by the direction it reads in.
   private longestLine(): number {
+    const lines: HTMLDivElement = this.lines().nativeElement;
+    const text: Range = lines.ownerDocument.createRange();
     let longest: number = 0;
-    for (const { firstElementChild: first, lastElementChild: last } of this.lines().nativeElement.children)
-      if (!Object.isNull(first) && !Object.isNull(last))
-        longest = Math.max(longest, last.getBoundingClientRect().right - first.getBoundingClientRect().left);
+    for (const line of lines.children) {
+      text.selectNodeContents(line);
+      longest = Math.max(longest, text.getBoundingClientRect().width);
+    }
 
     return longest;
+  }
+
+  // Leaves a scroll of the view's own in place, whose event is still to come.
+  private followAgain(): void {
+    if (!this.isMovedSideways(this.scroller().nativeElement))
+      this.follow();
+  }
+
+  // Whether the view stands elsewhere than it was last known to, other than at the end of a range that shrank.
+  private isMovedSideways(scroller: HTMLDivElement): boolean {
+    const known: number = Math.abs(this.scrollLeft());
+    const left: number = Math.abs(scroller.scrollLeft);
+
+    return left > known || left < known && left < scroller.scrollWidth - scroller.clientWidth - Resources.scrollStepPixels;
   }
 
   private follow(): void {

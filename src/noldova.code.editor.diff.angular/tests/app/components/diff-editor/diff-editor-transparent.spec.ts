@@ -41,15 +41,13 @@ describe("DiffEditorComponent without a background", () => {
     expect(paints()).toEqual(changes);
   });
 
-  it.each(["ltr", "rtl"])("ends each side's code at the edge of its line numbers however far it is scrolled sideways, and draws a blank's stripes across both (%s)", async direction => {
+  it.each([["ltr", 0], ["ltr", 1], ["rtl", 0], ["rtl", 1]])("ends each side's code at the edge of its line numbers however far either is scrolled sideways, and draws a blank's stripes across both (%s, side %i)", async (direction, side) => {
     const view: DiffFixture = await DiffFixture.renderAsync(BEFORE, AFTER, DiffLayout.SideBySide, null, undefined, { transparent: true });
     view.host.dir = direction;
     await view.stableAsync();
     const clip: string = direction === "rtl" ? "inset(0px 100px 0px 0px)" : "inset(0px 0px 0px 100px)";
-    for (const pane of [view.pane(0), view.pane(1)]) {
-      view.one(pane, ".nol-code-editor-scroller").scrollLeft = direction === "rtl" ? -100 : 100;
-      await vi.waitFor(() => expect(getComputedStyle(view.one(pane, ".nol-code-editor-content")).clipPath).toBe(clip), { timeout: 10_000 });
-    }
+    view.one(view.pane(side), ".nol-code-editor-scroller").scrollLeft = direction === "rtl" ? -100 : 100;
+    await vi.waitFor(() => expect([0, 1].map(t => getComputedStyle(view.one(view.pane(t), ".nol-code-editor-content")).clipPath)).toEqual([clip, clip]), { timeout: 10_000 });
 
     const pane: DOMRect = view.one(view.pane(0), ".nol-code-editor-scroller").getBoundingClientRect();
     const blanks: readonly HTMLElement[] = view.all(view.pane(0), ".nol-code-editor-row.nol-code-editor-row-spacer");

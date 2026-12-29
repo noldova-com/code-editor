@@ -362,6 +362,20 @@ describe(DiffEditorComponent.name, () => {
     expect([Math.abs((first[0] ?? 0) - (first[1] ?? 0)) <= 1, Math.abs((wide[0] ?? 0) - (wide[1] ?? 0)) <= 1, widened]).toEqual([true, true, [500, 500]]);
   });
 
+  it.each(["ltr", "rtl"])("scrolls a side whose lines all fit as far as an indented, colored line of the other side reaches (%s)", async direction => {
+    document.documentElement.dir = direction;
+    onTestFinished(() => document.documentElement.removeAttribute("dir"));
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nb", `a\n    const ${"x".repeat(200)}`, DiffLayout.SideBySide, new KeywordTokenizer());
+    const short: HTMLElement = view.one(view.pane(0), DiffSelectors.scroller);
+    const long: HTMLElement = view.one(view.pane(1), DiffSelectors.scroller);
+    const end: number = long.scrollWidth - long.clientWidth;
+    long.scrollLeft = direction === "rtl" ? -end : end;
+    await DomWait.untilEventAsync("the short side follows", short, DiffValues.scroll, () => short.scrollLeft !== 0);
+
+    expect(end).toBeGreaterThan(500);
+    expect(Math.abs(short.scrollLeft - long.scrollLeft)).toBeLessThanOrEqual(1);
+  });
+
   it("shows the pointer cursor over the whole unchanged-lines band, from the pane's start edge to its end, since a click anywhere on it shows the lines", async () => {
     const before: readonly string[] = DiffFixture.lines(40);
     const view: DiffFixture = await DiffFixture.renderAsync(before.join("\n"), [...before.slice(0, 20), "new 0", ...before.slice(20)].join("\n"), DiffLayout.SideBySide);
