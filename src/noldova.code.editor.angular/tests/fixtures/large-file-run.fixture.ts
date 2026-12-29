@@ -49,6 +49,7 @@ export class LargeFileRun {
   private static readonly SCROLL_FRAMES: number = 30;
   private static readonly SCROLL_STEP: number = 100;
   private static readonly BACKGROUND_MILLISECONDS: number = 1000;
+  private static readonly CLOSINGS: number = 5;
   private static readonly SEARCH_BOUND: number = 600_000;
   private static readonly STATUS: string = ".nol-find-bar-status";
   private static readonly NO_RESULTS: string = "No results";
@@ -278,7 +279,12 @@ export class LargeFileRun {
     const folds: readonly CodeFold[] = Array.from({ length: count }, (_, i) => new CodeFold(i * every + 2, 2, true, null, true));
     const opened: readonly CodeFold[] = folds.with(middle, new CodeFold(middle * every + 2, 2, false, null, true));
     shown.editor.focus();
-    measures.push(await LargeFileRun.measureAsync("fold every block", () => showAsync(folds, 2, false)));
+    const closings: StepMeasure[] = [];
+    for (let closing: number = 0; closing < LargeFileRun.CLOSINGS; closing++) {
+      await showAsync([], 2, true);
+      closings.push(await LargeFileRun.measureAsync("fold every block, the middle of 5", () => showAsync(folds, 2, false)));
+    }
+    measures.push(StepMeasure.middleOf(closings));
     await LargeFileRun.selectAsync(shown, middle * every);
     measures.push(await LargeFileRun.measureAsync("open one fold in the middle", () => showAsync(opened, middle * every + 2, true)));
     measures.push(await LargeFileRun.measureAsync("close it again", () => showAsync(folds, middle * every + 2, false)));
