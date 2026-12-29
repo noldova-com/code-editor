@@ -36,8 +36,8 @@ export class CodeBlocks {
     const rows: readonly InsertedRows[] = Object.isNull(wraps) ? given
       : given.map(t => t instanceof CodeEmbeddedLines ? new WrappedEmbeddedLines(t, wraps.breaker) : t);
     const inserted: readonly CodeBlock[] = rows.map(t => new CodeBlock(t.beforeLine, t.rowCount, 0, t, null));
-    this.blocks = [...inserted, ...collapsed, ...CodeBlocks.tallLinesOf(lineCount, collapsed, wraps, leastRows)].sort((a, b) => a.line - b.line || a.hidden - b.hidden);
-    this.lowered = new Set<CodeFold>(collapsed.filter(t => t.length > 0 && !Object.isNull(t.heading)).map(t => Required.value(t.fold)));
+    this.blocks = [...collapsed, ...inserted, ...CodeBlocks.tallLinesOf(lineCount, collapsed, wraps, leastRows)].sort((a, b) => a.line - b.line || a.hidden - b.hidden);
+    this.lowered = new Set<CodeFold>(collapsed.filter(t => t.isLowered).map(t => Required.value(t.fold)));
     this.largestNumber = rows.reduce((a, t) => Math.max(a, t.largestNumber),
       layers.aggregate(lineCount, (a, t) => Math.max(a, t.numbering?.largest ?? 0)));
   }
@@ -65,9 +65,10 @@ export class CodeBlocks {
       const hidden: number = Math.min(fold.lineCount, lineCount - fold.startLine);
       if (hidden === 0 || fold.startLine < end)
         continue;
-      // A line that an earlier fold hides shows nothing of the fold it heads.
-      const isShown: boolean = !fold.headed || fold.toggleLine >= end && tails?.needsRow(fold) === true;
-      kept.push(new CodeBlock(fold.startLine, isShown ? 1 : 0, hidden, null, fold));
+      // A line that an earlier fold hides shows nothing of the fold it heads. The row below a heading line stands before the rows inserted there.
+      if (fold.toggleLine >= end && tails?.needsRow(fold) === true)
+        kept.push(new CodeBlock(fold.startLine, 1, 0, null, fold));
+      kept.push(new CodeBlock(fold.startLine, fold.headed ? 0 : 1, hidden, null, fold));
       end = fold.startLine + hidden;
     }
 

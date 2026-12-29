@@ -11,6 +11,8 @@ import "@noldova/context.core";
 import { type SearchQuery, type SearchResults, type TextDocument, TextRange, TextSearch, type TextSelection } from "@noldova/code.editor";
 
 import { Resources } from "../../resources.ts";
+import type { CodeTail } from "./folding/code-tail.ts";
+import type { PlacedTail } from "./folding/placed-tail.ts";
 import type { LayoutRow } from "./rows/layout-row.ts";
 import { LineBreaker } from "./rows/line-breaker.ts";
 import type { LineWraps } from "./rows/line-wraps.ts";
@@ -57,12 +59,16 @@ export class CodeSearch {
   }
 
   public static shapesOf(results: SearchResults, document: TextDocument, layout: RowLayout, rows: readonly number[], measure: TextMeasure,
-    current: TextRange, shift: number, wraps: LineWraps | null = null): readonly MatchShape[] {
+    current: TextRange, shift: number, wraps: LineWraps | null, tailAt: (row: number) => PlacedTail | null): readonly MatchShape[] {
     const shapes: MatchShape[] = [];
     for (const row of rows) {
       const item: LayoutRow = layout.rowAt(row);
       if (!Object.isNull(item.block))
         continue;
+      const top: number = row * measure.lineHeight - shift;
+      const placed: PlacedTail | null = tailAt(row);
+      if (!Object.isNull(placed))
+        shapes.push(...CodeSearch.tailShapesOf(results, placed, top, measure, current));
       const line: string = document.lineText(item.line);
       const piece: RowPiece = RowPiece.at(wraps?.startsOf(item.line) ?? LineBreaker.unbroken, item.piece, line.length);
       const text: string = line.slice(piece.start, piece.end);
@@ -72,8 +78,21 @@ export class CodeSearch {
         if (end <= start)
           continue;
         const left: number = measure.x(text, start - piece.start);
-        shapes.push(new MatchShape(row * measure.lineHeight - shift, left, measure.x(text, end - piece.start) - left, match.equals(current)));
+        shapes.push(new MatchShape(top, left, measure.x(text, end - piece.start) - left, match.equals(current)));
       }
+    }
+
+    return shapes;
+  }
+
+  private static tailShapesOf(results: SearchResults, placed: PlacedTail, top: number, measure: TextMeasure, current: TextRange): readonly MatchShape[] {
+    const { start, end }: CodeTail = placed.tail;
+    const shapes: MatchShape[] = [];
+    for (const match of results.matchesIn(end.line, end.line + 1)) {
+      const left: number = placed.x(Math.max(match.start.column, start.column), measure);
+      const right: number = placed.x(Math.min(match.end.column, end.column), measure);
+      if (right > left)
+        shapes.push(new MatchShape(top, left, right - left, match.equals(current)));
     }
 
     return shapes;

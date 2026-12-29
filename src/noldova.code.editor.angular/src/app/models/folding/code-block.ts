@@ -26,9 +26,9 @@ export class CodeBlock {
     this.fold = fold;
   }
 
-  // The line that heads a fold, whose rows stand below that line's own.
-  public get heading(): number | null {
-    return this.fold?.headed === true ? this.line - 1 : null;
+  // Whether it is the row for a headed fold's mark and closing line, which stands right below the rows of the line that heads the fold.
+  public get isLowered(): boolean {
+    return this.length > 0 && this.fold?.headed === true;
   }
 
   public get isLine(): boolean {

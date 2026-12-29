@@ -14,9 +14,14 @@ import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { CodeBar } from "../../../../src/app/models/decorations/code-bar.ts";
+import type { CodeBarAction } from "../../../../src/app/models/decorations/code-bar-action.ts";
 import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
+import type { CodeGutterMarker } from "../../../../src/app/models/decorations/code-gutter-marker.ts";
 import { CodeLineDecoration } from "../../../../src/app/models/decorations/code-line-decoration.ts";
+import type { CodeRangeDecoration } from "../../../../src/app/models/decorations/code-range-decoration.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
 import { DomWait } from "../../../fixtures/dom-wait.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { FoldOwner } from "../../../fixtures/fold-owner.fixture.ts";
@@ -26,6 +31,8 @@ import { RenderOptions } from "../../../fixtures/render-options.fixture.ts";
 import { TinyTokenizer } from "../../../fixtures/tiny-tokenizer.fixture.ts";
 import { WrapFixture } from "../../../fixtures/wrap.fixture.ts";
 
+const MOD: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+const MATCH: string = ".nol-code-editor-match";
 const LINE: string = ".nol-code-editor-line";
 const MARK: string = ".nol-code-editor-fold-mark";
 const TAIL: string = ".nol-code-editor-fold-tail";
@@ -238,5 +245,73 @@ describe("CodeEditorComponent's tailed folds", () => {
     await wrapped.settledAsync();
 
     expect(wrapped.texts).toEqual(["a", "e"]);
+  });
+
+  it.each([1, 3])("draws the row below once, right under a heading line of %i rows and before a bar inserted there", async rows => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`ab\nhidden\n}${"é".repeat(100)}\nnext`);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await FoldOwner.ofAsync(view.fixture, tailed(1, 2));
+    view.fixture.componentRef.setInput("leastRows", new Map<number, number>([[0, rows]]));
+    view.fixture.componentRef.setInput("decorations", new List<CodeDecorations>([new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
+      new List<CodeGutterMarker>(), new List<CodeInsertedRows>([new CodeBar("bar", 1, "note", null, new List<CodeBarAction>())]))]));
+    await wrapped.settledAsync();
+    const rowOf = (selector: string): readonly number[] => view.all(selector).map(t => Math.floor((t.getBoundingClientRect().top - view.lineBox(0).top) / view.lineBox(0).height + 0.5));
+
+    expect([rowOf(MARK), rowOf(TAIL), rowOf(".nol-code-editor-bar")]).toEqual([[rows], [rows], [rows + 1]]);
+    expect(wrapped.texts.at(-1)).toBe("next");
+    expect(view.editor.wrappedLines().has(0)).toBe(false);
+  });
+
+  it("keeps the row below at the top of the view when the width changes", async () => {
+    const line = (index: number): string => `${100 + index} ${WrapFixture.words}`;
+    const view: EditorFixture = await EditorFixture.renderAsync([line(0), line(1), "hidden", `}${"é".repeat(100)}`, ...Array.from({ length: 60 }, (_, i) => line(i))].join("\n"));
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    await FoldOwner.ofAsync(view.fixture, tailed(2, 2));
+    await wrapped.settledAsync();
+    await view.scrollToAsync(boxOf(view, TAIL).top - view.scroller.getBoundingClientRect().top);
+    const tops: string[] = [wrapped.topText.slice(0, 2)];
+    for (const width of ["14rem", "30rem"]) {
+      await wrapped.resizeAsync(width);
+      tops.push(wrapped.topText.slice(0, 2));
+    }
+
+    expect(tops).toEqual(["}é", "}é", "}é"]);
+  });
+
+  it.each([[false, 0], [true, 1]])("marks the mark and the closing line selected with the hidden lines alone, in either direction, in a wrapped view: %s", async (isWrapped, row) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`ab\n  a\n  }${isWrapped ? "é".repeat(100) : ""}\nnext`);
+    view.fixture.componentRef.setInput("wrap", isWrapped);
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, tailed(1, 2, false));
+    const [start, end]: readonly [TextPosition, TextPosition] = [new TextPosition(1, 0), new TextPosition(3, 1)];
+    for (const [anchor, head] of [[start, end], [end, start]] as const) {
+      await selectAsync(view, anchor, head);
+      owner.turn(1);
+      await view.stableAsync();
+      const closed: readonly number[] = owner.closed;
+      const [shape, next, ...others]: readonly DOMRect[] = view.all(SELECTION).map(t => t.getBoundingClientRect());
+
+      expect([closed, others.length, Math.round(((shape?.top ?? 0) - view.lineBox(0).top) / view.lineBox(0).height), (next?.top ?? 0) > (shape?.top ?? 0)]).toEqual([[1], 0, row, true]);
+      expect(PageStyle.rem((shape?.left ?? 0) - view.columnLeft(0, 0))).toBeCloseTo(isWrapped ? 0 : PageStyle.rem(view.columnLeft(0, 2) - view.columnLeft(0, 0)), 2);
+      expect(shape?.right).toBeGreaterThan(boxOf(view, TAIL).right);
+      owner.turn(1);
+      await view.stableAsync();
+    }
+  });
+
+  it.each([["a bracket", 3, 4, 4], ["the closing line's indent", 4, 6, 1]])("marks the matches a find has in the closing line as it is shown: %s", async (_, start, end, count) => {
+    const view: EditorFixture = await EditorFixture.renderAsync("ab }  {\n  a\n  }, }\nnext }");
+    await FoldOwner.ofAsync(view.fixture, tailed(1, 2));
+    await selectAsync(view, new TextPosition(0, start), new TextPosition(0, end));
+    view.editor.focus();
+    await userEvent.keyboard(`{${MOD}>}f{/${MOD}}`);
+    await DomWait.untilAsync("the matches are marked", () => view.all(MATCH).length > 0);
+    const closing: DOMRect = boxOf(view, TAIL);
+    const boxes: readonly DOMRect[] = view.all(MATCH).map(t => t.getBoundingClientRect());
+    const edges: readonly number[] = boxes.filter(t => t.left >= closing.left - 1 && t.top < closing.bottom - 1).flatMap(t => [t.left - closing.left, t.right - closing.right]);
+
+    expect(boxes.length).toBe(count);
+    expect(edges.length).toBe(count === 1 ? 0 : 4);
+    expect(PageStyle.rem(edges[0] ?? 0)).toBeCloseTo(0, 2);
+    expect(PageStyle.rem(edges[3] ?? 0)).toBeCloseTo(0, 2);
   });
 });

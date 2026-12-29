@@ -13,11 +13,13 @@ import type { IReadOnlyList } from "@noldova/context.collections";
 export class CodeTail {
   public readonly text: string;
   public readonly segments: IReadOnlyList<LineSegment>;
+  public readonly start: TextPosition;
   public readonly end: TextPosition;
 
-  public constructor(text: string, segments: IReadOnlyList<LineSegment>, end: TextPosition) {
+  public constructor(text: string, segments: IReadOnlyList<LineSegment>, start: TextPosition, end: TextPosition) {
     this.text = text;
     this.segments = segments;
+    this.start = start;
     this.end = end;
   }
 }

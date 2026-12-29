@@ -21,6 +21,7 @@ import type { CodeLineDecoration } from "../../../../src/app/models/decorations/
 import type { CodeRangeDecoration } from "../../../../src/app/models/decorations/code-range-decoration.ts";
 import { CodeBlocks } from "../../../../src/app/models/folding/code-blocks.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
+import { FoldTails } from "../../../../src/app/models/folding/fold-tails.ts";
 import { CodeEmbeddedLines } from "../../../../src/app/models/rows/code-embedded-lines.ts";
 import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
 import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
@@ -47,6 +48,25 @@ describe("TopRow", () => {
   const least: ReadonlyMap<number, number> = new Map<number, number>([[2, 3]]);
   const movedTo = (from: RowLayout, fromWraps: LineWraps | null, to: RowLayout, toWraps: LineWraps | null): readonly (number | null)[] =>
     Array.from({ length: from.rowCount }, (_, i) => TopRow.of(from, fromWraps, i).rowIn(to, toWraps));
+
+  it("keeps the row below a line that heads a closed fold: as that row, as the line's last one once the closing line follows the text, or as the fold that hides the line", () => {
+    using wide = wrapsOf(20);
+    using narrow = wrapsOf(10);
+    const measure: TextMeasure = TextProbe.measure(TextProbe.monospace);
+    const fold: CodeFold = new CodeFold(2, 2, true, null, true, null, true);
+    const layoutWith = (wraps: LineWraps, room: number, folds: readonly CodeFold[]): RowLayout =>
+      new RowLayout(document.lineCount, new CodeBlocks(document.lineCount, new List<ICodeDecorations>([new CodeDecorations(new List<CodeLineDecoration>(), new List<CodeRangeDecoration>(),
+        new List<CodeGutterMarker>(), new List<CodeInsertedRows>([new CodeEmbeddedLines(2, other, 0, 1), new CodeSpacer(2, 1)]))]), new List<CodeFold>(folds), wraps, new Map<number, number>(),
+      new FoldTails(document, wraps, measure, 0, room)).blocks, wraps.rows);
+    const below: RowLayout = layoutWith(narrow, 0, [fold]);
+    const top: TopRow = TopRow.of(below, narrow, 5);
+
+    expect([below.rowAt(5).isLowered, below.rowAt(6).isLowered, top.isBlank, top.line, top.column]).toEqual([true, false, false, 1, 30]);
+    expect([top.rowIn(below, narrow), top.rowIn(layoutWith(wide, 0, [fold]), wide), top.rowIn(layoutWith(wide, 1000, [fold]), wide)]).toEqual([5, 3, 2]);
+    expect(top.rowIn(layoutWith(wide, 0, [new CodeFold(0, 4, true)]), wide)).toBe(0);
+    expect(movedTo(below, narrow, below, narrow)).toEqual([0, 1, 2, 3, 4, 5, 6, null, 8, 9, 10]);
+    expect(TopRow.ofEmbedded(2, 0, 0).rowIn(below, narrow)).toBe(6);
+  });
 
   it("finds the row of a line, a bar, an embedded line or a fold again at any width, by the column the row starts at, and keeps no place for a blank row", () => {
     using wide = wrapsOf(20);

@@ -1766,7 +1766,7 @@ export declare class CodeEditorComponent {
   readonly scrollPosition: Signal<number>;
 
   /**
-   * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted.
+   * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted, nor is the row below a line that heads a closed tailed fold, where the fold's closing line takes one.
    * In a document of over 10,000 lines, lines out of view are missing until the view has broken them all in the background, and then come in one go.
    */
   readonly wrappedLines: Signal<ReadonlyMap<number, number>>;

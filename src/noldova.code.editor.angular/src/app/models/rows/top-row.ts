@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { TextPosition } from "@noldova/code.editor";
+import { Required, TextPosition } from "@noldova/code.editor";
 
 import type { LayoutRow } from "./layout-row.ts";
 import { LineBreaker } from "./line-breaker.ts";
@@ -20,12 +20,14 @@ export class TopRow {
   private readonly embedded: TextPosition | null;
   private readonly inserted: number | null;
   private readonly place: TextPosition | null;
+  private readonly isLowered: boolean;
 
-  private constructor(line: number, inserted: number | null, place: TextPosition | null, embedded: TextPosition | null = null) {
+  private constructor(line: number, inserted: number | null, place: TextPosition | null, embedded: TextPosition | null = null, isLowered: boolean = false) {
     this.line = line;
     this.inserted = inserted;
     this.place = place;
     this.embedded = embedded;
+    this.isLowered = isLowered;
   }
 
   public get embeddedLine(): number | null {
@@ -47,6 +49,8 @@ export class TopRow {
     const start: number = layout.rowOfLine(this.line);
     if (Object.isNull(this.inserted) && !Object.isNull(this.embedded))
       return layout.rowOfEmbedded(this.line, this.embedded) ?? start;
+    if (this.isLowered && layout.shows(this.line, start))
+      return layout.rowOfLowered(this.line) ?? start + TopRow.startsOf(wraps, this.line).length - 1;
     if (Object.isNull(this.inserted))
       return layout.shows(this.line, start) ? start + TopRow.startsOf(wraps, this.line).findLastIndex(t => t <= place.column) : start;
 
@@ -63,6 +67,8 @@ export class TopRow {
 
   public static of(layout: RowLayout, wraps: LineWraps | null, row: number): TopRow {
     const item: LayoutRow = layout.rowAt(row);
+    if (item.isLowered)
+      return new TopRow(item.line, null, new TextPosition(item.line, Required.at(TopRow.startsOf(wraps, item.line), item.piece - 1)), null, true);
     if (Object.isNull(item.block)) {
       const start: number | undefined = TopRow.startsOf(wraps, item.line)[item.piece];
 

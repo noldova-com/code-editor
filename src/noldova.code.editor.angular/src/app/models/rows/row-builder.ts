@@ -65,15 +65,16 @@ export class RowBuilder {
     const end: number = Math.max(...lines) + 1;
     const found: readonly LayerLines[] = Array.from(this.layers, t => new LayerLines(t, start, end));
 
-    return items.map(t => Object.isNull(t.block) ? this.lineRow(t.line, t.piece, found) : this.blockRow(t.block, t.index));
+    return items.map(t => Object.isNull(t.block) ? this.lineRow(t.line, t.piece, t.isLowered, found) : this.blockRow(t.block, t.index));
   }
 
-  private lineRow(line: number, index: number, found: readonly LayerLines[]): CodeRow {
+  private lineRow(line: number, index: number, isLowered: boolean, found: readonly LayerLines[]): CodeRow {
     const text: string = this.document.lineText(line);
     const piece: RowPiece = RowPiece.at(this.wraps?.startsOf(line) ?? LineBreaker.unbroken, index, text.length);
     const segments: IReadOnlyList<LineSegment> = this.segmentsOf(text, this.cache, line);
     const fold: CodeFold | null = this.folds.get(line) ?? null;
-    const hiding: CodeFold | null = piece.isLast && !Object.isNull(fold) && fold.collapsed && piece.isBlank === this.lowered.has(fold) ? fold : null;
+    const isMarked: boolean = isLowered || piece.isLast && !piece.isBlank;
+    const hiding: CodeFold | null = isMarked && !Object.isNull(fold) && fold.collapsed && isLowered === this.lowered.has(fold) ? fold : null;
 
     return RowBuilder.painted(line + 1, this.numbering?.numberOf(line) ?? null, text, segments, CodeRowKind.Line, line, found,
       fold, piece, line, hiding, Object.isNull(hiding) ? null : this.tailOf(hiding));
@@ -88,7 +89,7 @@ export class RowBuilder {
     const piece: RowPiece = RowPiece.at([text.length - shown.length], 0, text.length);
 
     return shown.length === 0 ? null
-      : new CodeTail(shown, RowBuilder.within(this.segmentsOf(text, this.cache, line), piece), new TextPosition(line, text.length));
+      : new CodeTail(shown, RowBuilder.within(this.segmentsOf(text, this.cache, line), piece), new TextPosition(line, piece.start), new TextPosition(line, text.length));
   }
 
   private blockRow(block: CodeBlock, index: number): CodeRow {

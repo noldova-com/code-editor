@@ -40,6 +40,7 @@ import { FoldTails } from "../../models/folding/fold-tails.ts";
 import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
 import { FoldedRows } from "../../models/folding/folded-rows.ts";
 import { FoldedView } from "../../models/folding/folded-view.ts";
+import { PlacedTail } from "../../models/folding/placed-tail.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
@@ -1060,7 +1061,8 @@ export class CodeEditorComponent {
     this.selections();
     const rows: readonly number[] = Array.from({ length: this.lastRow() - this.firstRow() }, (_, i) => this.firstRow() + i);
 
-    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps());
+    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps(),
+      t => this.tailAt(t));
   }
 
   private changed(shown: TextPosition = this.session().primary.head): void {
@@ -1133,8 +1135,13 @@ export class CodeEditorComponent {
     element.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), anchor > head ? Resources.backward : Resources.forward);
   }
 
-  private tailEnd(text: string, tail: CodeTail, measure: TextMeasure): number {
-    return measure.x(text, text.length) + this.markWidth() + Math.min(measure.x(tail.text, tail.text.length), this.tailRoom() ?? Number.POSITIVE_INFINITY);
+  private tailAt(row: number): PlacedTail | null {
+    const shown: CodeRow | undefined = this.rows()[row - this.firstRow()];
+    const tail: CodeTail | null = shown?.tail ?? null;
+    if (Object.isUndefined(shown) || Object.isNull(tail))
+      return null;
+
+    return new PlacedTail(tail, Required.value(this.measure()).x(shown.text, shown.text.length) + this.markWidth(), this.tailRoom() ?? Number.POSITIVE_INFINITY);
   }
 
   private positionAt(clientX: number, clientY: number): TextPosition {
@@ -1522,22 +1529,21 @@ export class CodeEditorComponent {
       const line: number = item.line;
       const full: string = document.lineText(line);
       const piece: RowPiece = this.pieceOf(item, full);
-      const tail: CodeTail | null = this.rows()[row - this.firstRow()]?.tail ?? null;
-      if (piece.isBlank && Object.isNull(tail))
-        continue;
+      const placed: PlacedTail | null = this.tailAt(row);
       const text: string = full.slice(piece.start, piece.end);
-      for (const range of ranges.filter(t => t.start.line <= line && t.end.line >= line)) {
-        const start: number = line === range.start.line ? range.start.column : 0;
+      for (const range of ranges.filter(t => t.start.line <= (placed?.tail.end.line ?? line) && t.end.line >= line)) {
+        const held: PlacedTail | null = placed?.isIn(range) === true ? placed : null;
+        const isBelow: boolean = range.start.line > line;
+        if (Object.isNull(held) && (piece.isBlank || isBelow))
+          continue;
+        const start: number = isBelow ? full.length : line === range.start.line ? range.start.column : 0;
         const end: number = line === range.end.line ? range.end.column : full.length;
         const breaks: boolean = piece.isLast && line !== range.end.line;
         if (start > piece.end || end < piece.start)
           continue;
         const left: number = measure.x(text, Math.max(0, start - piece.start));
-        const held: CodeTail | null = !Object.isNull(tail) && range.end.compareTo(tail.end) >= 0 ? tail : null;
-        if (piece.isBlank && Object.isNull(held))
-          continue;
         const right: number = Object.isNull(held) ? measure.x(text, Math.min(text.length, end - piece.start)) + (breaks ? measure.spaceWidth : 0)
-          : this.tailEnd(text, held, measure) + (range.end.line > held.end.line ? measure.spaceWidth : 0);
+          : held.x(held.tail.end.column, measure) + (range.end.line > held.tail.end.line ? measure.spaceWidth : 0);
         if (right > left)
           shapes.push(new CodeShape(this.rowTop(row), left, right - left, lineHeight));
       }
