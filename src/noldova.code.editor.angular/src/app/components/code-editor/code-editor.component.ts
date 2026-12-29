@@ -180,7 +180,7 @@ export class CodeEditorComponent {
   });
   protected readonly lineHeight: Signal<number> = computed(() => this.measure()?.lineHeight ?? 0);
   protected readonly plan: Signal<CodeBlocks> = computed(() => {
-    this.version();
+    this.textVersion();
     this.wrapsVersion();
 
     return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds(), this.wraps(), this.leastRows());
