@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { TextPosition, TextSelection } from "@noldova/code.editor";
+import { TextEdit, TextPosition, TextRange, TextSelection } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -37,6 +37,12 @@ describe("CodeEditorComponent's caret around headed folds", () => {
 
     return [Math.round((box.top - first.top) / first.height), Math.round(box.left)];
   };
+  const isInView = (view: EditorFixture | SearchFixture): boolean => {
+    const caret: DOMRect | undefined = view.all(".nol-code-editor-caret")[0]?.getBoundingClientRect();
+    const box: DOMRect = view.one(".nol-code-editor-scroller").getBoundingClientRect();
+
+    return !Object.isUndefined(caret) && caret.top >= box.top - 0.5 && caret.bottom <= box.bottom + 0.5;
+  };
 
   it("stands at the end of the heading line once the fold key closes the fold over it, where typing goes, and the unfold key opens the fold again", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
@@ -57,20 +63,133 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     expect([typed, owner.closed, owner.asked, caretAt(view)]).toEqual([["line 0x", "line 2"], [], [1, 1], "0:7"]);
   });
 
-  it("keeps a selection around a fold that closes, and shortens one that begins or ends in it to the heading line", async () => {
-    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
-    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 3, false, null, true));
-    const kept: (readonly string[])[] = [];
-    for (const [anchor, head] of [[0, 5], [2, 5], [0, 2]] as const) {
-      await selectAsync(view, new TextPosition(anchor, 2), new TextPosition(head, 2));
+  it.each<[string, readonly [number, number], readonly [number, number], string, string, string]>([
+    ["around the fold", [0, 2], [5, 2], "0:2>5:2", "ne 0\nline 1\nline 2\nline 3\nline 4\nli", "lixne 5\nline 6\nline 7"],
+    ["of the hidden lines and more", [1, 0], [5, 2], "1:0>5:2", "line 1\nline 2\nline 3\nline 4\nli", "line 0\nxne 5\nline 6\nline 7"],
+    ["to the hidden lines' end", [0, 2], [3, 6], "0:2>3:6", "ne 0\nline 1\nline 2\nline 3", "lix\nline 4\nline 5\nline 6\nline 7"],
+    ["that begins in it", [2, 2], [5, 2], "4:0>5:2", "line 4\nli", "line 0\nline 1\nline 2\nline 3\nxne 5\nline 6\nline 7"],
+    ["that ends in it", [0, 2], [2, 2], "0:2>0:6", "ne 0", "lix\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"],
+    ["within it", [1, 2], [3, 2], "0:6>0:6", "", "line 0x\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"]
+  ])("keeps of a selection %s what stays in view as the fold closes, in both directions, and replaces only that", async (_, start, end, kept, copied, typed) => {
+    const results: (readonly unknown[])[] = [];
+    for (const [anchor, head] of [[start, end], [end, start]] as const) {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+      const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 3, false, null, true));
+      view.editor.focus();
+      await selectAsync(view, new TextPosition(...anchor), new TextPosition(...head));
       view.one(".nol-code-editor-fold-icon").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
       await view.stableAsync();
-      kept.push(view.carets());
-      view.one(".nol-code-editor-fold-icon").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      const shown: string = view.carets().join();
+      const asked: readonly number[] = [...owner.asked];
+      const data: DataTransfer = new DataTransfer();
+      view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      await userEvent.keyboard("x");
       await view.stableAsync();
+      results.push([shown, data.getData("text/plain"), view.document.text(), asked]);
     }
 
-    expect([kept, owner.asked.length]).toEqual([[["0:2>5:2"], ["0:6>5:2"], ["0:2>0:6"]], 6]);
+    expect(results).toEqual([[kept, copied, typed, [1]], [kept.split(">").reverse().join(">"), copied, typed, [1]]]);
+  });
+
+  it("keeps everything selected as a fold to the document's end closes, and shortens only at the second of two folds", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 2, false, null, true), new CodeFold(5, 3, false, null, true));
+    await selectAsync(view, new TextPosition(0, 0), new TextPosition(7, 6));
+    owner.turn(5);
+    await view.stableAsync();
+    const all: readonly string[] = view.carets();
+    owner.turn(5);
+    await selectAsync(view, new TextPosition(1, 0), new TextPosition(6, 2));
+    owner.turn(1);
+    await view.stableAsync();
+    const first: readonly string[] = view.carets();
+    owner.turn(5);
+    await view.stableAsync();
+
+    expect([all, first, view.carets(), owner.asked]).toEqual([["0:0>7:6"], ["1:0>6:2"], ["1:0>4:6"], []]);
+  });
+
+  it.each([false, true])("comes into view once a long fold has opened over it or closed on it, for a selection, an edit from below and the fold keys, wrapped %s", async isWrapped => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(600));
+    view.fixture.componentRef.setInput("wrap", isWrapped);
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, true, null, true));
+    view.editor.focus();
+    const shown: (readonly unknown[])[] = [];
+    const add = (): void => void shown.push([caretAt(view), owner.closed, isInView(view)]);
+
+    await selectAsync(view, new TextPosition(150, 2));
+    add();
+    owner.press("BracketLeft");
+    await view.stableAsync();
+    add();
+    await selectAsync(view, new TextPosition(201, 0));
+    await userEvent.keyboard("{Backspace}");
+    await view.stableAsync();
+    add();
+    await view.scrollToAsync(0);
+    owner.press("BracketLeft");
+    await view.stableAsync();
+    add();
+    await view.scrollToAsync(view.lineBox(0).height * 300);
+    owner.press("BracketRight");
+    await view.stableAsync();
+    add();
+
+    expect(shown).toEqual([["150:2", [], true], ["0:6", [1], true], ["200:8", [], true], ["0:6", [1], true], ["0:6", [], true]]);
+  });
+
+  it("brings a match it finds in a long closed fold into view", async () => {
+    const view: SearchFixture = await SearchFixture.renderAsync(EditorFixture.lines(600));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, true, null, true));
+    const control: string = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+    await userEvent.keyboard(`{${control}>}f{/${control}}`);
+    await DomWait.untilAsync("the find bar opens", () => !Object.isNull(view.bar));
+    await userEvent.fill(view.field("Find"), "line 150");
+    await DomWait.untilAsync("the match is found", () => view.selected === "150:0>150:8");
+    await view.stableAsync();
+
+    expect([owner.closed, isInView(view)]).toEqual([[], true]);
+  });
+
+  it.each<[string, (view: EditorFixture, place: CodePlace | null) => Promise<void>, string]>([
+    ["nothing", (): Promise<void> => Promise.resolve(), "150:0"],
+    ["another selection", (view): Promise<void> => selectAsync(view, new TextPosition(0, 1)), "0:1"],
+    ["a saved place", (view, place): Promise<void> => {
+      view.editor.showPlace(place);
+
+      return view.stableAsync();
+    }, "line 400"],
+    ["the owner's scroll", (view): Promise<void> => {
+      view.editor.scrollTo(view.lineBox(0).height * 201);
+
+      return view.stableAsync();
+    }, "scrolled"],
+    ["the person's scroll", (view): Promise<void> => view.scrollToAsync(view.lineBox(0).height * 201), "scrolled"],
+    ["the scroll keys", async (view): Promise<void> => {
+      const isMac: boolean = navigator.platform.startsWith("Mac");
+      await userEvent.keyboard(isMac ? "{Meta>}{PageDown}{/Meta}" : "{Alt>}{PageDown}{/Alt}");
+      await view.stableAsync();
+    }, "scrolled"]
+  ])("comes into view when the owner opens the fold later, unless the view moved on by %s", async (_, moveAsync, shown) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(600));
+    await view.scrollToAsync(view.lineBox(0).height * 400);
+    const place: CodePlace | null = view.editor.place();
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, true, null, true));
+    owner.waits = true;
+    view.editor.focus();
+    await selectAsync(view, new TextPosition(150, 0));
+    await moveAsync(view, place);
+    const top: number = view.scroller.scrollTop;
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect(owner.asked).toEqual([1]);
+    if (shown === "scrolled")
+      expect([top > 0, view.scroller.scrollTop, isInView(view)]).toEqual([true, top, false]);
+    else if (shown === "line 400")
+      expect(isInView(view)).toBe(false);
+    else
+      expect([caretAt(view), isInView(view)]).toEqual([shown, true]);
   });
 
   it("goes past the hidden lines with Left and Right, by a word too, and no further than the heading line where they end the document", async () => {
@@ -170,6 +289,48 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     await view.stableAsync();
 
     expect([without, owner.asked, grown, shown()]).toEqual([[0, 0], [], [1, 1], [0, 0]]);
+  });
+
+  it("stays where an action put it, and comes into view, when another fold closes and the lines wrap before the owner answers", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(600));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, true, null, true), new CodeFold(300, 10, false, null, true));
+    owner.waits = true;
+    view.editor.focus();
+    await selectAsync(view, new TextPosition(150, 0));
+    owner.turn(300);
+    await view.stableAsync();
+    const waiting: string = caretAt(view);
+    owner.turn(1);
+    await view.stableAsync();
+    const opened: readonly unknown[] = [caretAt(view), isInView(view)];
+    owner.press("BracketLeft");
+    await WrapFixture.ofAsync(view);
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect([waiting, opened, caretAt(view), isInView(view), owner.asked]).toEqual(["150:0", ["150:0", true], "0:6", true, [1, 1]]);
+  });
+
+  it("wraps its lines as without folds beside a headed fold of no lines or past the last line, and keeps room for a mark once the fold has a line", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${"x".repeat(300)}\nb`);
+    view.fixture.componentRef.setInput("textOnly", true);
+    const wrapped: WrapFixture = await WrapFixture.ofAsync(view);
+    const widths: number[] = [];
+    const addAsync = async (): Promise<void> => {
+      await wrapped.settledAsync();
+      widths.push(Math.max(...wrapped.rows.map(t => t.textContent.length)));
+    };
+    await addAsync();
+    await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 0, false, null, true), new CodeFold(2, 1, false, null, true));
+    await addAsync();
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(1, 1, 1, 1), "\nc")]));
+    await addAsync();
+    view.document.apply(new List<TextEdit>([new TextEdit(TextRange.of(1, 1, 2, 1), "")]));
+    await addAsync();
+    const [plain, without, grown, shrunk] = widths;
+
+    expect([without, shrunk]).toEqual([plain, plain]);
+    expect(grown).toBeLessThan(plain ?? 0);
   });
 
   it.each([true, false])("keeps a fold's whole mark in a wrapped view, at every length of its heading line, where a press opens it, text only %s", async isTextOnly => {

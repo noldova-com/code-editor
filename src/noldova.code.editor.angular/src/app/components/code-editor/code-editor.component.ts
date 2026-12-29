@@ -31,6 +31,7 @@ import type { CodeGutterAction } from "../../models/decorations/code-gutter-acti
 import type { CodeGutterActions } from "../../models/decorations/code-gutter-actions.ts";
 import { CodeGutterActionEvent } from "../../models/decorations/code-gutter-action-event.ts";
 import type { CodeGutterMarker } from "../../models/decorations/code-gutter-marker.ts";
+import { AwaitedReveal } from "../../models/folding/awaited-reveal.ts";
 import type { CodeBlock } from "../../models/folding/code-block.ts";
 import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
@@ -141,6 +142,8 @@ export class CodeEditorComponent {
   private readonly waitingPlace: WritableSignal<CodePlace | null> = signal<CodePlace | null>(null);
   private isPlaced: boolean = false;
   private foldedView: FoldedView | null = null;
+  private awaited: AwaitedReveal | null = null;
+  private readonly due: WritableSignal<TextPosition | null> = signal<TextPosition | null>(null);
   private toldAt: number | null = null;
   private readonly keys: KeyScope = inject(KeyScope);
 
@@ -263,7 +266,11 @@ export class CodeEditorComponent {
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
   protected readonly foldable: Signal<boolean> = computed(() => this.folds().any());
   protected readonly rowed: Signal<boolean> = computed(() => this.marked() || this.foldable());
-  protected readonly headed: Signal<boolean> = computed(() => this.folds().any(t => t.headed));
+  protected readonly headed: Signal<boolean> = computed(() => {
+    const lineCount: number = this.lineCount();
+
+    return this.folds().any(t => t.headed && t.lineCount > 0 && t.startLine < lineCount);
+  });
   private readonly foldedRows: Signal<FoldedRows | null> = computed(() => {
     const hidden: readonly CodeBlock[] = this.plan().blocks.filter(t => t.fold?.headed ?? false);
 
@@ -516,6 +523,13 @@ export class CodeEditorComponent {
       untracked(() => this.restoreTop());
     });
     afterRenderEffect(() => {
+      const position: TextPosition | null = this.due();
+      if (Object.isNull(position))
+        return;
+      this.due.set(null);
+      untracked(() => this.reveal(position));
+    });
+    afterRenderEffect(() => {
       this.sidewaysRange();
       untracked(() => this.follow());
     });
@@ -589,6 +603,7 @@ export class CodeEditorComponent {
   }
 
   public showPlace(place: CodePlace | null): void {
+    this.awaited = null;
     this.waitingPlace.set(place);
     if (!Object.isNull(place))
       return;
@@ -598,9 +613,8 @@ export class CodeEditorComponent {
   }
 
   public scrollTo(top: number): void {
-    if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
-      this.releaseTop();
-    this.showFrom(top);
+    this.awaited = null;
+    this.showTop(top);
   }
 
   public keepTop(): void {
@@ -652,6 +666,7 @@ export class CodeEditorComponent {
       this.showFrom(this.top());
     else if (scroller.scrollTop !== this.scrollTop()) {
       const from: number = this.isMoved ? this.top() - this.scale().topOf(this.scrollTop()) : 0;
+      this.awaited = null;
       this.releaseTop();
       this.scrollTop.set(scroller.scrollTop);
       this.top.set(this.clampedTop(from + this.scale().topOf(scroller.scrollTop)));
@@ -876,28 +891,45 @@ export class CodeEditorComponent {
   private toggleFold(shortcut: FoldShortcut): void {
     const lineCount: number = this.lineCount();
     const fold: CodeFold | null = FoldShortcuts.foldAt(this.folds().where(t => t.startLine < lineCount).toList(), this.session().primary.head.line, shortcut);
-    if (!Object.isNull(fold))
-      this.foldToggle.emit(fold);
+    if (Object.isNull(fold))
+      return;
+    this.awaited = new AwaitedReveal(this.session().selections, this.session().primary.head);
+    this.foldToggle.emit(fold);
   }
 
-  // A fold that closes over the caret puts it at the end of the line that heads the fold. A caret or a selection that comes to begin inside a closed fold, as by a find or an
-  // edit, asks the owner to open it.
+  // A fold that closes over the caret puts it at the end of the line that heads the fold, and a selection that ends in it keeps the part in view. A caret or a selection that
+  // comes to end inside a closed fold, as by a find or an edit, asks the owner to open it.
   private keepCaretsShown(view: FoldedView): void {
-    const last: FoldedView | null = this.foldedView;
+    const before: FoldedView | null = this.foldedView?.document === view.document ? this.foldedView : null;
     this.foldedView = view;
-    const { folds, rows, selections }: FoldedView = view;
-    if (Object.isNull(rows))
-      return;
-    const before: FoldedView | null = last?.document === view.document ? last : null;
-    const shown = (position: TextPosition): TextPosition => before?.folds === folds || before?.rows?.hides(position.line) === true ? position : rows.standOf(position, false);
-    const kept: IReadOnlyList<TextSelection> = selections.select(t => new TextSelection(shown(t.anchor), shown(t.head))).toList();
-    if (!TextSelection.allEqual(selections, kept)) {
+    const kept: IReadOnlyList<TextSelection> = view.keptSince(before);
+    if (!TextSelection.allEqual(view.selections, kept)) {
+      const isAwaited: boolean = this.awaited?.selections === view.selections;
       this.session().select(kept);
       this.version.update(t => t + 1);
-      this.selectionsChange.emit(this.session().selections);
-    } else if (before?.selections !== selections && selections.any(t => rows.hides(t.anchor.line)))
-      for (const fold of folds.where(t => t.headed && t.collapsed && selections.any(u => t.startLine <= u.anchor.line && u.anchor.line < t.startLine + t.lineCount)))
+      const selections: IReadOnlyList<TextSelection> = this.session().selections;
+      this.awaited = isAwaited ? new AwaitedReveal(selections, this.session().primary.head) : null;
+      this.selectionsChange.emit(selections);
+    } else if (before?.selections !== view.selections)
+      for (const fold of view.foldsOver(view.selections))
         this.foldToggle.emit(fold);
+    this.endAwaited(view, before);
+  }
+
+  // The place an action leads to is brought into view once the folds over it have changed, unless the selection or the view moved on since.
+  private endAwaited(view: FoldedView, before: FoldedView | null): void {
+    const awaited: AwaitedReveal | null = this.awaited;
+    if (Object.isNull(awaited))
+      return;
+    const isCurrent: boolean = awaited.selections === this.session().selections;
+    if (isCurrent && view.foldsOver(awaited.selections).length > 0)
+      return;
+    const isFolded: boolean = !Object.isNull(before) && before.folds !== view.folds;
+    if (isCurrent && !isFolded && before?.selections === view.selections)
+      return;
+    this.awaited = null;
+    if (isCurrent && isFolded)
+      this.due.set(awaited.position);
   }
 
   private contextAt(time: number): CommandContext {
@@ -1010,6 +1042,7 @@ export class CodeEditorComponent {
   private changed(shown: TextPosition = this.session().primary.head): void {
     this.version.update(t => t + 1);
     const selections: IReadOnlyList<TextSelection> = this.session().selections;
+    this.awaited = new AwaitedReveal(selections, shown);
     this.selectionsChange.emit(selections);
     this.reveal(this.session().selections === selections ? shown : this.session().primary.head);
   }
@@ -1036,6 +1069,7 @@ export class CodeEditorComponent {
   }
 
   private scrollRows(rows: number): void {
+    this.awaited = null;
     if (this.hasScrolled())
       this.onScroll();
     this.moveTo(this.top() + rows * this.lineHeight());
@@ -1044,7 +1078,7 @@ export class CodeEditorComponent {
   // Tells the scroll now, and not again by the browser's event a frame later, when a view beside this one may already have put it back or gone on.
   private moveTo(top: number): void {
     const from: number = this.top();
-    this.scrollTo(top);
+    this.showTop(top);
     if (this.top() === from)
       return;
     this.toldAt = this.top();
@@ -1117,6 +1151,12 @@ export class CodeEditorComponent {
 
   private hasScrolled(): boolean {
     return Math.abs(this.scroller().nativeElement.scrollTop - this.scrollTop()) > Resources.scrollStepPixels;
+  }
+
+  private showTop(top: number): void {
+    if (Math.abs(this.clampedTop(top) - this.keptAt) > Resources.scrollStepPixels)
+      this.releaseTop();
+    this.showFrom(top);
   }
 
   private showFrom(top: number): void {

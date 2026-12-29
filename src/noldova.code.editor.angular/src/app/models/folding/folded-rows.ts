@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { type ICaretRows, Required, type TextDocument, TextPosition } from "@noldova/code.editor";
+import { type ICaretRows, Required, type TextDocument, TextPosition, TextSelection } from "@noldova/code.editor";
 import { BinarySearchService } from "@noldova/context.collections";
 
 import type { CodeBlock } from "./code-block.ts";
@@ -51,6 +51,24 @@ export class FoldedRows implements ICaretRows {
     const end: number = Required.at(this.ends, run);
 
     return isForward && end < this.document.lineCount ? new TextPosition(end, 0) : this.endOf(Required.at(this.starts, run) - 1);
+  }
+
+  // The part of a selection that is in view. An end moves over hidden lines only inward, so nothing is added, and stays where the selection holds all of them.
+  // A selection with no part in view is a caret at the end of the line that heads the hidden lines.
+  public shownOf(selection: TextSelection): TextSelection {
+    const { anchor, head }: TextSelection = selection;
+    const isBackward: boolean = anchor.compareTo(head) > 0;
+    const [start, end]: readonly [TextPosition, TextPosition] = isBackward ? [head, anchor] : [anchor, head];
+    const first: number | null = this.runOf(start.line);
+    const last: number | null = this.runOf(end.line);
+    if (Object.isNull(first) && Object.isNull(last))
+      return selection;
+    if (first === last)
+      return new TextSelection(this.standOf(start, false));
+    const from: TextPosition = Object.isNull(first) || start.equals(new TextPosition(Required.at(this.starts, first), 0)) ? start : this.standOf(start, true);
+    const to: TextPosition = Object.isNull(last) || end.equals(this.endOf(Required.at(this.ends, last) - 1)) ? end : this.standOf(end, false);
+
+    return isBackward ? new TextSelection(to, from) : new TextSelection(from, to);
   }
 
   public moved(position: TextPosition, rows: number, goal: number): TextPosition {

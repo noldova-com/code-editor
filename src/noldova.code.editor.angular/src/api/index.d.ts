@@ -1281,8 +1281,10 @@ export declare class CodeDecorations implements ICodeDecorations {
  * with the toggle on it, and with a mark at its end while the fold is
  * collapsed. A caret stays out of a collapsed headed fold: it moves past the
  * hidden lines, and stands at the end of the line before them when the fold
- * collapses over it. A fold of no lines shows nothing. In 0.0.x its lines are its
- * owner's to remap after an edit.
+ * collapses over it. A selection that ends in the fold keeps the part that
+ * stays in view, and one that holds all the hidden lines stays. A fold of no
+ * lines shows nothing. In 0.0.x its lines are its owner's to remap after an
+ * edit.
  */
 export declare class CodeFold {
   /**
@@ -1685,7 +1687,7 @@ export declare class CodeEditorComponent {
 
   /**
    * Emits a fold whose row or toggle was clicked, or a collapsed headed fold
-   * that hides a caret or the start of a selection, as after a find or an
+   * that hides a caret or an end of a selection, as after a find or an
    * edit, for its owner to expand it; the owner gives the view the fold's new
    * state.
    */

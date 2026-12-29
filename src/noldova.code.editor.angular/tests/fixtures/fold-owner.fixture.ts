@@ -12,9 +12,10 @@ import { List } from "@noldova/context.collections";
 import type { CodeEditorComponent } from "../../src/app/components/code-editor/code-editor.component.ts";
 import { CodeFold } from "../../src/app/models/folding/code-fold.ts";
 
-// Holds an editor's folds as an app does, and turns each one the editor asks for.
+// Holds an editor's folds as an app does, and turns each one the editor asks for, at once or, while it waits, when the test says.
 export class FoldOwner {
   public readonly asked: number[] = [];
+  public waits: boolean = false;
   private readonly fixture: ComponentFixture<CodeEditorComponent>;
   private folds: readonly CodeFold[];
 
@@ -23,7 +24,8 @@ export class FoldOwner {
     this.folds = folds;
     fixture.componentInstance.foldToggle.subscribe(t => {
       this.asked.push(t.startLine);
-      this.give(this.folds.map(u => u === t ? new CodeFold(t.startLine, t.lineCount, !t.collapsed, t.label, t.headed, t.markColor) : u));
+      if (!this.waits)
+        this.turn(t.startLine);
     });
   }
 
@@ -35,6 +37,10 @@ export class FoldOwner {
     const mac: boolean = navigator.platform.startsWith("Mac");
     this.fixture.nativeElement.querySelector("textarea").dispatchEvent(new KeyboardEvent("keydown",
       { code, ctrlKey: !mac, shiftKey: !mac, metaKey: mac, altKey: mac, bubbles: true, cancelable: true }));
+  }
+
+  public turn(startLine: number): void {
+    this.give(this.folds.map(t => t.startLine === startLine ? new CodeFold(t.startLine, t.lineCount, !t.collapsed, t.label, t.headed, t.markColor) : t));
   }
 
   private give(folds: readonly CodeFold[]): void {
