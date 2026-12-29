@@ -139,6 +139,25 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     expect(results).toEqual([[true, kept, copied, typed, []], [true, kept.split(">").reverse().join(">"), copied, typed, []]]);
   });
 
+  it("shortens a selection that holds an inner fold as the outer one closes, also when another caret comes at the same time", async () => {
+    const results: (readonly unknown[])[] = [];
+    const start: TextPosition = new TextPosition(2, 0);
+    const end: TextPosition = new TextPosition(4, 2);
+    for (const [anchor, head] of [[start, end], [end, start]] as const) {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+      const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 5, false, null, true), new CodeFold(2, 2, false, null, true));
+      await selectAsync(view, anchor, head);
+      owner.turn(2);
+      await view.stableAsync();
+      view.editor.select(new List<TextSelection>([new TextSelection(anchor, head), new TextSelection(new TextPosition(7, 0))]));
+      owner.turn(1);
+      await view.stableAsync();
+      results.push([view.carets(), owner.asked, owner.closed]);
+    }
+
+    expect(results).toEqual([[["0:6>0:6", "7:0>7:0"], [], [1, 2]], [["0:6>0:6", "7:0>7:0"], [], [1, 2]]]);
+  });
+
   it("asks the owner for an outer fold too that closes over a place still waiting for an inner one", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
     const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 5, false, null, true), new CodeFold(2, 2, true, null, true));
@@ -409,6 +428,46 @@ describe("CodeEditorComponent's caret around headed folds", () => {
 
     expect([left > 100, owner.asked]).toEqual([true, [1]]);
     expect([isInView(view), view.scroller.scrollLeft]).toEqual(isShown ? [true, 0] : [false, moved]);
+  });
+
+  it.each([false, true])("leaves the view where the person scrolled it back to while a fold key waits, though an earlier caret was shown there, all of it before a scroll event comes: %s", async isAtOnce => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 600 }, (_, i) => `line ${i} ${"wide ".repeat(60)}`).join("\n"));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, false, null, true));
+    owner.waits = true;
+    view.editor.focus();
+    await selectAsync(view, new TextPosition(150, 0));
+    view.editor.scrollSidewaysTo(300);
+    if (!isAtOnce)
+      await view.stableAsync();
+    const moved: number = view.scroller.scrollLeft;
+    owner.press("BracketLeft");
+    if (!isAtOnce)
+      await view.stableAsync();
+    view.scroller.scrollLeft = 0;
+    await view.scrollToAsync(view.scroller.scrollTop);
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect([moved, owner.asked, owner.closed, view.scroller.scrollLeft]).toEqual([300, [1], [1], 0]);
+  });
+
+  it("leaves the view where the person scrolled it while a fold key waits, though an earlier caret was to be shown there", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 600 }, (_, i) => `line ${i} ${"wide ".repeat(60)}`).join("\n"));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, false, null, true));
+    owner.waits = true;
+    view.editor.focus();
+    view.editor.select(new List<TextSelection>([new TextSelection(new TextPosition(150, 200))]));
+    const shown: number = view.scroller.scrollLeft;
+    view.scroller.scrollLeft = 0;
+    await view.scrollToAsync(view.scroller.scrollTop);
+    owner.press("BracketLeft");
+    await view.stableAsync();
+    view.scroller.scrollLeft = shown;
+    await view.scrollToAsync(view.scroller.scrollTop);
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect([shown > 100, owner.asked, owner.closed, view.scroller.scrollLeft]).toEqual([true, [1], [1], shown]);
   });
 
   it("wraps its lines as without folds beside a headed fold of no lines or past the last line, and keeps room for a mark once the fold has a line", async () => {

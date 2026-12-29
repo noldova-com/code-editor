@@ -23,15 +23,19 @@ export class FoldedView {
   public readonly selections: IReadOnlyList<TextSelection>;
   // The closed folds that hide an end out of place, for their owner to open.
   public readonly over: readonly CodeFold[];
-  private readonly misplaced: ReadonlySet<TextSelection>;
+  // The selections with an end that a closed fold hides in its place, as they hold all the hidden lines.
+  private readonly holding: readonly TextSelection[];
 
   public constructor(document: TextDocument, folds: IReadOnlyList<CodeFold>, rows: FoldedRows | null, selections: IReadOnlyList<TextSelection>) {
     this.document = document;
     this.folds = folds;
     this.rows = rows;
     this.selections = selections;
-    this.misplaced = new Set<TextSelection>(Object.isNull(rows) ? [] : selections.where(t => !rows.shownOf(t).equals(t)));
-    this.over = this.misplaced.size === 0 ? [] : folds.where(t => t.headed && t.collapsed && [...this.misplaced].some(u => FoldedView.endsIn(t, u))).toArray();
+    const hidden: readonly TextSelection[] = selections.where(t => this.hidesEndOf(t)).toArray();
+    this.holding = Object.isNull(rows) ? [] : hidden.filter(t => rows.shownOf(t).equals(t));
+    const holding: ReadonlySet<TextSelection> = new Set<TextSelection>(this.holding);
+    const misplaced: readonly TextSelection[] = hidden.filter(t => !holding.has(t));
+    this.over = misplaced.length === 0 ? [] : folds.where(t => t.headed && t.collapsed && misplaced.some(u => FoldedView.endsIn(t, u))).toArray();
   }
 
   // The selections, shortened to what stays in view where a fold closed over them. One an action brought into a closed fold stays, as it waits for that fold to open.
@@ -40,7 +44,7 @@ export class FoldedView {
     if (Object.isNull(rows) || before?.folds === this.folds)
       return this.selections;
 
-    return this.selections.select(t => before?.awaits(t, this.selections) === true ? t : rows.shownOf(t)).toList();
+    return this.selections.select(t => before?.awaits(t) === true ? t : rows.shownOf(t)).toList();
   }
 
   // The folds to ask their owner to open: all over the ends of new selections, and those that closed since over ones that wait already.
@@ -52,10 +56,13 @@ export class FoldedView {
     return this.folds.any(t => t.startLine === fold.startLine && t.lineCount === fold.lineCount && t.collapsed === fold.collapsed);
   }
 
-  // This view's rows are of an earlier text once the selections changed, so only their lines are looked up in them then.
-  private awaits(selection: TextSelection, selections: IReadOnlyList<TextSelection>): boolean {
-    return selections === this.selections ? this.misplaced.has(selection)
-      : !Object.isNull(this.rows) && (this.rows.hides(selection.anchor.line) || this.rows.hides(selection.head.line));
+  // A selection may have come since, and this view's rows are of the text before it then, so only its lines are looked up in them.
+  private awaits(selection: TextSelection): boolean {
+    return this.hidesEndOf(selection) && !this.holding.some(t => t.equals(selection));
+  }
+
+  private hidesEndOf(selection: TextSelection): boolean {
+    return !Object.isNull(this.rows) && (this.rows.hides(selection.anchor.line) || this.rows.hides(selection.head.line));
   }
 
   private static endsIn(fold: CodeFold, selection: TextSelection): boolean {

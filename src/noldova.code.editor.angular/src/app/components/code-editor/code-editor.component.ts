@@ -129,6 +129,7 @@ export class CodeEditorComponent {
   private readonly viewportWidth: WritableSignal<number> = signal<number>(0);
   private readonly ownRange: WritableSignal<number> = signal<number>(0);
   private followed: number | null = null;
+  // Where the last reveal left the view sideways, until a scroll event or another move comes.
   private revealedLeft: number | null = null;
   private stopDrag: (() => void) | null = null;
   private blockInset: number = 0;
@@ -682,11 +683,11 @@ export class CodeEditorComponent {
     if (scroller.scrollLeft !== this.scrollLeft()) {
       if (scroller.scrollLeft !== this.revealedLeft)
         this.awaited = null;
-      this.revealedLeft = null;
       this.followed = null;
       this.scrollLeft.set(scroller.scrollLeft);
       this.sidewaysScroll.emit(scroller.scrollLeft);
     }
+    this.revealedLeft = null;
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
@@ -1426,6 +1427,7 @@ export class CodeEditorComponent {
     const scroller: HTMLDivElement = this.scroller().nativeElement;
     scroller.scrollLeft = this.followed;
     this.scrollLeft.set(scroller.scrollLeft);
+    this.revealedLeft = null;
   }
 
   private measureViewport(scroller: HTMLDivElement): void {
