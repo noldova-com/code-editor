@@ -129,6 +129,7 @@ export class CodeEditorComponent {
   private readonly viewportWidth: WritableSignal<number> = signal<number>(0);
   private readonly ownRange: WritableSignal<number> = signal<number>(0);
   private followed: number | null = null;
+  private revealedLeft: number | null = null;
   private stopDrag: (() => void) | null = null;
   private blockInset: number = 0;
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
@@ -613,7 +614,8 @@ export class CodeEditorComponent {
   }
 
   public scrollTo(top: number): void {
-    this.awaited = null;
+    if (Math.abs(this.clampedTop(top) - this.top()) > Resources.scrollStepPixels)
+      this.awaited = null;
     this.showTop(top);
   }
 
@@ -632,6 +634,8 @@ export class CodeEditorComponent {
   }
 
   public scrollSidewaysTo(left: number): void {
+    if (Math.abs(left - this.scroller().nativeElement.scrollLeft) > Resources.scrollStepPixels)
+      this.awaited = null;
     this.followed = Math.max(0, left);
     this.follow();
   }
@@ -676,6 +680,9 @@ export class CodeEditorComponent {
     if (!isTold && this.keptTop?.isBlank !== true && !this.isPlaced)
       this.scrollChange.emit(this.top());
     if (scroller.scrollLeft !== this.scrollLeft()) {
+      if (scroller.scrollLeft !== this.revealedLeft)
+        this.awaited = null;
+      this.revealedLeft = null;
       this.followed = null;
       this.scrollLeft.set(scroller.scrollLeft);
       this.sidewaysScroll.emit(scroller.scrollLeft);
@@ -893,7 +900,7 @@ export class CodeEditorComponent {
     const fold: CodeFold | null = FoldShortcuts.foldAt(this.folds().where(t => t.startLine < lineCount).toList(), this.session().primary.head.line, shortcut);
     if (Object.isNull(fold))
       return;
-    this.awaited = new AwaitedReveal(this.session().selections, this.session().primary.head);
+    this.awaited = new AwaitedReveal(this.session().selections, this.session().primary.head, fold);
     this.foldToggle.emit(fold);
   }
 
@@ -903,32 +910,31 @@ export class CodeEditorComponent {
     const before: FoldedView | null = this.foldedView?.document === view.document ? this.foldedView : null;
     this.foldedView = view;
     const kept: IReadOnlyList<TextSelection> = view.keptSince(before);
-    if (!TextSelection.allEqual(view.selections, kept)) {
-      const isAwaited: boolean = this.awaited?.selections === view.selections;
+    if (TextSelection.allEqual(view.selections, kept))
+      for (const fold of view.openedSince(before))
+        this.foldToggle.emit(fold);
+    else {
+      const awaited: AwaitedReveal | null = this.awaited?.selections === view.selections ? this.awaited : null;
       this.session().select(kept);
       this.version.update(t => t + 1);
       const selections: IReadOnlyList<TextSelection> = this.session().selections;
-      this.awaited = isAwaited ? new AwaitedReveal(selections, this.session().primary.head) : null;
+      this.awaited = Object.isNull(awaited) ? null : new AwaitedReveal(selections, this.session().primary.head, awaited.fold);
       this.selectionsChange.emit(selections);
-    } else if (before?.selections !== view.selections)
-      for (const fold of view.foldsOver(view.selections))
-        this.foldToggle.emit(fold);
+    }
     this.endAwaited(view, before);
   }
 
-  // The place an action leads to is brought into view once the folds over it have changed, unless the selection or the view moved on since.
+  // The place an action leads to is brought into view once the fold a key asked for has changed or no fold hides the place, unless the selection or the view moved on since.
   private endAwaited(view: FoldedView, before: FoldedView | null): void {
     const awaited: AwaitedReveal | null = this.awaited;
     if (Object.isNull(awaited))
       return;
     const isCurrent: boolean = awaited.selections === this.session().selections;
-    if (isCurrent && view.foldsOver(awaited.selections).length > 0)
-      return;
-    const isFolded: boolean = !Object.isNull(before) && before.folds !== view.folds;
-    if (isCurrent && !isFolded && before?.selections === view.selections)
+    const isWaiting: boolean = Object.isNull(awaited.fold) ? awaited.selections === view.selections && view.over.length > 0 : view.holds(awaited.fold);
+    if (isCurrent && isWaiting)
       return;
     this.awaited = null;
-    if (isCurrent && isFolded)
+    if (isCurrent && !Object.isNull(before) && before.folds !== view.folds)
       this.due.set(awaited.position);
   }
 
@@ -1066,6 +1072,7 @@ export class CodeEditorComponent {
       scroller.scrollLeft = caret.left;
     else if (start + caret.left + measure.spaceWidth > scroller.scrollLeft + scroller.clientWidth)
       scroller.scrollLeft = start + caret.left + measure.spaceWidth - scroller.clientWidth;
+    this.revealedLeft = scroller.scrollLeft;
   }
 
   private scrollRows(rows: number): void {

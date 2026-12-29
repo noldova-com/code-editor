@@ -39,6 +39,11 @@ export class FoldOwner {
       { code, ctrlKey: !mac, shiftKey: !mac, metaKey: mac, altKey: mac, bubbles: true, cancelable: true }));
   }
 
+  // Gives the folds anew at each move of the caret and each edit, as an owner that moves them with the text does.
+  public renews(): void {
+    this.fixture.componentInstance.selectionsChange.subscribe(() => this.give(this.folds.map(t => new CodeFold(t.startLine, t.lineCount, t.collapsed, t.label, t.headed, t.markColor))));
+  }
+
   public turn(startLine: number): void {
     this.give(this.folds.map(t => t.startLine === startLine ? new CodeFold(t.startLine, t.lineCount, !t.collapsed, t.label, t.headed, t.markColor) : t));
   }

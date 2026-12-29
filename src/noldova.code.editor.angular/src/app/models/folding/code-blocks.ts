@@ -57,7 +57,7 @@ export class CodeBlocks {
   private static collapsedOf(lineCount: number, folds: IReadOnlyList<CodeFold>): readonly CodeBlock[] {
     const kept: CodeBlock[] = [];
     let end: number = 0;
-    for (const fold of folds.where(t => t.collapsed && t.startLine < lineCount).orderBy(t => t.startLine)) {
+    for (const fold of folds.where(t => t.collapsed && t.startLine < lineCount).toArray().sort((a, b) => a.startLine - b.startLine)) {
       const hidden: number = Math.min(fold.lineCount, lineCount - fold.startLine);
       if (hidden === 0 || fold.startLine < end)
         continue;

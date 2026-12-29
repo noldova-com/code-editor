@@ -1282,9 +1282,10 @@ export declare class CodeDecorations implements ICodeDecorations {
  * collapsed. A caret stays out of a collapsed headed fold: it moves past the
  * hidden lines, and stands at the end of the line before them when the fold
  * collapses over it. A selection that ends in the fold keeps the part that
- * stays in view, and one that holds all the hidden lines stays. A fold of no
- * lines shows nothing. In 0.0.x its lines are its owner's to remap after an
- * edit.
+ * stays in view, and becomes a caret there when no part does, as one of just
+ * the hidden lines. A selection that holds all the hidden lines and has an end
+ * in view stays. A fold of no lines shows nothing. In 0.0.x its lines are its
+ * owner's to remap after an edit.
  */
 export declare class CodeFold {
   /**

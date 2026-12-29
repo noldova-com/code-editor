@@ -69,6 +69,7 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     ["to the hidden lines' end", [0, 2], [3, 6], "0:2>3:6", "ne 0\nline 1\nline 2\nline 3", "lix\nline 4\nline 5\nline 6\nline 7"],
     ["that begins in it", [2, 2], [5, 2], "4:0>5:2", "line 4\nli", "line 0\nline 1\nline 2\nline 3\nxne 5\nline 6\nline 7"],
     ["that ends in it", [0, 2], [2, 2], "0:2>0:6", "ne 0", "lix\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"],
+    ["of just the hidden lines", [1, 0], [3, 6], "0:6>0:6", "", "line 0x\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"],
     ["within it", [1, 2], [3, 2], "0:6>0:6", "", "line 0x\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"]
   ])("keeps of a selection %s what stays in view as the fold closes, in both directions, and replaces only that", async (_, start, end, kept, copied, typed) => {
     const results: (readonly unknown[])[] = [];
@@ -107,6 +108,50 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     await view.stableAsync();
 
     expect([all, first, view.carets(), owner.asked]).toEqual([["0:0>7:6"], ["1:0>6:2"], ["1:0>4:6"], []]);
+  });
+
+  it.each<[string, readonly [number, number], readonly [number, number], string, string, string]>([
+    ["within the outer one", [2, 0], [4, 2], "0:6>0:6", "", "line 0x\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"],
+    ["that goes on past the outer one", [2, 0], [7, 2], "6:0>7:2", "line 6\nli", "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nxne 7"],
+    ["that begins before the outer one", [0, 2], [3, 6], "0:2>0:6", "ne 0", "lix\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7"]
+  ])("keeps a selection %s that holds an inner fold as that one closes, and only its part in view as the outer one closes after it", async (_, start, end, kept, copied, typed) => {
+    const results: (readonly unknown[])[] = [];
+    for (const [anchor, head] of [[start, end], [end, start]] as const) {
+      const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+      const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 5, false, null, true), new CodeFold(2, 2, false, null, true));
+      view.editor.focus();
+      await selectAsync(view, new TextPosition(...anchor), new TextPosition(...head));
+      const before: string = view.carets().join();
+      owner.turn(2);
+      await view.stableAsync();
+      const inner: string = view.carets().join();
+      owner.turn(1);
+      await view.stableAsync();
+      const outer: string = view.carets().join();
+      const asked: readonly number[] = [...owner.asked];
+      const data: DataTransfer = new DataTransfer();
+      view.input.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      await userEvent.keyboard("x");
+      await view.stableAsync();
+      results.push([inner === before, outer, data.getData("text/plain"), view.document.text(), asked]);
+    }
+
+    expect(results).toEqual([[true, kept, copied, typed, []], [true, kept.split(">").reverse().join(">"), copied, typed, []]]);
+  });
+
+  it("asks the owner for an outer fold too that closes over a place still waiting for an inner one", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 5, false, null, true), new CodeFold(2, 2, true, null, true));
+    owner.waits = true;
+    await selectAsync(view, new TextPosition(2, 1));
+    owner.turn(1);
+    await view.stableAsync();
+    const asked: readonly number[] = [...owner.asked];
+    owner.turn(2);
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect([asked, owner.asked, caretAt(view), isInView(view)]).toEqual([[2, 1], [2, 1], "2:1", true]);
   });
 
   it.each([false, true])("comes into view once a long fold has opened over it or closed on it, for a selection, an edit from below and the fold keys, wrapped %s", async isWrapped => {
@@ -225,6 +270,24 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     expect([opened, view.document.lineText(3)]).toEqual([[[6], [1, 2], "3:6"], "line 3xline 4"]);
   });
 
+  it.each<[string, (view: EditorFixture) => Promise<void>, string, readonly number[]]>([
+    ["an edit from below", async (view): Promise<void> => {
+      await selectAsync(view, new TextPosition(4, 0));
+      await userEvent.keyboard("{Backspace}");
+      await view.stableAsync();
+    }, "3:6>3:6", [1]],
+    ["a selection that ends in it", (view): Promise<void> => selectAsync(view, new TextPosition(0, 2), new TextPosition(2, 2)), "0:2>2:2", [1]],
+    ["a selection outside it", (view): Promise<void> => selectAsync(view, new TextPosition(5, 1), new TextPosition(4, 2)), "5:1>4:2", []]
+  ])("opens the fold only where it hides the place, though its owner gives new folds with each change, for %s", async (_, moveAsync, selected, asked) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(EditorFixture.lines(8));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 3, true, null, true));
+    owner.renews();
+    view.editor.focus();
+    await moveAsync(view);
+
+    expect([view.carets().join(), owner.asked]).toEqual([selected, asked]);
+  });
+
   it("opens the fold around a match it finds, which stays selected", async () => {
     const view: SearchFixture = await SearchFixture.renderAsync(EditorFixture.lines(8));
     const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 3, true, null, true));
@@ -305,10 +368,47 @@ describe("CodeEditorComponent's caret around headed folds", () => {
     const opened: readonly unknown[] = [caretAt(view), isInView(view)];
     owner.press("BracketLeft");
     await WrapFixture.ofAsync(view);
+    owner.turn(300);
+    await view.stableAsync();
+    const asking: string = caretAt(view);
     owner.turn(1);
     await view.stableAsync();
 
-    expect([waiting, opened, caretAt(view), isInView(view), owner.asked]).toEqual(["150:0", ["150:0", true], "0:6", true, [1, 1]]);
+    expect([waiting, opened, asking, caretAt(view), isInView(view), owner.asked]).toEqual(["150:0", ["150:0", true], "150:0", "0:6", true, [1, 1]]);
+  });
+
+  it.each<[string, (view: EditorFixture, left: number) => Promise<void>, boolean]>([
+    ["only the view's own reveal came between", (view): Promise<void> => view.scrollToAsync(view.scroller.scrollTop), true],
+    ["the owner gave the view the same place again", (view): Promise<void> => {
+      view.editor.scrollSidewaysTo(view.scroller.scrollLeft);
+      view.editor.scrollTo(view.scroller.scrollTop);
+
+      return view.stableAsync();
+    }, true],
+    ["the person scrolled sideways", (view, left): Promise<void> => {
+      view.scroller.scrollLeft = left;
+
+      return view.scrollToAsync(view.scroller.scrollTop);
+    }, false],
+    ["the owner scrolled sideways", (view, left): Promise<void> => {
+      view.editor.scrollSidewaysTo(left);
+
+      return view.stableAsync();
+    }, false]
+  ])("comes into view sideways too as the owner opens the fold later when %s", async (_, moveAsync, isShown) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(Array.from({ length: 600 }, (_line, i) => `line ${i} ${"wide ".repeat(60)}`).join("\n"));
+    const owner: FoldOwner = await FoldOwner.ofAsync(view.fixture, new CodeFold(1, 200, true, null, true));
+    owner.waits = true;
+    view.editor.focus();
+    await selectAsync(view, new TextPosition(150, 0));
+    const left: number = view.scroller.scrollLeft;
+    await moveAsync(view, left / 2);
+    const moved: number = view.scroller.scrollLeft;
+    owner.turn(1);
+    await view.stableAsync();
+
+    expect([left > 100, owner.asked]).toEqual([true, [1]]);
+    expect([isInView(view), view.scroller.scrollLeft]).toEqual(isShown ? [true, 0] : [false, moved]);
   });
 
   it("wraps its lines as without folds beside a headed fold of no lines or past the last line, and keeps room for a mark once the fold has a line", async () => {
