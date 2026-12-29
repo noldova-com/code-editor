@@ -1682,7 +1682,7 @@ export declare class CodeEditorComponent {
   readonly scrollChange: OutputEmitterRef<number>;
 
   /**
-   * Emits the sideways scroll position, in pixels from the line start, after a scroll that moves it, by wheel, trackpad, scrollbar or a caret moved past the edge, but not after `scrollSidewaysTo`.
+   * Emits the sideways scroll position, in pixels from the line start and below 0 where the view reads from right to left, after a scroll that moves it, by wheel, trackpad, scrollbar or a caret moved past the edge, but not after `scrollSidewaysTo`.
    */
   readonly sidewaysScroll: OutputEmitterRef<number>;
 
@@ -1935,7 +1935,7 @@ export declare class CodeEditorComponent {
    * Scrolls the view sideways, as far as its own lines or {@link sidewaysRange} reach, and on to the position when that range grows to it.
    * A side-by-side diff calls it on each side with the other side's `sidewaysScroll`, so a line and its counterpart show the same columns.
    *
-   * @param left The scroll position, in pixels from the line start; below 0 is 0.
+   * @param left The scroll position, in pixels from the line start: 0 or more, or 0 or less where the view reads from right to left; one on the other side of 0 is 0.
    * @example
    * ```ts
    * import type { CodeEditorComponent } from "@noldova/code.editor.angular";

@@ -16,7 +16,7 @@ import { CoreCommands, type IKeyBindingRule, KeyBindingRule, Required, TextDocum
 import { TextMateTokenizer } from "@noldova/code.editor.textmate";
 import { List } from "@noldova/context.collections";
 import { createJavaScriptRegexEngine } from "@shikijs/engine-javascript";
-import { describe, expect, it, type MockInstance, vi } from "vitest";
+import { describe, expect, it, type MockInstance, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { CodeEditorComponent } from "../../../../src/app/components/code-editor/code-editor.component.ts";
@@ -226,7 +226,24 @@ describe("CodeEditorComponent", () => {
     expect([narrow, bounded, grown, kept, view.scroller.scrollLeft, told]).toEqual([[0, 0], [200, 200], [300, 400], [120, 500], 0, [120]]);
   });
 
-  it("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit", async () => {
+  it("scrolls sideways below 0 where it reads from right to left, and on once its range grows", async () => {
+    const view: EditorFixture = await EditorFixture.renderAsync("abc\nd\ne");
+    view.host.dir = "rtl";
+    view.fixture.componentRef.setInput("sidewaysRange", 200);
+    await view.stableAsync();
+    view.editor.scrollSidewaysTo(-300);
+    const bounded: number = view.scroller.scrollLeft;
+    view.fixture.componentRef.setInput("sidewaysRange", 400);
+    await view.stableAsync();
+    const grown: number = view.scroller.scrollLeft;
+    view.editor.scrollSidewaysTo(5);
+
+    expect([bounded, grown, view.scroller.scrollLeft]).toEqual([-200, -300, 0]);
+  });
+
+  it.each(["ltr", "rtl"])("says how far its own lines reach past its width, whatever range its owner gives, and 0 once they fit (%s)", async direction => {
+    document.documentElement.dir = direction;
+    onTestFinished(() => document.documentElement.removeAttribute("dir"));
     const view: EditorFixture = await EditorFixture.renderAsync(`abc\n${"d".repeat(200)}\n`);
     const reach: number = view.scroller.scrollWidth - view.scroller.clientWidth;
 
