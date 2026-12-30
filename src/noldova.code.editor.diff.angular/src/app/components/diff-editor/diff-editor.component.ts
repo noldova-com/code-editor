@@ -112,16 +112,17 @@ export class DiffEditorComponent implements IDiffNavigator {
     return Object.isNull(caret) ? null : this.diff().changeAt(caret.line, caret.side)?.index ?? null;
   });
 
-  protected readonly removedCount: Signal<string> = computed(() => {
+  // The headers count no lines while no line changed.
+  protected readonly removedCount: Signal<string | null> = computed(() => {
     this.version();
 
-    return `${Resources.removedPrefix}${this.diff().changes.sum(t => t.originalLength)}`;
+    return this.diff().changes.any() ? `${Resources.removedPrefix}${this.diff().changes.sum(t => t.originalLength)}` : null;
   });
 
-  protected readonly addedCount: Signal<string> = computed(() => {
+  protected readonly addedCount: Signal<string | null> = computed(() => {
     this.version();
 
-    return `${Resources.addedPrefix}${this.diff().changes.sum(t => t.modifiedLength)}`;
+    return this.diff().changes.any() ? `${Resources.addedPrefix}${this.diff().changes.sum(t => t.modifiedLength)}` : null;
   });
 
   protected readonly whitespaceOnly: Signal<boolean> = computed(() => {

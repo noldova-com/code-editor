@@ -7,13 +7,13 @@ LICENSE file in the root directory of this source tree.
 -->
 @if (headers()) {
   @if (inline()) {
-    <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span><span class="nol-diff-editor-header-removed">{{ removedCount() }}</span><span class="nol-diff-editor-header-added">{{ addedCount() }}</span>@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+    <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span>@if (removedCount(); as count) {<span class="nol-diff-editor-header-removed">{{ count }}</span>}@if (addedCount(); as count) {<span class="nol-diff-editor-header-added">{{ count }}</span>}@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
   } @else {
     @if (missingSide() !== originalSide) {
-      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions() && mainSide() === originalSide"><span class="nol-diff-editor-header-label">{{ originalLabel() }}</span><span class="nol-diff-editor-header-removed">{{ removedCount() }}</span>@if (!originalReadOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions() && mainSide() === originalSide"><span class="nol-diff-editor-header-label">{{ originalLabel() }}</span>@if (removedCount(); as count) {<span class="nol-diff-editor-header-removed">{{ count }}</span>}@if (!originalReadOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
     }
     @if (missingSide() !== modifiedSide) {
-      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span><span class="nol-diff-editor-header-added">{{ addedCount() }}</span>@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
+      <div class="nol-diff-editor-header" [class.nol-diff-editor-header-strip]="hasActions()"><span class="nol-diff-editor-header-label">{{ modifiedLabel() }}</span>@if (addedCount(); as count) {<span class="nol-diff-editor-header-added">{{ count }}</span>}@if (!readOnly()) {<span class="nol-diff-editor-header-note">{{ resources.editableNote }}</span>}</div>
     }
   }
 }
