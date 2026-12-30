@@ -17,9 +17,10 @@ export class CodeFold {
   public readonly label: string | null;
   public readonly headed: boolean;
   public readonly markColor: string | null;
+  public readonly tailed: boolean;
 
   public constructor(startLine: number, lineCount: number, collapsed: boolean, label: string | null = null, headed: boolean = false,
-    markColor: string | null = null) {
+    markColor: string | null = null, tailed: boolean = false) {
     TextPosition.requireCount(startLine, Resources.startLineParameter);
     TextPosition.requireCount(lineCount, Resources.lineCountParameter);
 
@@ -29,6 +30,7 @@ export class CodeFold {
     this.label = label;
     this.headed = headed && startLine > 0;
     this.markColor = markColor;
+    this.tailed = tailed && this.headed;
   }
 
   public get toggleLine(): number {

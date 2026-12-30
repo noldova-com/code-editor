@@ -1286,6 +1286,12 @@ export declare class CodeDecorations implements ICodeDecorations {
  * the hidden lines. A selection that holds all the hidden lines and has an end
  * in view stays. A fold of no lines shows nothing. In 0.0.x its lines are its
  * owner's to remap after an edit.
+ *
+ * A tailed fold holds its block's closing line too, and shows it after the
+ * mark while it is collapsed, so the block takes one row: `{ … }`. Its owner
+ * decides this for each fold. Where the closing line goes on with code, as
+ * `} else {` does, or heads the next fold, the owner ends the fold on the line
+ * before it, so that line keeps a row of its own.
  */
 export declare class CodeFold {
   /**
@@ -1321,6 +1327,15 @@ export declare class CodeFold {
   readonly markColor: string | null;
 
   /**
+   * Whether its last line closes the block: while it is collapsed, that line's
+   * text, without its indent and in its own colors, follows the mark. In a
+   * wrapped view the mark and the closing line take a row of their own below
+   * where they don't fit after the text, and a closing line wider than the
+   * view is cut with an ellipsis.
+   */
+  readonly tailed: boolean;
+
+  /**
    * The line that shows its toggle, from 0.
    */
   get toggleLine(): number;
@@ -1337,15 +1352,19 @@ export declare class CodeFold {
    * it; false when not given, and always for one that starts at line 0.
    * @param markColor A CSS color for a headed fold's mark, or null, when not
    * given, for the usual one.
+   * @param tailed Whether its last line closes the block and is shown after the
+   * mark; false when not given, and always for a fold that isn't headed.
    * @throws {ArgumentOutOfRangeException} When `startLine` or `lineCount` is negative or not a whole number.
    * @example
    * ```ts
    * import { CodeFold } from "@noldova/code.editor.angular";
    *
    * const imports = new CodeFold(0, 12, true, "Imports");
+   * // Lines 20 to 24 are a function with its closing bracket on the last one: `function f() { … }`.
+   * const body = new CodeFold(21, 4, true, null, true, null, true);
    * ```
    */
-  constructor(startLine: number, lineCount: number, collapsed: boolean, label?: string | null, headed?: boolean, markColor?: string | null);
+  constructor(startLine: number, lineCount: number, collapsed: boolean, label?: string | null, headed?: boolean, markColor?: string | null, tailed?: boolean);
 }
 
 /**
@@ -1413,6 +1432,10 @@ export declare class CodeEditorClasses {
    * `nol-code-editor-fold-marked`: added to that mark when the fold gives it a color.
    */
   static readonly foldMarked: string;
+  /**
+   * `nol-code-editor-fold-tail`: a collapsed fold's closing line, after that mark.
+   */
+  static readonly foldTail: string;
   /**
    * `nol-code-editor-scroller`: the scrolled area.
    */
@@ -1743,7 +1766,7 @@ export declare class CodeEditorComponent {
   readonly scrollPosition: Signal<number>;
 
   /**
-   * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted.
+   * How many rows the text of each wrapped line takes, by the line's index from 0; a line on one row isn't in it. Whatever {@link leastRows} adds isn't counted, nor is the row below a line that heads a closed tailed fold, where the fold's closing line takes one.
    * In a document of over 10,000 lines, lines out of view are missing until the view has broken them all in the background, and then come in one go.
    */
   readonly wrappedLines: Signal<ReadonlyMap<number, number>>;

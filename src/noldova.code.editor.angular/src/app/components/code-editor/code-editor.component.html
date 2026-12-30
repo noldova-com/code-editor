@@ -47,7 +47,7 @@ LICENSE file in the root directory of this source tree.
       }
       <div #lines class="nol-code-editor-lines" [attr.aria-hidden]="textOnly() ? null : true" [style.transform]="'translateY(' + offset() + 'px)'">
         @for (row of rows(); track $index) {
-          <div class="nol-code-editor-line" [class.nol-code-editor-line-fold]="row.kind === foldKind">@for (segment of row.segments; track $index) {<span [class]="resources.segmentClass(tokenTypes, segment)">{{ row.text.slice(segment.start, segment.end) }}</span>}@if (row.hiding; as fold) {<span class="nol-code-editor-fold-mark" [class.nol-code-editor-fold-marked]="fold.markColor !== null" [style.color]="fold.markColor" (mousedown)="onFoldToggle($event, fold)"></span>}</div>
+          <div class="nol-code-editor-line" [class.nol-code-editor-line-fold]="row.kind === foldKind">@for (segment of row.segments; track $index) {<span [class]="resources.segmentClass(tokenTypes, segment)">{{ row.text.slice(segment.start, segment.end) }}</span>}@if (row.hiding; as fold) {<span class="nol-code-editor-fold-mark" [class.nol-code-editor-fold-marked]="fold.markColor !== null" [style.color]="fold.markColor" (mousedown)="onFoldToggle($event, fold)"></span>}@if (row.tail; as tail) {<span class="nol-code-editor-fold-tail" [style.max-inline-size.px]="tailRoom()">@for (segment of tail.segments; track $index) {<span [class]="resources.segmentClass(tokenTypes, segment)">{{ tail.text.slice(segment.start, segment.end) }}</span>}</span>}</div>
         }
       </div>
       @for (shape of caretShapes(); track $index) {
@@ -66,7 +66,7 @@ LICENSE file in the root directory of this source tree.
         (paste)="onPaste($event)" (copy)="onCopy($event)" (cut)="onCut($event)" (focus)="focused.set(true)" (blur)="onBlur()"></textarea>
       <span #probe class="nol-code-editor-probe" aria-hidden="true">0</span>
       @if (headed()) {
-        <span #markProbe class="nol-code-editor-probe" aria-hidden="true"><span class="nol-code-editor-probe-mark"></span></span>
+        <span #markProbe class="nol-code-editor-probe" aria-hidden="true"><span class="nol-code-editor-probe-mark"></span>@if (tailed()) {<span class="nol-code-editor-probe-tail"></span>}</span>
       }
     </div>
   </div>
