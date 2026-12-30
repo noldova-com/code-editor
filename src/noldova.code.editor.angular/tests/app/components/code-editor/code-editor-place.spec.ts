@@ -29,14 +29,16 @@ describe("CodeEditorComponent's place", () => {
     return Object.isUndefined(box) ? Number.NaN : (top - box.top) / box.height;
   };
 
-  it("is none at the start, and shows the same part of the same row in another view, sideways too, without telling a scroll", async () => {
+  it.each([["ltr", 60], ["rtl", -60]])("is none at the start, and shows the same part of the same row in another view, sideways too, without telling a scroll (%s)", async (direction, sideways) => {
     const first: EditorFixture = await EditorFixture.renderAsync(text);
+    first.host.dir = direction;
     const none: CodePlace | null = first.editor.place();
-    first.scroller.scrollLeft = 60;
+    first.scroller.scrollLeft = sideways;
     await first.scrollToAsync(40.5 * first.lineBox(0).height);
     const place: CodePlace | null = first.editor.place();
     const left: number = topOf(first);
     const second: EditorFixture = await EditorFixture.renderAsync(text);
+    second.host.dir = direction;
     const told: number[] = [];
     second.editor.scrollChange.subscribe(t => told.push(t));
     second.editor.showPlace(place);
@@ -47,7 +49,7 @@ describe("CodeEditorComponent's place", () => {
 
     expect([none, place?.line, waiting === place]).toEqual([null, 40, true]);
     expect(topOf(second)).toBeCloseTo(left, 1);
-    expect(second.scroller.scrollLeft).toBeCloseTo(60, 0);
+    expect(second.scroller.scrollLeft).toBeCloseTo(sideways, 0);
     expect(told).toEqual([]);
 
     await second.scrollToAsync(0);

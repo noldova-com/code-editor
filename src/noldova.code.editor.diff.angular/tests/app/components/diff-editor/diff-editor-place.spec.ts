@@ -286,17 +286,19 @@ describe("DiffEditorComponent's place", () => {
     expect([kept, tops(view), positions(view)]).toEqual([["line 60", "line 60"], ["line 65", "line 65"], 1]);
   });
 
-  it("opens as far sideways as it was left, on both sides", async () => {
+  it.each([["ltr", 120], ["rtl", -120]])("opens as far sideways as it was left, on both sides (%s)", async (direction, sideways) => {
     whole();
+    document.documentElement.dir = direction;
+    onTestFinished(() => document.documentElement.removeAttribute("dir"));
     const first: DiffFixture = await DiffFixture.renderAsync(BEFORE, AFTER, DiffLayout.SideBySide);
     WrappedSides.scrollers(first).forEach(t => {
-      t.scrollLeft = 120;
+      t.scrollLeft = sideways;
     });
     const place: DiffPlace | null = await leftAt(first, 90);
     const view: DiffFixture = await openAt(await settledDiff(BEFORE, AFTER), DiffLayout.SideBySide, place);
     await WrappedSides.settledAsync(view);
 
-    expect(WrappedSides.scrollers(view).map(t => Math.round(t.scrollLeft))).toEqual([120, 120]);
+    expect(WrappedSides.scrollers(view).map(t => Math.round(t.scrollLeft))).toEqual([sideways, sideways]);
   });
 
   it("opens the next diff in the same view at its own place", async () => {
