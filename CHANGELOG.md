@@ -4,6 +4,22 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.23
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.142 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, as their peer from 0.0.142, below 0.1.0, in place of from 0.0.140 (#369, #373, #368, #372).
+
+**New:**
+
+- **A closed block of code takes one row:** `CodeFold` takes `tailed`, false when not given. A headed fold that is tailed holds its block's closing line too, and shows it after the "…" while it is closed, without its indent and in its own colors: `function f() { … }`. The app sets it for each fold, and ends the fold one line earlier where the closing line goes on with code, as `} else {` does. In a wrapped view the "…" and the closing line take a row below where they don't fit after the text. `CodeEditorClasses` has the new `foldTail`. Folds that aren't tailed stay as they were (#374, #371).
+
+**Fixed:**
+
+- In a side-by-side diff that reads from right to left, scrolling one side sideways moves the other too, and `CodeEditorComponent.scrollSidewaysTo` takes positions below 0. In either direction, a side no longer goes back to an earlier position when a wider range is laid out during its own scroll (#364, #354).
+
 ## 0.0.22
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.140 and `@noldova/diff` 0.0.4.
