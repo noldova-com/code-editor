@@ -35,9 +35,12 @@ import { AwaitedReveal } from "../../models/folding/awaited-reveal.ts";
 import type { CodeBlock } from "../../models/folding/code-block.ts";
 import { CodeBlocks } from "../../models/folding/code-blocks.ts";
 import type { CodeFold } from "../../models/folding/code-fold.ts";
+import type { CodeTail } from "../../models/folding/code-tail.ts";
+import { FoldTails } from "../../models/folding/fold-tails.ts";
 import { FoldShortcuts } from "../../models/folding/fold-shortcuts.ts";
 import { FoldedRows } from "../../models/folding/folded-rows.ts";
 import { FoldedView } from "../../models/folding/folded-view.ts";
+import { PlacedTail } from "../../models/folding/placed-tail.ts";
 import { LanguageTokenizer } from "../../models/language-tokenizer.ts";
 import { CodePlace } from "../../models/rows/code-place.ts";
 import type { CodeRow } from "../../models/rows/code-row.ts";
@@ -134,6 +137,7 @@ export class CodeEditorComponent {
   private stopDrag: (() => void) | null = null;
   private blockInset: number = 0;
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
+  private readonly markWidth: WritableSignal<number> = signal<number>(0);
   private readonly wraps: WritableSignal<LineWraps | null> = signal<LineWraps | null>(null);
   private wrappedDocument: TextDocument | null = null;
   private readonly wrapsVersion: WritableSignal<number> = signal<number>(0);
@@ -192,7 +196,7 @@ export class CodeEditorComponent {
     this.textVersion();
     this.wrapsVersion();
 
-    return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds(), this.wraps(), this.leastRows());
+    return new CodeBlocks(this.document().lineCount, this.decorations(), this.folds(), this.wraps(), this.leastRows(), this.tailsOf());
   });
   protected readonly layout: Signal<RowLayout> = computed(() => new RowLayout(this.document().lineCount, this.plan().blocks, this.wraps()?.rows));
   private readonly scale: Signal<ScrollScale> = computed(() => new ScrollScale(this.layout().rowCount * this.lineHeight(), this.viewportHeight()));
@@ -262,7 +266,13 @@ export class CodeEditorComponent {
     return this.wraps()?.counts ?? CodeBlocks.noRows;
   });
   protected readonly reach: Signal<number> = computed(() => this.wrap() ? 0 : this.sidewaysRange());
-  private readonly highlightEnd: Signal<number> = computed(() => this.viewEnd() + Resources.highlightAheadLines);
+  private readonly highlightEnd: Signal<number> = computed(() => {
+    const row: LayoutRow | null = this.endRow();
+    const fold: CodeFold | undefined = Object.isNull(row) ? undefined : this.lineFolds().get(row.line);
+    const tail: number | null = Object.isUndefined(fold) ? null : FoldTails.lineOf(fold, this.lineCount());
+
+    return Math.max(this.viewEnd(), Object.isNull(tail) ? 0 : tail + 1) + Resources.highlightAheadLines;
+  });
   protected readonly offset: Signal<number> = computed(() => this.rowTop(this.firstRow()));
   protected readonly marked: Signal<boolean> = computed(() => this.decorations().any());
   protected readonly paired: Signal<boolean> = computed(() => this.decorations().any(t => !Object.isNull(t.numbering)));
@@ -273,6 +283,14 @@ export class CodeEditorComponent {
 
     return this.folds().any(t => t.headed && t.lineCount > 0 && t.startLine < lineCount);
   });
+  protected readonly tailed: Signal<boolean> = computed(() => {
+    const lineCount: number = this.lineCount();
+
+    return this.folds().any(t => t.tailed && t.lineCount > 0 && t.startLine < lineCount);
+  });
+  // The width a wrapped row has for its text, the mark of a fold and the closing line after it.
+  private readonly rowRoom: Signal<number> = computed(() => this.textWidth() + Math.max(Required.value(this.measure()).spaceWidth, this.markWidth()));
+  protected readonly tailRoom: Signal<number | null> = computed(() => Object.isNull(this.wraps()) ? null : this.rowRoom() - this.markWidth());
   private readonly foldedRows: Signal<FoldedRows | null> = computed(() => {
     const hidden: readonly CodeBlock[] = this.plan().blocks.filter(t => t.fold?.headed ?? false);
 
@@ -1043,7 +1061,8 @@ export class CodeEditorComponent {
     this.selections();
     const rows: readonly number[] = Array.from({ length: this.lastRow() - this.firstRow() }, (_, i) => this.firstRow() + i);
 
-    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps());
+    return CodeSearch.shapesOf(results, this.document(), this.layout(), rows, Required.value(this.measure()), CodeSearch.rangeOf(this.session().primary), this.shift(), this.wraps(),
+      t => this.tailAt(t));
   }
 
   private changed(shown: TextPosition = this.session().primary.head): void {
@@ -1114,6 +1133,15 @@ export class CodeEditorComponent {
     const anchor: number = offsetOf(primary.anchor);
     const head: number = offsetOf(primary.head);
     element.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), anchor > head ? Resources.backward : Resources.forward);
+  }
+
+  private tailAt(row: number): PlacedTail | null {
+    const shown: CodeRow | undefined = this.rows()[row - this.firstRow()];
+    const tail: CodeTail | null = shown?.tail ?? null;
+    if (Object.isUndefined(shown) || Object.isNull(tail))
+      return null;
+
+    return new PlacedTail(tail, Required.value(this.measure()).x(shown.text, shown.text.length) + this.markWidth(), this.tailRoom() ?? Number.POSITIVE_INFINITY);
   }
 
   private positionAt(clientX: number, clientY: number): TextPosition {
@@ -1365,7 +1393,7 @@ export class CodeEditorComponent {
   }
 
   private onTokens(from: number, to: number): void {
-    if (this.rows().some(t => !Object.isNull(t.line) && t.line >= from && t.line < to))
+    if (this.rows().some(t => [t.line, t.tail?.end.line ?? null].some(u => !Object.isNull(u) && u >= from && u < to)))
       this.refreshTokens();
   }
 
@@ -1373,7 +1401,8 @@ export class CodeEditorComponent {
     this.tokensVersion();
     const colors: ViewColors | null = this.colors();
 
-    return new RowBuilder(this.document(), colors?.cache ?? null, this.decorations(), this.lineFolds(), this.wraps(), this.colored() !== colors).rowsOf(this.itemsInView());
+    return new RowBuilder(this.document(), colors?.cache ?? null, this.decorations(), this.lineFolds(), this.wraps(), this.colored() !== colors, this.plan().lowered)
+      .rowsOf(this.itemsInView());
   }
 
   private changeShapesOf(): readonly ChangeShape[] {
@@ -1410,7 +1439,9 @@ export class CodeEditorComponent {
     sizer.style.setProperty(Resources.textStartProperty, `${start}px`);
     const end: number = Number.parseFloat(style.paddingInlineEnd);
     // A row keeps room after its text for the caret, and for the mark of a fold where lines may head one.
-    const rest: number = Math.max(Required.value(this.measure()).spaceWidth, this.markProbe()?.nativeElement.getBoundingClientRect().width ?? 0);
+    const mark: number = this.markProbe()?.nativeElement.getBoundingClientRect().width ?? 0;
+    const rest: number = Math.max(Required.value(this.measure()).spaceWidth, mark);
+    this.markWidth.set(mark);
     this.textWidth.set(Math.max(0, Math.floor(width - start - end - rest)));
     this.ownRange.set(this.wrap() ? 0 : Math.max(0, start + this.longestLine() + end - width));
   }
@@ -1498,17 +1529,21 @@ export class CodeEditorComponent {
       const line: number = item.line;
       const full: string = document.lineText(line);
       const piece: RowPiece = this.pieceOf(item, full);
-      if (piece.isBlank)
-        continue;
+      const placed: PlacedTail | null = this.tailAt(row);
       const text: string = full.slice(piece.start, piece.end);
-      for (const range of ranges.filter(t => t.start.line <= line && t.end.line >= line)) {
-        const start: number = line === range.start.line ? range.start.column : 0;
+      for (const range of ranges.filter(t => t.start.line <= (placed?.tail.end.line ?? line) && t.end.line >= line)) {
+        const held: PlacedTail | null = placed?.isIn(range) === true ? placed : null;
+        const isBelow: boolean = range.start.line > line;
+        if (Object.isNull(held) && (piece.isBlank || isBelow))
+          continue;
+        const start: number = isBelow ? full.length : line === range.start.line ? range.start.column : 0;
         const end: number = line === range.end.line ? range.end.column : full.length;
         const breaks: boolean = piece.isLast && line !== range.end.line;
         if (start > piece.end || end < piece.start)
           continue;
         const left: number = measure.x(text, Math.max(0, start - piece.start));
-        const right: number = measure.x(text, Math.min(text.length, end - piece.start)) + (breaks ? measure.spaceWidth : 0);
+        const right: number = Object.isNull(held) ? measure.x(text, Math.min(text.length, end - piece.start)) + (breaks ? measure.spaceWidth : 0)
+          : held.x(held.tail.end.column, measure) + (range.end.line > held.tail.end.line ? measure.spaceWidth : 0);
         if (right > left)
           shapes.push(new CodeShape(this.rowTop(row), left, right - left, lineHeight));
       }
@@ -1524,6 +1559,13 @@ export class CodeEditorComponent {
         shapes.push(this.caretOf(selection));
 
     return shapes;
+  }
+
+  private tailsOf(): FoldTails | null {
+    const wraps: LineWraps | null = this.wraps();
+    const measure: TextMeasure | null = this.measure();
+
+    return Object.isNull(wraps) || Object.isNull(measure) || !this.tailed() ? null : new FoldTails(this.document(), wraps, measure, this.markWidth(), this.rowRoom());
   }
 
   private lineFoldsOf(): ReadonlyMap<number, CodeFold> {

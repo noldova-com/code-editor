@@ -8,7 +8,7 @@
 
 import "@noldova/context.core";
 
-import { LineSegment, type LineToken, Required, type TextDocument, type TokenCache, TokenSegments } from "@noldova/code.editor";
+import { LineSegment, type LineToken, Required, type TextDocument, TextPosition, type TokenCache, TokenSegments } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { Resources } from "../../../resources.ts";
@@ -19,6 +19,8 @@ import type { CodeBar } from "../decorations/code-bar.ts";
 import type { CodeBlock } from "../folding/code-block.ts";
 import type { CodeEmbeddedLines } from "./code-embedded-lines.ts";
 import type { CodeFold } from "../folding/code-fold.ts";
+import { CodeTail } from "../folding/code-tail.ts";
+import { FoldTails } from "../folding/fold-tails.ts";
 import type { CodeGutterActions } from "../decorations/code-gutter-actions.ts";
 import { CodeGutterMarker } from "../decorations/code-gutter-marker.ts";
 import { CodeRow } from "./code-row.ts";
@@ -34,23 +36,26 @@ import { RowSpan } from "./row-span.ts";
 export class RowBuilder {
   private static readonly NO_TOKENS: IReadOnlyList<LineToken> = new List<LineToken>();
   private static readonly NO_SEGMENTS: IReadOnlyList<LineSegment> = new List<LineSegment>();
+  private static readonly NONE_LOWERED: ReadonlySet<CodeFold> = new Set<CodeFold>();
   private readonly document: TextDocument;
   private readonly cache: TokenCache | null;
   private readonly layers: IReadOnlyList<ICodeDecorations>;
   private readonly folds: ReadonlyMap<number, CodeFold>;
   private readonly wraps: LineWraps | null;
   private readonly isPlain: boolean;
+  private readonly lowered: ReadonlySet<CodeFold>;
   private readonly numbering: ICodeNumbering | null;
 
   // Plain rows show their text without its tokens, for a view whose lines aren't tokenized yet.
   public constructor(document: TextDocument, cache: TokenCache | null, layers: IReadOnlyList<ICodeDecorations>, folds: ReadonlyMap<number, CodeFold>,
-    wraps: LineWraps | null = null, isPlain: boolean = false) {
+    wraps: LineWraps | null = null, isPlain: boolean = false, lowered: ReadonlySet<CodeFold> = RowBuilder.NONE_LOWERED) {
     this.document = document;
     this.cache = cache;
     this.layers = layers;
     this.folds = folds;
     this.wraps = wraps;
     this.isPlain = isPlain;
+    this.lowered = lowered;
     this.numbering = layers.lastOrDefault(t => !Object.isNull(t.numbering))?.numbering ?? null;
   }
 
@@ -60,16 +65,31 @@ export class RowBuilder {
     const end: number = Math.max(...lines) + 1;
     const found: readonly LayerLines[] = Array.from(this.layers, t => new LayerLines(t, start, end));
 
-    return items.map(t => Object.isNull(t.block) ? this.lineRow(t.line, t.piece, found) : this.blockRow(t.block, t.index));
+    return items.map(t => Object.isNull(t.block) ? this.lineRow(t.line, t.piece, t.isLowered, found) : this.blockRow(t.block, t.index));
   }
 
-  private lineRow(line: number, index: number, found: readonly LayerLines[]): CodeRow {
+  private lineRow(line: number, index: number, isLowered: boolean, found: readonly LayerLines[]): CodeRow {
     const text: string = this.document.lineText(line);
     const piece: RowPiece = RowPiece.at(this.wraps?.startsOf(line) ?? LineBreaker.unbroken, index, text.length);
     const segments: IReadOnlyList<LineSegment> = this.segmentsOf(text, this.cache, line);
+    const fold: CodeFold | null = this.folds.get(line) ?? null;
+    const isMarked: boolean = isLowered || piece.isLast && !piece.isBlank;
+    const hiding: CodeFold | null = isMarked && !Object.isNull(fold) && fold.collapsed && isLowered === this.lowered.has(fold) ? fold : null;
 
     return RowBuilder.painted(line + 1, this.numbering?.numberOf(line) ?? null, text, segments, CodeRowKind.Line, line, found,
-      this.folds.get(line) ?? null, piece, line);
+      fold, piece, line, hiding, Object.isNull(hiding) ? null : this.tailOf(hiding));
+  }
+
+  private tailOf(fold: CodeFold): CodeTail | null {
+    const line: number | null = FoldTails.lineOf(fold, this.document.lineCount);
+    if (Object.isNull(line))
+      return null;
+    const text: string = this.document.lineText(line);
+    const shown: string = text.trimStart();
+    const piece: RowPiece = RowPiece.at([text.length - shown.length], 0, text.length);
+
+    return shown.length === 0 ? null
+      : new CodeTail(shown, RowBuilder.within(this.segmentsOf(text, this.cache, line), piece), new TextPosition(line, piece.start), new TextPosition(line, text.length));
   }
 
   private blockRow(block: CodeBlock, index: number): CodeRow {
@@ -107,7 +127,8 @@ export class RowBuilder {
   }
 
   private static painted(number: number | null, otherNumber: number | null, text: string, segments: IReadOnlyList<LineSegment>, kind: CodeRowKind, line: number,
-    found: readonly LayerLines[], fold: CodeFold | null, piece: RowPiece, documentLine: number | null): CodeRow {
+    found: readonly LayerLines[], fold: CodeFold | null, piece: RowPiece, documentLine: number | null, hiding: CodeFold | null = null,
+    tail: CodeTail | null = null): CodeRow {
     const paints: string[] = [];
     const spans: RowSpan[] = [];
     let marker: CodeGutterMarker | null = null;
@@ -123,13 +144,12 @@ export class RowBuilder {
       marker = layer.markers.lastOrDefault(t => t.line === line) ?? marker;
     }
 
-    const hiding: CodeFold | null = piece.isLast && !Object.isNull(fold) && fold.collapsed ? fold : null;
     if (piece.isLast && piece.index === 0)
-      return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold, documentLine, hiding);
+      return new CodeRow(number, otherNumber, text, segments, kind, paints, marker, spans, null, fold, documentLine, hiding, tail);
     const isFirst: boolean = piece.index === 0;
 
     return new CodeRow(isFirst ? number : null, isFirst ? otherNumber : null, text.slice(piece.start, piece.end), RowBuilder.within(segments, piece), kind, paints,
-      isFirst ? marker : RowBuilder.continued(marker), spans, null, isFirst ? fold : null, documentLine, hiding);
+      isFirst ? marker : RowBuilder.continued(marker), spans, null, isFirst ? fold : null, documentLine, hiding, tail);
   }
 
   private static continued(marker: CodeGutterMarker | null): CodeGutterMarker | null {

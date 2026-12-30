@@ -4,7 +4,7 @@ The code editor's views in Angular: `CodeEditorComponent`, the `noldova-code-edi
 Every edit, undo step, caret move and search goes through `@noldova/code.editor`'s core; the views render the lines in view and send input to it.
 Each view takes a `language`, an id in the app's `CodeEditorRegistries` or a definition, and makes its tokenizer through the app's highlighters with `LanguageTokenizer`, showing the text plain until the tokenizer is ready.
 The code view takes layers of decorations, `CodeDecorations` or any `ICodeDecorations`, each with line backgrounds, character ranges, gutter markers, inserted rows (`CodeBar`, `CodeSpacer`, `CodeEmbeddedLines`) and an optional second numbering; a later layer paints over an earlier one.
-It also takes `CodeFold`s, which collapse to one row and keep a gutter toggle when expanded, and tells its owner of a toggle by `foldToggle` and of a bar's action by `barAction`.
+It also takes `CodeFold`s, which collapse to one row, or into the line that heads them with their closing bracket after a "…", and keep a gutter toggle when expanded, and tells its owner of a toggle by `foldToggle` and of a bar's action by `barAction`.
 Its find bar searches the whole document, or with **Find in selection** only the selected part of a line or the selected lines, through the core's `SearchScope`, which follows the edits.
 `@noldova/code.editor.diff.angular`'s diff view is built on that API, and `@noldova/code.editor.merge.angular`'s merge view too.
 They are styled only with the interface kit's tokens, so the page that shows them loads the kit's `kit.css` and `theme.css`, as the tests' page does.

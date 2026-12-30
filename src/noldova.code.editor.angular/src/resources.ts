@@ -137,6 +137,7 @@ export class Resources {
   public static readonly foldClosedClass: string = "nol-code-editor-fold-closed";
   public static readonly foldMarkClass: string = "nol-code-editor-fold-mark";
   public static readonly foldMarkedClass: string = "nol-code-editor-fold-marked";
+  public static readonly foldTailClass: string = "nol-code-editor-fold-tail";
   public static readonly scrollerClass: string = "nol-code-editor-scroller";
   public static readonly inputClass: string = "nol-code-editor-input";
   public static readonly caretClass: string = "nol-code-editor-caret";

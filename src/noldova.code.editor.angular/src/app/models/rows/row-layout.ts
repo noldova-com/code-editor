@@ -55,8 +55,12 @@ export class RowLayout {
     const count: number = BinarySearchService.upperBound(this.starts, row);
     const block: CodeBlock | undefined = this.blocks[count - 1];
     const start: number = this.starts[count - 1] ?? 0;
-    if (!Object.isUndefined(block) && row < start + block.length)
+    if (!Object.isUndefined(block) && row < start + block.length) {
+      if (block.isLowered)
+        return new LayoutRow(block.line - 1, null, 0, this.wrapped.startsOf(block.line - 1).length, true);
+
       return block.isLine ? new LayoutRow(block.line, null, 0, row - start) : new LayoutRow(block.line, block, row - start);
+    }
 
     return this.wrapped.rowAt(row - Required.at(this.before, count));
   }
@@ -69,21 +73,28 @@ export class RowLayout {
   }
 
   public insertedIndexOf(block: CodeBlock): number {
-    return this.blocks.indexOf(block) - this.lines.indexOf(block.line);
+    return this.blocks.indexOf(block) - this.firstInsertedAt(block.line);
   }
 
   public rowOfInserted(line: number, index: number, place: TextPosition): number | null {
-    const at: number = this.lines.indexOf(line) + index;
+    const at: number = this.firstInsertedAt(line) + index;
     const block: CodeBlock | undefined = this.blocks[at];
 
     return Object.isUndefined(block) || Object.isNull(block.rows) || block.line !== line ? null : Required.at(this.starts, at) + block.rows.rowOf(place);
   }
 
   public rowOfEmbedded(line: number, embedded: TextPosition): number | null {
-    const firstLines: readonly number[] = this.blocks.filter(t => t.line === line).map(t => t.rows?.firstLine ?? Number.POSITIVE_INFINITY);
+    const firstLines: readonly number[] = this.blocks.filter(t => t.line === line && !t.isLowered).map(t => t.rows?.firstLine ?? Number.POSITIVE_INFINITY);
     const index: number = firstLines.findLastIndex(t => t <= embedded.line);
 
     return index < 0 ? null : this.rowOfInserted(line, index, new TextPosition(embedded.line - Required.at(firstLines, index), embedded.column));
+  }
+
+  // The row below the line's own for the closing line of the fold it heads, or null when that line follows the text.
+  public rowOfLowered(line: number): number | null {
+    const at: number = this.lines.indexOf(line + 1);
+
+    return this.blocks[at]?.isLowered === true ? Required.at(this.starts, at) : null;
   }
 
   // A headed fold has no row of its own, so its lines stand on the line before them, or where that one stands when an earlier fold hides it.
@@ -95,6 +106,12 @@ export class RowLayout {
     const earlier: CodeBlock | undefined = blocks[last];
 
     return !Object.isUndefined(earlier) && line < earlier.line + earlier.hidden ? Required.at(stands, last) : wrapped.rowOf(line) + Required.at(before, last + 1);
+  }
+
+  private firstInsertedAt(line: number): number {
+    const at: number = this.lines.indexOf(line);
+
+    return this.blocks[at]?.isLowered === true ? at + 1 : at;
   }
 
   private hidingAt(line: number, count: number): boolean {
