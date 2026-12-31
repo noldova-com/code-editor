@@ -25,13 +25,20 @@ import { RenderOptions } from "../../../fixtures/render-options.fixture.ts";
 const TEXT: string = "one => two_2  end\nsecond line\nthird";
 
 describe("CodeEditorComponent, double and triple clicks", () => {
-  // Each drawn selection as its row and the columns its edges stand at; an edge past the text, which stands for the line break, is "+".
+  // Each drawn selection as its row and the columns its edges stand at; an edge one character past the text, where a line break ends, is "+", and one anywhere else "?".
   const drawn = (view: EditorFixture): readonly string[] => view.all(".nol-code-editor-selection").map(t => {
     const box: DOMRect = t.getBoundingClientRect();
     const rows: readonly string[] = view.texts(".nol-code-editor-line");
     const row: number = rows.findIndex((_, i) => Math.abs(view.lineBox(i).top - box.top) < 1);
     const length: number = rows[row]?.length ?? 0;
-    const columnOf = (x: number): number | string => Array.from({ length: length + 1 }, (_, i) => i).find(i => Math.abs(PageStyle.rem(view.columnLeft(row, i) - x)) < 0.02) ?? "+";
+    const edges: readonly number[] = Array.from({ length: length + 1 }, (_, i) => view.columnLeft(row, i));
+    const end: number = view.columnLeft(row, length);
+    const breakEnd: number = end + (end - view.columnLeft(row, 0)) / length;
+    const columnOf = (x: number): number | string => {
+      const column: number = [...edges, breakEnd].findIndex(edge => Math.abs(PageStyle.rem(edge - x)) < 0.02);
+
+      return column < 0 ? "?" : column > length ? "+" : column;
+    };
 
     return `${row}:${columnOf(box.left)}-${columnOf(box.right)}`;
   });

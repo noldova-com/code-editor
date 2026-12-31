@@ -10,7 +10,7 @@ import "@noldova/context.core";
 
 import { PageStyle } from "./page-style.fixture.ts";
 
-// A pane's drawn selections, each as its row and the columns its edges stand at; an edge past the text, which stands for the line break, is "+".
+// A pane's drawn selections, each as its row and the columns its edges stand at; an edge one character past the text, where a line break ends, is "+", and one anywhere else "?".
 export class DrawnSelections {
   public static of(pane: HTMLElement): readonly string[] {
     const lines: readonly HTMLElement[] = [...pane.querySelectorAll<HTMLElement>(".nol-code-editor-line")];
@@ -19,10 +19,12 @@ export class DrawnSelections {
       const box: DOMRect = t.getBoundingClientRect();
       const row: number = lines.findIndex(line => Math.abs(line.getBoundingClientRect().top - box.top) < 1);
       const lefts: readonly number[] = DrawnSelections.leftsOf(lines[row] ?? pane);
+      const end: number = lefts.length - 1;
+      const edges: readonly number[] = [...lefts, ...lefts.slice(-1).map(t => t + (t - (lefts[0] ?? t)) / end)];
       const columnOf = (x: number): number | string => {
-        const column: number = lefts.findIndex(left => Math.abs(PageStyle.rem(left - x)) < 0.02);
+        const column: number = edges.findIndex(edge => Math.abs(PageStyle.rem(edge - x)) < 0.02);
 
-        return column < 0 ? "+" : column;
+        return column < 0 ? "?" : column > end ? "+" : column;
       };
 
       return `${row}:${columnOf(box.left)}-${columnOf(box.right)}`;

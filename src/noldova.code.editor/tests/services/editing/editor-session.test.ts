@@ -356,6 +356,29 @@ export class EditorSessionTests {
 
     Expect.same(["0:0-1:0", "1:0-3:4", "2:0-3:4", "3:0-3:4"], linesOf(t => t.line > 1 ? at(1, 4) : t));
     Expect.same(["0:0-1:0", "1:0-3:4", "2:0-3:4", "3:0-3:4"], linesOf(t => t.line > 1 ? at(4, 0) : t));
+    Expect.same(["0:0-1:0", "1:0-2:0", "2:0-3:0", "3:0-3:4"], linesOf(t => at(t.line, 1)));
+  }
+
+  @TestMethod
+  public asksAViewOnlyAboutLinesTheDocumentHasWhenItSelectsALine(): void {
+    const linesOf = (text: string): readonly string[] => {
+      const editor = EditorSessionTests.session(text);
+      editor.caretRows = {
+        goalOf: t => t.column, moved: t => t, standOf: t => {
+          if (t.line >= editor.document.lineCount)
+            throw new Error(`Line ${t.line} isn't in the document.`);
+          return t;
+        }
+      };
+
+      return Array.from({ length: editor.document.lineCount }, (_, i) => {
+        const { start, end } = editor.unitAt(SelectionUnit.Line, EditorSessionTests.at(i, 0));
+
+        return `${start.line}:${start.column}-${end.line}:${end.column}`;
+      });
+    };
+
+    Expect.same([["0:0-0:0"], ["0:0-0:3"], ["0:0-1:0", "1:0-1:0"]], [linesOf(""), linesOf("one"), linesOf("ab\n")]);
   }
 
   @TestMethod

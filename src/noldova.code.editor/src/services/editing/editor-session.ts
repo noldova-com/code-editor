@@ -75,10 +75,11 @@ export class EditorSession {
     const { line, column }: TextPosition = this.clampPosition(position);
     if (unit === SelectionUnit.Word)
       return SelectionMoves.wordAt(this.document, new TextPosition(line, column));
-    const below: TextPosition = new TextPosition(line + 1, 0);
-    const next: TextPosition = this.caretRows?.standOf?.(below, true) ?? below;
+    const count: number = this.document.lineCount;
+    const below: number = line + 1;
+    const next: number = below < count ? this.caretRows?.standOf?.(new TextPosition(below, 0), true).line ?? below : count;
 
-    return new TextRange(new TextPosition(line, 0), next.line > line && next.line < this.document.lineCount ? next : SelectionMoves.all(this.document).head);
+    return new TextRange(new TextPosition(line, 0), next > line && next < count ? new TextPosition(next, 0) : SelectionMoves.all(this.document).head);
   }
 
   public selectUnits(unit: SelectionUnit | null, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void {
