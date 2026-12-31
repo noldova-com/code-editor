@@ -11,6 +11,7 @@ import "@noldova/context.core";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { DrawnSelections } from "../../../fixtures/drawn-selections.fixture.ts";
 import { MergeFixture } from "../../../fixtures/merge.fixture.ts";
 
 describe("MergeEditorComponent, double and triple clicks", () => {
@@ -26,13 +27,13 @@ describe("MergeEditorComponent, double and triple clicks", () => {
     const seenAsync = async (): Promise<readonly unknown[]> => {
       await view.stableAsync();
 
-      return [selected.at(-1), view.all(pane, ".nol-code-editor-selection").map(t => view.box(t).top - view.box(line).top)];
+      return [selected.at(-1), DrawnSelections.of(pane)];
     };
     await userEvent.dblClick(line, { position });
     const word: readonly unknown[] = await seenAsync();
     await userEvent.tripleClick(line, { position });
 
-    expect([word, await seenAsync()]).toEqual([["0:0>0:13", [0]], ["0:0>1:0", [0]]]);
+    expect([word, await seenAsync()]).toEqual([["0:0>0:13", ["0:0-13"]], ["0:0>1:0", ["0:0-+"]]]);
     expect(view.texts(pane, ".nol-code-editor-line")).toEqual(text);
   });
 });

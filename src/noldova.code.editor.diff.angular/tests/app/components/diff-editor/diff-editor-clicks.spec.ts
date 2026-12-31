@@ -14,25 +14,45 @@ import { userEvent } from "vitest/browser";
 import { DiffLayout } from "../../../../src/app/enums/diff-layout.ts";
 import { DiffSelectors } from "../../../fixtures/diff-selectors.fixture.ts";
 import { DiffFixture } from "../../../fixtures/diff.fixture.ts";
+import { DrawnSelections } from "../../../fixtures/drawn-selections.fixture.ts";
 
 describe("DiffEditorComponent, double and triple clicks", () => {
-  it.each([[DiffLayout.SideBySide, 0], [DiffLayout.SideBySide, 1], [DiffLayout.Inline, 0]])("selects a word and a line in layout %s, pane %i, with its drawn box", async (layout, pane) => {
-    const text: string = "firstlongword second\nnext";
-    const view: DiffFixture = await DiffFixture.renderAsync(text, `${text} more`, layout);
-    const line: HTMLElement = view.all(view.pane(pane), DiffSelectors.line).find(t => t.textContent.startsWith("firstlong")) ?? view.host;
-    const position: { readonly x: number; readonly y: number } = { x: 24, y: line.getBoundingClientRect().height / 2 };
+  const selectedIn = (view: DiffFixture, pane: number): string[] => {
     const selected: string[] = [];
     view.view(pane).selectionsChange.subscribe(t => selected.push(t.select(s => `${s.anchor.line}:${s.anchor.column}>${s.head.line}:${s.head.column}`).toArray().join()));
-    const seenAsync = async (): Promise<readonly unknown[]> => {
-      await view.fixture.whenStable();
-      const tops: readonly number[] = view.all(view.pane(pane), ".nol-code-editor-selection").map(t => t.getBoundingClientRect().top - line.getBoundingClientRect().top);
 
-      return [selected.at(-1), tops];
-    };
-    await userEvent.dblClick(line, { position });
-    const word: readonly unknown[] = await seenAsync();
-    await userEvent.tripleClick(line, { position });
+    return selected;
+  };
+  const clickAsync = async (view: DiffFixture, pane: number, row: number, clicks: number): Promise<void> => {
+    const line: HTMLElement = view.all(view.pane(pane), DiffSelectors.line)[row] ?? view.host;
+    const options: { readonly position: { readonly x: number; readonly y: number } } = { position: { x: 24, y: line.getBoundingClientRect().height / 2 } };
+    await (clicks === 2 ? userEvent.dblClick(line, options) : userEvent.tripleClick(line, options));
+    await view.fixture.whenStable();
+  };
 
-    expect([word, await seenAsync()]).toEqual([["0:0>0:13", [0]], ["0:0>1:0", [0]]]);
+  it.each([[DiffLayout.SideBySide, 0, 0], [DiffLayout.SideBySide, 1, 0], [DiffLayout.Inline, 0, 1]])(
+    "selects a changed line's word and the whole line in layout %s, pane %i, with their drawn boxes", async (layout, pane, row) => {
+      const view: DiffFixture = await DiffFixture.renderAsync("firstlongword second\nnext", "firstlongword third\nnext", layout);
+      const selected: string[] = selectedIn(view, pane);
+      const seen: (readonly unknown[])[] = [];
+      for (const clicks of [2, 3]) {
+        await clickAsync(view, pane, row, clicks);
+        seen.push([selected.at(-1), DrawnSelections.of(view.pane(pane))]);
+      }
+
+      expect(seen).toEqual([["0:0>0:13", [`${row}:0-13`]], ["0:0>1:0", [`${row}:0-+`]]]);
+    });
+
+  it.each([[DiffLayout.Inline, 0], [DiffLayout.SideBySide, 1]])("selects no text beside a removed line or its spacer in layout %s", async (layout, pane) => {
+    const view: DiffFixture = await DiffFixture.renderAsync("a\nremoved\nc\ntrailing", "a\nc", layout);
+    const selected: string[] = selectedIn(view, pane);
+    const seen: (readonly unknown[])[] = [];
+    for (const clicks of [2, 3])
+      for (const row of [1, 3]) {
+        await clickAsync(view, pane, row, clicks);
+        seen.push([selected.at(-1), DrawnSelections.of(view.pane(pane))]);
+      }
+
+    expect(seen).toEqual([["1:0>1:0", []], ["1:1>1:1", []], ["1:0>1:0", []], ["1:1>1:1", []]]);
   });
 });

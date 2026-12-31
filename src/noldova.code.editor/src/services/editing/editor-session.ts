@@ -75,15 +75,16 @@ export class EditorSession {
     const { line, column }: TextPosition = this.clampPosition(position);
     if (unit === SelectionUnit.Word)
       return SelectionMoves.wordAt(this.document, new TextPosition(line, column));
-    const next: TextPosition = new TextPosition(line + 1, 0);
+    const below: TextPosition = new TextPosition(line + 1, 0);
+    const next: TextPosition = this.caretRows?.standOf?.(below, true) ?? below;
 
-    return new TextRange(new TextPosition(line, 0), line === this.document.lineCount - 1 ? new TextPosition(line, this.document.lineText(line).length)
-      : this.caretRows?.standOf?.(next, true) ?? next);
+    return new TextRange(new TextPosition(line, 0), next.line > line && next.line < this.document.lineCount ? next : SelectionMoves.all(this.document).head);
   }
 
-  public selectUnits(unit: SelectionUnit, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void {
-    const { start, end }: TextRange = this.unitAt(unit, to);
-    const selection: TextSelection = this.clampPosition(to).compareTo(from.start) < 0 ? new TextSelection(from.end, start)
+  public selectUnits(unit: SelectionUnit | null, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void {
+    const place: TextPosition = this.clampPosition(to);
+    const { start, end }: TextRange = Object.isNull(unit) ? new TextRange(place, place) : this.unitAt(unit, place);
+    const selection: TextSelection = place.compareTo(from.start) < 0 ? new TextSelection(from.end, start)
       : new TextSelection(from.start, end.compareTo(from.end) > 0 ? end : from.end);
     this.history.seal();
     this.select(new List<TextSelection>([...kept, selection]));

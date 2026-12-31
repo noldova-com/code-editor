@@ -12,7 +12,10 @@ import { TextPosition, TextSelection } from "@noldova/code.editor";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it } from "vitest";
 
+import { CodeDecorations } from "../../../../src/app/models/decorations/code-decorations.ts";
 import { CodeFold } from "../../../../src/app/models/folding/code-fold.ts";
+import type { CodeInsertedRows } from "../../../../src/app/models/rows/code-inserted-rows.ts";
+import { CodeSpacer } from "../../../../src/app/models/rows/code-spacer.ts";
 import { ClickingMouse } from "../../../fixtures/clicking-mouse.fixture.ts";
 import { EditorFixture } from "../../../fixtures/editor.fixture.ts";
 import { FoldOwner } from "../../../fixtures/fold-owner.fixture.ts";
@@ -64,7 +67,7 @@ describe("CodeEditorComponent, double and triple clicks", () => {
       await mouse.dragAsync(row, column);
       seen.push(shown(view));
     }
-    await mouse.releaseAsync(0, 1);
+    await mouse.releaseAsync();
     await mouse.dragAsync(1, 8);
 
     expect(seen).toEqual([[["0:7>0:17"], ["0:7-17"]], [["0:7>1:6"], ["0:7-+", "1:0-6"]], [["0:7>0:12"], ["0:7-12"]], [["0:12>0:0"], ["0:0-12"]]]);
@@ -82,7 +85,7 @@ describe("CodeEditorComponent, double and triple clicks", () => {
       await mouse.dragAsync(row, column);
       seen.push(shown(view));
     }
-    await mouse.releaseAsync(0, 9);
+    await mouse.releaseAsync();
 
     expect(last).toEqual([["2:0>2:5"], ["2:0-5"]]);
     expect(seen).toEqual([[["1:0>2:0"], ["1:0-+"]], [["1:0>2:0"], ["1:0-+"]], [["1:0>2:5"], ["1:0-+", "2:0-5"]], [["2:0>0:0"], ["0:0-+", "1:0-+"]]]);
@@ -91,18 +94,18 @@ describe("CodeEditorComponent, double and triple clicks", () => {
   it("keeps the selection's start with Shift, and adds the word or line with Alt, also through a drag", async () => {
     const view: EditorFixture = await EditorFixture.renderAsync(TEXT);
     const mouse: ClickingMouse = new ClickingMouse(view);
-    const seen: (readonly string[])[] = [];
+    const seen: (readonly unknown[])[] = [];
     for (const [column, clicks, held] of [[8, 2, { shift: true }], [1, 2, { shift: true }], [8, 3, { shift: true }], [8, 2, { alt: true }], [8, 3, { alt: true }]] as const) {
       await selectAsync(view, span(0, 5, 0, 5));
       await mouse.clickAsync(clicks === 3 ? 1 : 0, column, clicks, held);
-      seen.push(view.carets());
+      seen.push(shown(view));
     }
     await selectAsync(view, span(0, 0, 0, 3));
     await mouse.pressAsync(1, 8, 2, { alt: true });
     await mouse.dragAsync(1, 2);
-    await mouse.releaseAsync(1, 2);
+    await mouse.releaseAsync();
 
-    expect(seen).toEqual([["0:5>0:12"], ["0:5>0:0"], ["0:5>2:0"], ["0:5>0:5", "0:7>0:12"], ["0:5>0:5", "1:0>2:0"]]);
+    expect(seen).toEqual([[["0:5>0:12"], ["0:5-12"]], [["0:5>0:0"], ["0:0-5"]], [["0:5>2:0"], ["0:5-+", "1:0-+"]], [["0:5>0:5", "0:7>0:12"], ["0:7-12"]], [["0:5>0:5", "1:0>2:0"], ["1:0-+"]]]);
     expect(shown(view)).toEqual([["0:0>0:3", "1:11>1:0"], ["0:0-3", "1:0-11"]]);
   });
 
@@ -112,7 +115,7 @@ describe("CodeEditorComponent, double and triple clicks", () => {
     await selectAsync(view, span(0, 0, 1, 6));
     await mouse.pressAsync(0, 1, clicks);
     await mouse.dragAsync(0, 4);
-    await mouse.releaseAsync(0, 4);
+    await mouse.releaseAsync();
 
     expect([view.document.text(), view.all(".nol-code-editor-drop-caret").length, ...shown(view)]).toEqual([TEXT, 0, [selection], [box]]);
   });
@@ -160,9 +163,53 @@ describe("CodeEditorComponent, double and triple clicks", () => {
       await mouse.clickAsync(row, column, clicks);
       seen.push([...view.carets(), ...drawn(view).slice(0, 1)]);
     }
+    const copied: DataTransfer = new DataTransfer();
+    view.one("textarea").dispatchEvent(new ClipboardEvent("copy", { clipboardData: copied, bubbles: true, cancelable: true }));
 
-    expect(seen).toEqual([["0:0>0:2", "0:0-2"], ["0:0>3:0", "0:0-+"], ["3:0>4:0", "1:0-+"], ["4:0>4:6", "2:0-6"]]);
+    expect(seen).toEqual([["0:0>0:2", "0:0-2"], ["0:0>3:0", "0:0-+"], ["3:0>4:0", "1:0-+"], ["4:0>5:3", "2:0-+"]]);
+    expect(copied.getData("text/plain")).toBe("last {\n  d");
     expect([owner.asked, owner.closed]).toEqual([[], [1, 5]]);
+  });
+
+  it.each([["with no selection", false], ["inside a selection", true]])("selects the word the first click was on, %s, when showing its caret moved the view under the pointer", async (_case, isSelected) => {
+    const view: EditorFixture = await EditorFixture.renderAsync(`${"ab ".repeat(100)}one => ${"b".repeat(300)}`);
+    const mouse: ClickingMouse = new ClickingMouse(view);
+    if (isSelected)
+      await selectAsync(view, span(0, 290, 0, 310));
+    view.scroller.scrollLeft += view.columnLeft(0, 303) - view.scroller.getBoundingClientRect().left - view.scroller.clientWidth;
+    await view.stableAsync();
+    const before: number = view.scroller.scrollLeft;
+    await mouse.clickAsync(0, 302, 1, {}, 0.9);
+    const moved: number = view.scroller.scrollLeft - before;
+    await mouse.againAsync(2, 2);
+    await mouse.nudgeAsync(1);
+    const word: readonly unknown[] = shown(view);
+    await mouse.releaseAsync(2);
+    await mouse.againAsync(3, 3);
+    await mouse.releaseAsync(3);
+
+    expect(moved).toBeGreaterThan(1);
+    expect(word).toEqual([["0:300>0:303"], ["0:300-303"]]);
+    expect(view.carets()).toEqual(["0:0>0:607"]);
+  });
+
+  it.each([2, 3])("places the caret with %i clicks on a row that shows no text of the document, and a drag over one goes only to it", async clicks => {
+    const view: EditorFixture = await EditorFixture.renderAsync("one two\nthree");
+    view.fixture.componentRef.setInput("decorations", new List<CodeDecorations>([new CodeDecorations(undefined, undefined, undefined,
+      new List<CodeInsertedRows>([new CodeSpacer(1, 1), new CodeSpacer(2, 1)]))]));
+    await view.stableAsync();
+    const mouse: ClickingMouse = new ClickingMouse(view);
+    const seen: (readonly unknown[])[] = [];
+    for (const row of [1, 3]) {
+      await mouse.clickAsync(row, 0, clicks);
+      seen.push(shown(view));
+    }
+    await mouse.pressAsync(0, 5, clicks);
+    await mouse.dragAsync(1, 0);
+    await mouse.releaseAsync();
+
+    expect(seen).toEqual([[["1:0>1:0"], []], [["1:5>1:5"], []]]);
+    expect(view.carets()).toEqual([clicks === 2 ? "0:4>1:0" : "0:0>1:0"]);
   });
 
   it("leaves the view where it is when the last line in view is selected, though the caret is on the next one", async () => {

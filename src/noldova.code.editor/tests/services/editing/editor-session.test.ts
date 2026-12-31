@@ -341,6 +341,37 @@ export class EditorSessionTests {
   }
 
   @TestMethod
+  public selectsALineToTheDocumentsEndWhenAViewHidesAllThatFollows(): void {
+    const editor = EditorSessionTests.session("ab\nhead\nin\nlast");
+    const at = EditorSessionTests.at;
+    const linesOf = (standOf: (position: TextPosition) => TextPosition): readonly string[] => {
+      editor.caretRows = { goalOf: t => t.column, moved: t => t, standOf };
+
+      return [0, 1, 2, 3].map(t => {
+        const { start, end } = editor.unitAt(SelectionUnit.Line, at(t, 1));
+
+        return `${start.line}:${start.column}-${end.line}:${end.column}`;
+      });
+    };
+
+    Expect.same(["0:0-1:0", "1:0-3:4", "2:0-3:4", "3:0-3:4"], linesOf(t => t.line > 1 ? at(1, 4) : t));
+    Expect.same(["0:0-1:0", "1:0-3:4", "2:0-3:4", "3:0-3:4"], linesOf(t => t.line > 1 ? at(4, 0) : t));
+  }
+
+  @TestMethod
+  public selectsToAPositionItselfWhereThereIsNoUnit(): void {
+    const editor = EditorSessionTests.session("one two\nthree four\nfive");
+    const at = EditorSessionTests.at;
+    const select = (to: TextPosition): string => {
+      editor.selectUnits(null, editor.unitAt(SelectionUnit.Word, at(1, 7)), to, new List<TextSelection>());
+
+      return EditorSessionTests.shown(editor).join();
+    };
+
+    Expect.same(["1:6>2:0", "1:10>1:0", "1:6>1:10", "1:6>2:4"], [select(at(2, 0)), select(at(1, 0)), select(at(1, 8)), select(at(9, 9))]);
+  }
+
+  @TestMethod
   public endsAnUndoStepWhenAWordIsSelected(): void {
     const editor = EditorSessionTests.session("");
     editor.type("a", 0);

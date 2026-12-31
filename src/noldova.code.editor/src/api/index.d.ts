@@ -2019,7 +2019,7 @@ export declare class EditorSession {
    * @param position The position before the character pointed at; clamped into the document.
    * @returns For {@link SelectionUnit.Word}, the run of word characters, of signs or of spaces with that character, or with the line's last one when the
    * position is at its end; empty on an empty line. For {@link SelectionUnit.Line}, the line up to the start of the next one, or of the next one in view
-   * where {@link EditorSession.caretRows} hides lines after it; the last line ends with its text.
+   * where {@link EditorSession.caretRows} hides lines after it; with no line in view after it, the line ends with the document.
    * @example
    * ```ts
    * import { EditorSession, SelectionUnit, TextDocument, TextPosition, UndoHistory } from "@noldova/code.editor";
@@ -2034,7 +2034,7 @@ export declare class EditorSession {
   /**
    * Selects whole words or lines from one place to another, as a double or triple click and a drag after it do, and ends the current undo group.
    *
-   * @param unit What to select by.
+   * @param unit What to select by, or null to select to the position itself, as for a place with no text under the pointer.
    * @param from What stays selected: the word or line first pressed, or an empty range where a selection that Shift extends starts.
    * @param to The position the pointer is at. The word or line there is selected too, and the caret is at its far end from `from`.
    * @param kept The selections to keep beside this one.
@@ -2050,7 +2050,7 @@ export declare class EditorSession {
    * session.selectedText(); // "two three"
    * ```
    */
-  selectUnits(unit: SelectionUnit, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void;
+  selectUnits(unit: SelectionUnit | null, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void;
 
   /**
    * Moves every caret one character left, or one word with `word`.

@@ -47,6 +47,7 @@ import type { CodeRow } from "../../models/rows/code-row.ts";
 import { CodeSearch } from "../../models/code-search.ts";
 import { FindScope } from "../../models/find-scope.ts";
 import { MatchRequest } from "../../models/match-request.ts";
+import { PressedPlace } from "../../models/pressed-place.ts";
 import { CodeShape } from "../../models/shapes/code-shape.ts";
 import type { LayoutRow } from "../../models/rows/layout-row.ts";
 import { LineBreaker } from "../../models/rows/line-breaker.ts";
@@ -135,6 +136,7 @@ export class CodeEditorComponent {
   // Where the last reveal left the view sideways, until a scroll event or another move comes.
   private revealedLeft: number | null = null;
   private stopDrag: (() => void) | null = null;
+  private pressed: PressedPlace | null = null;
   private blockInset: number = 0;
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
   private readonly markWidth: WritableSignal<number> = signal<number>(0);
@@ -793,6 +795,10 @@ export class CodeEditorComponent {
     if (event.button !== 0)
       return;
     event.preventDefault();
+    if (event.detail < Resources.wordClicks)
+      this.pressed = null;
+    this.pressed = this.pressedAt(event);
+    const { character }: PressedPlace = this.pressed;
     const block: CodeBlock | null = this.rowAtPoint(event.clientY).block;
     if (!Object.isNull(block) && !Object.isNull(block.fold)) {
       this.foldToggle.emit(block.fold);
@@ -805,14 +811,14 @@ export class CodeEditorComponent {
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
-    const unit: SelectionUnit | null = CodeEditorComponent.unitOf(event.detail);
-    if (Object.isNull(unit) && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
+    const isUnit: boolean = !Object.isNull(character) && event.detail >= Resources.wordClicks;
+    if (!isUnit && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
       position.compareTo(selected.start) > 0 && position.compareTo(selected.end) < 0) {
       this.moveSelected(selected);
 
       return;
     }
-    const move: (moved: MouseEvent) => void = Object.isNull(unit) ? this.selectFrom(position, event, kept) : this.selectUnitsFrom(unit, event, kept);
+    const move: (moved: MouseEvent) => void = isUnit ? this.selectUnitsFrom(character, event, kept) : this.selectFrom(position, event, kept);
     const owner: Document = this.textInput().nativeElement.ownerDocument;
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
@@ -842,14 +848,21 @@ export class CodeEditorComponent {
     };
   }
 
-  // Selects the word or line under a press, and tells what a drag after it does. The view follows the pointer, not the caret, which may be past the line's end.
-  private selectUnitsFrom(unit: SelectionUnit, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
+  // Selects the word or line at a character, and tells what a drag after the press does. The view shows the character under the pointer, not the caret, which may be
+  // past the line's end.
+  private selectUnitsFrom(character: TextPosition, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
     const session: EditorSession = this.session();
+    const unit: SelectionUnit = pressed.detail === Resources.wordClicks ? SelectionUnit.Word : SelectionUnit.Line;
     const { anchor }: TextSelection = session.primary;
-    const from: TextRange = pressed.shiftKey && !pressed.altKey ? new TextRange(anchor, anchor) : session.unitAt(unit, this.characterAt(pressed.clientX, pressed.clientY));
+    const from: TextRange = pressed.shiftKey && !pressed.altKey ? new TextRange(anchor, anchor) : session.unitAt(unit, character);
     const select = (event: MouseEvent): void => {
-      session.selectUnits(unit, from, this.characterAt(event.clientX, event.clientY), kept);
-      this.changed(this.positionAt(event.clientX, event.clientY));
+      const place: PressedPlace = this.pressedAt(event);
+      if (place !== this.pressed)
+        this.pressed = null;
+      const to: TextPosition | null = place.character;
+      const shown: TextPosition = to ?? this.positionAt(event.clientX, event.clientY);
+      session.selectUnits(Object.isNull(to) ? null : unit, from, shown, kept);
+      this.changed(shown);
     };
     select(pressed);
 
@@ -1173,6 +1186,14 @@ export class CodeEditorComponent {
   // The start of the character under the point, or of its row's last one past the row's end.
   private characterAt(clientX: number, clientY: number): TextPosition {
     return this.placeAt(clientX, clientY, (measure, text, x) => Math.max(0, Math.min(measure.columnWithin(text, x), text.length - 1)));
+  }
+
+  // What a press or a move of the pointer is on. Near the first of a row of clicks it is what that one was on, which the view may have scrolled since to show the caret.
+  private pressedAt(event: MouseEvent): PressedPlace {
+    const { clientX, clientY }: MouseEvent = event;
+
+    return this.pressed?.isAt(clientX, clientY) === true ? this.pressed
+      : new PressedPlace(clientX, clientY, Object.isNull(this.rowAtPoint(clientY).block) ? this.characterAt(clientX, clientY) : null);
   }
 
   private placeAt(clientX: number, clientY: number, columnAt: (measure: TextMeasure, text: string, x: number) => number): TextPosition {
@@ -1617,10 +1638,6 @@ export class CodeEditorComponent {
     const left: number = Object.isNull(measure) ? 0 : measure.x(text.slice(start), head.column - start);
 
     return new CodeShape(this.rowTop(this.rowOf(head)), left, 0, this.lineHeight());
-  }
-
-  private static unitOf(clicks: number): SelectionUnit | null {
-    return clicks < Resources.wordClicks ? null : clicks === Resources.wordClicks ? SelectionUnit.Word : SelectionUnit.Line;
   }
 
   private static isText(data: DataTransfer): boolean {
