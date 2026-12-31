@@ -798,7 +798,7 @@ export class CodeEditorComponent {
     if (event.detail < Resources.wordClicks)
       this.pressed = null;
     this.pressed = this.pressedAt(event);
-    const { character }: PressedPlace = this.pressed;
+    const character: TextPosition | null = event.detail < Resources.wordClicks ? null : this.pressed.character;
     const block: CodeBlock | null = this.rowAtPoint(event.clientY).block;
     if (!Object.isNull(block) && !Object.isNull(block.fold)) {
       this.foldToggle.emit(block.fold);
@@ -811,14 +811,13 @@ export class CodeEditorComponent {
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
-    const isUnit: boolean = !Object.isNull(character) && event.detail >= Resources.wordClicks;
-    if (!isUnit && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
+    if (Object.isNull(character) && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
       position.compareTo(selected.start) > 0 && position.compareTo(selected.end) < 0) {
       this.moveSelected(selected);
 
       return;
     }
-    const move: (moved: MouseEvent) => void = isUnit ? this.selectUnitsFrom(character, event, kept) : this.selectFrom(position, event, kept);
+    const move: (moved: MouseEvent) => void = Object.isNull(character) ? this.selectFrom(position, event, kept) : this.selectUnitsFrom(character, event, kept);
     const owner: Document = this.textInput().nativeElement.ownerDocument;
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
