@@ -4,6 +4,18 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.25
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.146 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, as their peer from 0.0.146, below 0.1.0, in place of from 0.0.145 (#395, #394).
+
+**New:**
+
+- **A double click selects a word and a triple click a line**, in every view, the diff and the merge included. A word is what the word keys move over, or a run of spaces or signs, and a line comes with its line break. Dragging on extends the selection by whole words or lines, Shift keeps the selection's start, and Alt adds one more selection. On a row that shows none of the document's text, such as a removed line in the inline diff, each click places the caret as one click does. An app sets nothing for this. In `@noldova/code.editor`, `EditorSession` has the new `unitAt` and `selectUnits`, and the new enum `SelectionUnit` has `Word` and `Line` (#393, #392).
+
 ## 0.0.24
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.145 and `@noldova/diff` 0.0.4.
