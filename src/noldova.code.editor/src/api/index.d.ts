@@ -38,10 +38,6 @@ export declare enum EditKind {
 }
 
 /**
- * What a {@link KeyDispatcher} did with a press.
- */
-export declare enum KeyDispatchResult {
-  /**
  * How much text a press of the pointer selects, and a drag after it adds.
  */
 export declare enum SelectionUnit {
@@ -56,6 +52,10 @@ export declare enum SelectionUnit {
 }
 
 /**
+ * What a {@link KeyDispatcher} did with a press.
+ */
+export declare enum KeyDispatchResult {
+  /**
    * No binding took the press; the view leaves it to the browser.
    */
   None = "None",
