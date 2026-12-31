@@ -6,7 +6,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type {} from "@vitest/browser-playwright";
 import "@noldova/context.core";
 import { cdp } from "vitest/browser";
 
