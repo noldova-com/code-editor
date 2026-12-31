@@ -94,6 +94,20 @@ export class SelectionMovesTests {
     Expect.same(["0:5>0:8"], SelectionMoves.merge(new List([SelectionMovesTests.at(0, 5), SelectionMovesTests.span(0, 5, 0, 8)])).select(SelectionMovesTests.text).toArray());
   }
 
+  @TestMethod
+  public tellsTheRunOfOneKindAtAPositionAsTheWordKeysDo(): void {
+    const wordAt = (line: number, column: number): string => {
+      const { start, end } = SelectionMoves.wordAt(DOCUMENT, new TextPosition(line, column));
+
+      return `${start.line}:${start.column}-${end.column}`;
+    };
+
+    Expect.same(["0:0-2", "0:0-2", "0:2-5", "0:2-5", "0:5-6", "0:6-9", "0:9-11", "0:11-14", "0:11-14", "1:0-2", "1:0-2", "1:2-3"],
+      [...[0, 1, 2, 4, 5, 6, 10, 11, 14].map(t => wordAt(0, t)), wordAt(1, 0), wordAt(1, 1), wordAt(1, 2)]);
+    const empty = SelectionMoves.wordAt(TextDocument.fromText("a\n\nb"), new TextPosition(1, 0));
+    Expect.same([1, 0, 1, 0], [empty.start.line, empty.start.column, empty.end.line, empty.end.column]);
+  }
+
   private static at(line: number, column: number): TextSelection {
     return new TextSelection(new TextPosition(line, column));
   }

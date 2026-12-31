@@ -12,6 +12,7 @@ import { type Enumerable, type IReadOnlyList, List } from "@noldova/context.coll
 
 import type { TextDocument } from "../../models/text/text-document.js";
 import { TextPosition } from "../../models/text/text-position.js";
+import { TextRange } from "../../models/text/text-range.js";
 import { TextSelection } from "../../models/text/text-selection.js";
 import { Resources } from "../../resources.js";
 
@@ -85,6 +86,16 @@ export class SelectionMoves {
     return new TextPosition(line, SelectionMoves.splitsPair(text, clamped) ? clamped - 1 : clamped);
   }
 
+  // The run of word characters, of signs or of spaces that holds the character after the position, or before it at the line's end.
+  public static wordAt(document: TextDocument, position: TextPosition): TextRange {
+    const text: string = document.lineText(position.line);
+    const column: number = Math.max(0, Math.min(position.column, text.length - 1));
+    if (text.length === 0)
+      return new TextRange(new TextPosition(position.line, 0), new TextPosition(position.line, 0));
+
+    return new TextRange(new TextPosition(position.line, SelectionMoves.runStart(text, column + 1)), new TextPosition(position.line, SelectionMoves.runEnd(text, column)));
+  }
+
   public static merge(selections: IReadOnlyList<TextSelection>): IReadOnlyList<TextSelection> {
     const sorted: Enumerable<TextSelection> = selections.orderBy(t => SelectionMoves.startOf(t), (a, b) => a.compareTo(b));
     const merged: List<TextSelection> = new List<TextSelection>();
@@ -126,11 +137,8 @@ export class SelectionMoves {
     let column: number = position.column;
     while (column > 0 && Resources.spacePattern.test(text.charAt(column - 1)))
       column--;
-    const kind: number = SelectionMoves.kindOf(text.charAt(column - 1));
-    while (column > 0 && SelectionMoves.kindOf(text.charAt(column - 1)) === kind)
-      column--;
 
-    return new TextPosition(position.line, column);
+    return new TextPosition(position.line, SelectionMoves.runStart(text, column));
   }
 
   private static after(document: TextDocument, position: TextPosition, word: boolean): TextPosition {
@@ -142,11 +150,28 @@ export class SelectionMoves {
     let column: number = position.column;
     while (column < text.length && Resources.spacePattern.test(text.charAt(column)))
       column++;
-    const kind: number = SelectionMoves.kindOf(text.charAt(column));
+
+    return new TextPosition(position.line, SelectionMoves.runEnd(text, column));
+  }
+
+  // Where the run of one kind that ends at the column starts.
+  private static runStart(text: string, end: number): number {
+    const kind: number = SelectionMoves.kindOf(text.charAt(end - 1));
+    let column: number = end;
+    while (column > 0 && SelectionMoves.kindOf(text.charAt(column - 1)) === kind)
+      column--;
+
+    return column;
+  }
+
+  // Where the run of one kind that holds the column's character ends.
+  private static runEnd(text: string, start: number): number {
+    const kind: number = SelectionMoves.kindOf(text.charAt(start));
+    let column: number = start;
     while (column < text.length && SelectionMoves.kindOf(text.charAt(column)) === kind)
       column++;
 
-    return new TextPosition(position.line, column);
+    return column;
   }
 
   private static kindOf(character: string): number {

@@ -8,6 +8,7 @@
 
 export { EditKind } from "../enums/edit-kind.js";
 export { KeyDispatchResult } from "../enums/key-dispatch-result.js";
+export { SelectionUnit } from "../enums/selection-unit.js";
 export { WorkerJobAnswer } from "../enums/worker-job-answer.js";
 export { ConditionSyntaxException } from "../exceptions/condition-syntax.exception.js";
 export { EditsOverlapException } from "../exceptions/edits-overlap.exception.js";
