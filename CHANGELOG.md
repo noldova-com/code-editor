@@ -4,6 +4,18 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.24
+
+The seven packages over CONTEXT 0.0.24, the kit 0.0.145 and `@noldova/diff` 0.0.4.
+
+**Contract changes:**
+
+- `@noldova/code.editor.angular`, `@noldova/code.editor.diff.angular` and `@noldova/code.editor.merge.angular` take the kit, `@noldova/ui.components.angular`, as their peer from 0.0.145, below 0.1.0, in place of from 0.0.142 (#379, #381, #385, #378, #380, #384).
+
+**Fixed:**
+
+- A diff in which no line changed, such as one of a file whose line endings alone changed, no longer shows "−0" and "+0" in its headers. When a line changed, a comparison of two texts still shows both counts, even a zero, and an added or deleted file shows only its own (#383, #382).
+
 ## 0.0.23
 
 The seven packages over CONTEXT 0.0.24, the kit 0.0.142 and `@noldova/diff` 0.0.4.
