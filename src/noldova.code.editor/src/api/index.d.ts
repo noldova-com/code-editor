@@ -38,6 +38,20 @@ export declare enum EditKind {
 }
 
 /**
+ * How much text a press of the pointer selects, and a drag after it adds.
+ */
+export declare enum SelectionUnit {
+  /**
+   * A run of word characters, of signs or of spaces, as the word keys tell them apart; a double click.
+   */
+  Word = "Word",
+  /**
+   * A whole line with its line break; a triple click.
+   */
+  Line = "Line"
+}
+
+/**
  * What a {@link KeyDispatcher} did with a press.
  */
 export declare enum KeyDispatchResult {
@@ -1999,6 +2013,46 @@ export declare class EditorSession {
   placeCaret(position: TextPosition, extend: boolean, add: boolean): void;
 
   /**
+   * The word or line at a position.
+   *
+   * @param unit What to find.
+   * @param position The position before the character pointed at; clamped into the document.
+   * @returns For {@link SelectionUnit.Word}, the run of word characters, of signs or of spaces with that character, or with the line's last one when the
+   * position is at its end; empty on an empty line. For {@link SelectionUnit.Line}, the line up to the start of the next one, or of the next one in view
+   * where {@link EditorSession.caretRows} hides lines after it; with no line in view after it, the line ends with the document.
+   * @example
+   * ```ts
+   * import { EditorSession, SelectionUnit, TextDocument, TextPosition, UndoHistory } from "@noldova/code.editor";
+   *
+   * const document = TextDocument.fromText("one => two");
+   * const session = new EditorSession(document, new UndoHistory(document));
+   * document.textIn(session.unitAt(SelectionUnit.Word, new TextPosition(0, 5))); // "=>"
+   * ```
+   */
+  unitAt(unit: SelectionUnit, position: TextPosition): TextRange;
+
+  /**
+   * Selects whole words or lines from one place to another, as a double or triple click and a drag after it do, and ends the current undo group.
+   *
+   * @param unit What to select by, or null to select to the position itself, as for a place with no text under the pointer.
+   * @param from What stays selected: the word or line first pressed, or an empty range where a selection that Shift extends starts.
+   * @param to The position the pointer is at. The word or line there is selected too, and the caret is at its far end from `from`.
+   * @param kept The selections to keep beside this one.
+   * @example
+   * ```ts
+   * import { EditorSession, SelectionUnit, TextDocument, TextPosition, UndoHistory } from "@noldova/code.editor";
+   * import { List } from "@noldova/context.collections";
+   *
+   * const document = TextDocument.fromText("one two three");
+   * const session = new EditorSession(document, new UndoHistory(document));
+   * const first = session.unitAt(SelectionUnit.Word, new TextPosition(0, 5));
+   * session.selectUnits(SelectionUnit.Word, first, new TextPosition(0, 9), new List());
+   * session.selectedText(); // "two three"
+   * ```
+   */
+  selectUnits(unit: SelectionUnit | null, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void;
+
+  /**
    * Moves every caret one character left, or one word with `word`.
    *
    * @param extend True to keep each anchor and extend the selection.
@@ -2922,6 +2976,21 @@ export declare class SelectionMoves {
    * ```
    */
   static columnIn(document: TextDocument, line: number, column: number): TextPosition;
+
+  /**
+   * The run of word characters, of signs or of spaces at a position, as the word moves tell them apart.
+   *
+   * @param document The document.
+   * @param position A position in it, before the character asked about.
+   * @returns The run with the character after the position, or with the line's last one at the line's end; empty on an empty line.
+   * @example
+   * ```ts
+   * import { SelectionMoves, TextDocument, TextPosition } from "@noldova/code.editor";
+   *
+   * SelectionMoves.wordAt(TextDocument.fromText("one two"), new TextPosition(0, 5)); // 0:4 to 0:7
+   * ```
+   */
+  static wordAt(document: TextDocument, position: TextPosition): TextRange;
 
   /**
    * Merges selections that overlap into one, as multiple cursors need.

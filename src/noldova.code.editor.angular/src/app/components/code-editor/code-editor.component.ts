@@ -12,7 +12,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
   type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
-  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type SearchScope, type TextDocument, TextPosition, type TextRange,
+  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type SearchScope, SelectionUnit, type TextDocument, TextPosition, TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.angular";
@@ -47,6 +47,7 @@ import type { CodeRow } from "../../models/rows/code-row.ts";
 import { CodeSearch } from "../../models/code-search.ts";
 import { FindScope } from "../../models/find-scope.ts";
 import { MatchRequest } from "../../models/match-request.ts";
+import { PressedPlace } from "../../models/pressed-place.ts";
 import { CodeShape } from "../../models/shapes/code-shape.ts";
 import type { LayoutRow } from "../../models/rows/layout-row.ts";
 import { LineBreaker } from "../../models/rows/line-breaker.ts";
@@ -135,6 +136,7 @@ export class CodeEditorComponent {
   // Where the last reveal left the view sideways, until a scroll event or another move comes.
   private revealedLeft: number | null = null;
   private stopDrag: (() => void) | null = null;
+  private pressed: PressedPlace | null = null;
   private blockInset: number = 0;
   private readonly textWidth: WritableSignal<number> = signal<number>(0);
   private readonly markWidth: WritableSignal<number> = signal<number>(0);
@@ -793,6 +795,10 @@ export class CodeEditorComponent {
     if (event.button !== 0)
       return;
     event.preventDefault();
+    if (event.detail < Resources.wordClicks)
+      this.pressed = null;
+    this.pressed = this.pressedAt(event);
+    const character: TextPosition | null = event.detail < Resources.wordClicks ? null : this.pressed.character;
     const block: CodeBlock | null = this.rowAtPoint(event.clientY).block;
     if (!Object.isNull(block) && !Object.isNull(block.fold)) {
       this.foldToggle.emit(block.fold);
@@ -805,21 +811,14 @@ export class CodeEditorComponent {
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
-    if (!event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
+    if (Object.isNull(character) && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
       position.compareTo(selected.start) > 0 && position.compareTo(selected.end) < 0) {
       this.moveSelected(selected);
 
       return;
     }
-    this.session().placeCaret(position, event.shiftKey, event.altKey);
-    this.changed(position);
-    const anchor: TextPosition = event.altKey ? position : this.session().primary.anchor;
+    const move: (moved: MouseEvent) => void = Object.isNull(character) ? this.selectFrom(position, event, kept) : this.selectUnitsFrom(character, event, kept);
     const owner: Document = this.textInput().nativeElement.ownerDocument;
-    const move: (moved: MouseEvent) => void = moved => {
-      const head: TextPosition = this.positionAt(moved.clientX, moved.clientY);
-      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, head))));
-      this.changed(head);
-    };
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
       owner.removeEventListener(Resources.mouseUp, release);
@@ -833,6 +832,40 @@ export class CodeEditorComponent {
     owner.addEventListener(Resources.mouseMove, move);
     owner.addEventListener(Resources.mouseUp, release);
     this.stopDrag = stop;
+  }
+
+  // Places the caret a press asks for, and tells what a drag after it does.
+  private selectFrom(position: TextPosition, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
+    this.session().placeCaret(position, pressed.shiftKey, pressed.altKey);
+    this.changed(position);
+    const anchor: TextPosition = pressed.altKey ? position : this.session().primary.anchor;
+
+    return moved => {
+      const head: TextPosition = this.positionAt(moved.clientX, moved.clientY);
+      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, head))));
+      this.changed(head);
+    };
+  }
+
+  // Selects the word or line at a character, and tells what a drag after the press does. The view shows the character under the pointer, not the caret, which may be
+  // past the line's end.
+  private selectUnitsFrom(character: TextPosition, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
+    const session: EditorSession = this.session();
+    const unit: SelectionUnit = pressed.detail === Resources.wordClicks ? SelectionUnit.Word : SelectionUnit.Line;
+    const { anchor }: TextSelection = session.primary;
+    const from: TextRange = pressed.shiftKey && !pressed.altKey ? new TextRange(anchor, anchor) : session.unitAt(unit, character);
+    const select = (event: MouseEvent): void => {
+      const place: PressedPlace = this.pressedAt(event);
+      if (place !== this.pressed)
+        this.pressed = null;
+      const to: TextPosition | null = place.character;
+      const shown: TextPosition = to ?? this.positionAt(event.clientX, event.clientY);
+      session.selectUnits(Object.isNull(to) ? null : unit, from, shown, kept);
+      this.changed(shown);
+    };
+    select(pressed);
+
+    return select;
   }
 
   protected onDragOver(event: DragEvent): void {
@@ -1144,7 +1177,25 @@ export class CodeEditorComponent {
     return new PlacedTail(tail, Required.value(this.measure()).x(shown.text, shown.text.length) + this.markWidth(), this.tailRoom() ?? Number.POSITIVE_INFINITY);
   }
 
+  // The edge of a character nearest to the point.
   private positionAt(clientX: number, clientY: number): TextPosition {
+    return this.placeAt(clientX, clientY, (measure, text, x) => measure.columnAt(text, x));
+  }
+
+  // The start of the character under the point, or of its row's last one past the row's end.
+  private characterAt(clientX: number, clientY: number): TextPosition {
+    return this.placeAt(clientX, clientY, (measure, text, x) => Math.max(0, Math.min(measure.columnWithin(text, x), text.length - 1)));
+  }
+
+  // What a press or a move of the pointer is on. Near the first of a row of clicks it is what that one was on, which the view may have scrolled since to show the caret.
+  private pressedAt(event: MouseEvent): PressedPlace {
+    const { clientX, clientY }: MouseEvent = event;
+
+    return this.pressed?.isAt(clientX, clientY) === true ? this.pressed
+      : new PressedPlace(clientX, clientY, Object.isNull(this.rowAtPoint(clientY).block) ? this.characterAt(clientX, clientY) : null);
+  }
+
+  private placeAt(clientX: number, clientY: number, columnAt: (measure: TextMeasure, text: string, x: number) => number): TextPosition {
     const measure: TextMeasure = Required.value(this.measure());
     const document: TextDocument = this.document();
     const rect: DOMRect = this.content().nativeElement.getBoundingClientRect();
@@ -1153,7 +1204,7 @@ export class CodeEditorComponent {
       const text: string = document.lineText(item.line);
       const piece: RowPiece = this.pieceOf(item, text);
 
-      return new TextPosition(item.line, piece.columnOf(text, piece.start + measure.columnAt(text.slice(piece.start, piece.end), clientX - rect.left - measure.inset)));
+      return new TextPosition(item.line, piece.columnOf(text, piece.start + columnAt(measure, text.slice(piece.start, piece.end), clientX - rect.left - measure.inset)));
     }
     const line: number = Math.min(item.line, document.lineCount - 1);
 
