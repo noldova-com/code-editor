@@ -182,7 +182,7 @@ describe("CodeEditorComponent, double and triple clicks", () => {
     await mouse.clickAsync(0, 302, 1, {}, 0.9);
     const moved: number = view.scroller.scrollLeft - before;
     await mouse.againAsync(2, 2);
-    await mouse.nudgeAsync(1);
+    await mouse.nudgeAsync(-1);
     const word: readonly unknown[] = shown(view);
     await mouse.releaseAsync(2);
     await mouse.againAsync(3, 3);
