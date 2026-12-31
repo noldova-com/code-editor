@@ -10,7 +10,7 @@ import "@noldova/context.core";
 
 import { EditKind, TextDocument, TextEditing, TextPosition, TextSelection, UndoHistory } from "@noldova/code.editor";
 import { CodeGutterAction, CodeGutterActionEvent, CodeGutterMarker } from "@noldova/code.editor.angular";
-import { DocumentDiff } from "@noldova/code.editor.diff";
+import { DiffSide, DocumentDiff } from "@noldova/code.editor.diff";
 import { List } from "@noldova/context.collections";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -264,6 +264,23 @@ describe("DiffEditorComponent's actions", () => {
     await view.stableAsync();
 
     expect([before, view.headers()]).toEqual([equal, changed]);
+  });
+
+  it.each([
+    [DiffLayout.SideBySide, [["Original", "\u22120"], ["Modified", "+1", "editable"]], [["Original", "\u22121"], ["Modified", "+0", "editable"]]],
+    [DiffLayout.Inline, [["Modified", "\u22120", "+1", "editable"]], [["Modified", "\u22121", "+0", "editable"]]]
+  ] as const)("keeps the zero beside the other count in the %s headers when lines were only added or only removed", async (layout, added, removed) => {
+    const insertion: DiffFixture = await DiffFixture.renderAsync("a\nb", "a\nc\nb", layout, null, undefined, { [DiffInputs.headers]: true });
+    const deletion: DiffFixture = await DiffFixture.renderAsync("a\nc\nb", "a\nb", layout, null, undefined, { [DiffInputs.headers]: true });
+
+    expect([insertion.headers(), deletion.headers()]).toEqual([added, removed]);
+  });
+
+  it.each([DiffLayout.SideBySide, DiffLayout.Inline])("shows no count in the one header of an empty file that was added or deleted, in the %s layout", async layout => {
+    const added: DiffFixture = await DiffFixture.renderAsync("", "", layout, null, undefined, { [DiffInputs.headers]: true }, DiffSide.Original);
+    const deleted: DiffFixture = await DiffFixture.renderAsync("", "", layout, null, undefined, { [DiffInputs.headers]: true }, DiffSide.Modified);
+
+    expect([added.headers(), deleted.headers()]).toEqual([[["Modified", "editable"]], [["Original"]]]);
   });
 
   it("makes both headers higher when their text's line is higher than a row, with the panes right below them", async () => {

@@ -672,7 +672,9 @@ export declare class DiffEditorComponent implements IDiffNavigator {
   /**
    * Whether a header over each side names it by its label, with its removed
    * or added line count and "editable" where it takes edits; inline, one
-   * header names the modified side with both counts. False when not bound.
+   * header names the modified side with both counts. While no line changed,
+   * the headers show no counts; as soon as one did, they show every count, a
+   * zero too. False when not bound.
    */
   readonly headers: InputSignal<boolean>;
 
@@ -721,7 +723,8 @@ export declare class DiffEditorComponent implements IDiffNavigator {
    * side, in any layout, as one pane with that side's own line numbers, every
    * line of its one change marked in the gutter and drawn with no background,
    * no row from the missing side, the action strip where {@link actions} gives actions, and one header and
-   * announcement with that side's count only.
+   * announcement with that side's count only, and the header with no count
+   * while that side is empty too.
    */
   readonly inline: Signal<boolean>;
 
