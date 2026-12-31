@@ -14,7 +14,7 @@ The seven packages over CONTEXT 0.0.24, the kit 0.0.145 and `@noldova/diff` 0.0.
 
 **Fixed:**
 
-- A diff in which no line changed, such as one of a file whose line endings alone changed, no longer shows "−0" and "+0" in its headers. Once a line changed, both sides show their counts, also a zero (#383, #382).
+- A diff in which no line changed, such as one of a file whose line endings alone changed, no longer shows "−0" and "+0" in its headers. When a line changed, a comparison of two texts still shows both counts, even a zero, and an added or deleted file shows only its own (#383, #382).
 
 ## 0.0.23
 
