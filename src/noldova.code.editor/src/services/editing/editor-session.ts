@@ -11,6 +11,7 @@ import "@noldova/context.core";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 
 import { EditKind } from "../../enums/edit-kind.js";
+import { SelectionUnit } from "../../enums/selection-unit.js";
 import type { ICaretRows } from "../../interfaces/i-caret-rows.js";
 import type { EditTransaction } from "../../models/editing/edit-transaction.js";
 import { LineSplit } from "../../models/text/line-split.js";
@@ -68,6 +69,24 @@ export class EditorSession {
     const clamped: TextPosition = this.clampPosition(position);
     this.history.seal();
     this.select(new List<TextSelection>(add ? [...this.current, new TextSelection(clamped)] : [new TextSelection(extend ? this.primary.anchor : clamped, clamped)]));
+  }
+
+  public unitAt(unit: SelectionUnit, position: TextPosition): TextRange {
+    const { line, column }: TextPosition = this.clampPosition(position);
+    if (unit === SelectionUnit.Word)
+      return SelectionMoves.wordAt(this.document, new TextPosition(line, column));
+    const next: TextPosition = new TextPosition(line + 1, 0);
+
+    return new TextRange(new TextPosition(line, 0), line === this.document.lineCount - 1 ? new TextPosition(line, this.document.lineText(line).length)
+      : this.caretRows?.standOf?.(next, true) ?? next);
+  }
+
+  public selectUnits(unit: SelectionUnit, from: TextRange, to: TextPosition, kept: IReadOnlyList<TextSelection>): void {
+    const { start, end }: TextRange = this.unitAt(unit, to);
+    const selection: TextSelection = this.clampPosition(to).compareTo(from.start) < 0 ? new TextSelection(from.end, start)
+      : new TextSelection(from.start, end.compareTo(from.end) > 0 ? end : from.end);
+    this.history.seal();
+    this.select(new List<TextSelection>([...kept, selection]));
   }
 
   public moveLeft(extend: boolean, word: boolean): boolean {

@@ -9,7 +9,7 @@
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
-import { CommandContext, ConditionValues, CoreCommands, CoreContribution, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, UndoHistory } from "@noldova/code.editor";
+import { CommandContext, ConditionValues, CoreCommands, CoreContribution, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession, SelectionUnit, TextDocument, TextEdit, TextPosition, TextRange, TextSelection, UndoHistory } from "@noldova/code.editor";
 
 import { Expect } from "../../support/expect.js";
 import { HalvedRows } from "../../support/halved-rows.js";
@@ -296,6 +296,60 @@ export class EditorSessionTests {
     Assert.areEqual(true, EditorSessionTests.run(editor, CoreCommands.redo.id));
     Assert.areEqual("xab", editor.document.text());
     Assert.areEqual(true, EditorSessionTests.run(editor, CoreCommands.cursorRight.id));
+  }
+
+  @TestMethod
+  public selectsFromAWordOrLineToTheOneAtAPositionBothWaysKeepingTheFirst(): void {
+    const editor = EditorSessionTests.session("one two three\nfour\nfive six");
+    const select = (unit: SelectionUnit, from: TextPosition, to: TextPosition): string => {
+      editor.selectUnits(unit, editor.unitAt(unit, from), to, new List<TextSelection>());
+
+      return EditorSessionTests.shown(editor).join();
+    };
+    const at = EditorSessionTests.at;
+
+    Expect.same(["0:4>0:7", "0:4>0:13", "0:4>1:4", "0:7>0:0", "2:5>2:8"], [
+      select(SelectionUnit.Word, at(0, 5), at(0, 4)), select(SelectionUnit.Word, at(0, 5), at(0, 9)), select(SelectionUnit.Word, at(0, 5), at(1, 2)),
+      select(SelectionUnit.Word, at(0, 5), at(0, 1)), select(SelectionUnit.Word, at(9, 9), at(9, 9))
+    ]);
+    Expect.same(["1:0>2:0", "1:0>2:8", "2:0>0:0", "2:0>2:8"], [
+      select(SelectionUnit.Line, at(1, 3), at(1, 0)), select(SelectionUnit.Line, at(1, 3), at(2, 1)), select(SelectionUnit.Line, at(1, 3), at(0, 5)),
+      select(SelectionUnit.Line, at(2, 3), at(2, 3))
+    ]);
+  }
+
+  @TestMethod
+  public selectsUnitsBesideKeptSelectionsAndFromAPlaceWithNoUnitOfItsOwn(): void {
+    const editor = EditorSessionTests.session("one two three\nfour");
+    const at = EditorSessionTests.at;
+
+    editor.selectUnits(SelectionUnit.Word, editor.unitAt(SelectionUnit.Word, at(1, 0)), at(1, 0), new List([new TextSelection(at(0, 1))]));
+    Expect.same(["0:1>0:1", "1:0>1:4"], EditorSessionTests.shown(editor));
+    editor.selectUnits(SelectionUnit.Word, new TextRange(at(0, 5), at(0, 5)), at(0, 9), new List<TextSelection>());
+    Expect.same(["0:5>0:13"], EditorSessionTests.shown(editor));
+    editor.selectUnits(SelectionUnit.Word, new TextRange(at(0, 5), at(0, 5)), at(0, 1), new List<TextSelection>());
+    Expect.same(["0:5>0:0"], EditorSessionTests.shown(editor));
+  }
+
+  @TestMethod
+  public selectsALineToTheNextOneInViewPastTheLinesAViewHides(): void {
+    const editor = EditorSessionTests.session("ab\ncd\nef");
+    editor.caretRows = new HiddenRows();
+    const { start, end } = editor.unitAt(SelectionUnit.Line, EditorSessionTests.at(0, 1));
+
+    Expect.same([0, 0, 2, 0], [start.line, start.column, end.line, end.column]);
+  }
+
+  @TestMethod
+  public endsAnUndoStepWhenAWordIsSelected(): void {
+    const editor = EditorSessionTests.session("");
+    editor.type("a", 0);
+    editor.selectUnits(SelectionUnit.Word, editor.unitAt(SelectionUnit.Word, EditorSessionTests.at(0, 0)), EditorSessionTests.at(0, 0), new List<TextSelection>());
+    editor.placeCaret(EditorSessionTests.at(0, 1), false, false);
+    editor.type("b", 1);
+    editor.undo();
+
+    Assert.areEqual("a", editor.document.text());
   }
 
   private static session(text: string): EditorSession {

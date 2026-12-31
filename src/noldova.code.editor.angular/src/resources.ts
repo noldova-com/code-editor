@@ -57,6 +57,7 @@ export class Resources {
   public static readonly finalLineBreaks: readonly string[] = ["\r\n", "\n", "\r"];
   public static readonly maxScrollHeight: number = 30_000_000;
   public static readonly scrollStepPixels: number = 2;
+  public static readonly wordClicks: number = 2;
   public static readonly backgroundSliceMilliseconds: number = 5;
   public static readonly firstColoringMilliseconds: number = 16;
   public static readonly coloringHoldMilliseconds: number = 250;

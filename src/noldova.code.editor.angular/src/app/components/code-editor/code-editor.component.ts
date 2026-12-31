@@ -12,7 +12,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, DOCUMENT, effect, type ElementRef, inject, input, type InputSignal, output,
   type OutputEmitterRef, PendingTasks, signal, type Signal, untracked, viewChild, type WritableSignal } from "@angular/core";
 import { CommandContext, ConditionValues, CoreCommands, CoreConditions, CoreSettings, EditorFeatures, EditorFeatureSet, EditorRegistries, EditorSession,
-  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type SearchScope, type TextDocument, TextPosition, type TextRange,
+  type ILanguageDefinition, type ILineTokenizer, KeyDispatchResult, KeyPress, Required, type SearchQuery, SearchResults, type SearchScope, SelectionUnit, type TextDocument, TextPosition, TextRange,
   type TextSearch, TextSelection, TokenCache, type TokenTypeRegistry, type UndoHistory } from "@noldova/code.editor";
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { IconButtonComponent, TooltipDirective } from "@noldova/ui.components.angular";
@@ -805,21 +805,15 @@ export class CodeEditorComponent {
     this.focus();
     const kept: IReadOnlyList<TextSelection> = event.altKey ? this.session().selections : CodeEditorComponent.NO_SELECTIONS;
     const selected: TextRange = CodeSearch.rangeOf(this.session().primary);
-    if (!event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
+    const unit: SelectionUnit | null = CodeEditorComponent.unitOf(event.detail);
+    if (Object.isNull(unit) && !event.altKey && !event.shiftKey && !this.readOnly() && this.session().selections.count() === 1 &&
       position.compareTo(selected.start) > 0 && position.compareTo(selected.end) < 0) {
       this.moveSelected(selected);
 
       return;
     }
-    this.session().placeCaret(position, event.shiftKey, event.altKey);
-    this.changed(position);
-    const anchor: TextPosition = event.altKey ? position : this.session().primary.anchor;
+    const move: (moved: MouseEvent) => void = Object.isNull(unit) ? this.selectFrom(position, event, kept) : this.selectUnitsFrom(unit, event, kept);
     const owner: Document = this.textInput().nativeElement.ownerDocument;
-    const move: (moved: MouseEvent) => void = moved => {
-      const head: TextPosition = this.positionAt(moved.clientX, moved.clientY);
-      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, head))));
-      this.changed(head);
-    };
     const stop: () => void = () => {
       owner.removeEventListener(Resources.mouseMove, move);
       owner.removeEventListener(Resources.mouseUp, release);
@@ -833,6 +827,33 @@ export class CodeEditorComponent {
     owner.addEventListener(Resources.mouseMove, move);
     owner.addEventListener(Resources.mouseUp, release);
     this.stopDrag = stop;
+  }
+
+  // Places the caret a press asks for, and tells what a drag after it does.
+  private selectFrom(position: TextPosition, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
+    this.session().placeCaret(position, pressed.shiftKey, pressed.altKey);
+    this.changed(position);
+    const anchor: TextPosition = pressed.altKey ? position : this.session().primary.anchor;
+
+    return moved => {
+      const head: TextPosition = this.positionAt(moved.clientX, moved.clientY);
+      this.session().select(new List<TextSelection>(kept.append(new TextSelection(anchor, head))));
+      this.changed(head);
+    };
+  }
+
+  // Selects the word or line under a press, and tells what a drag after it does. The view follows the pointer, not the caret, which may be past the line's end.
+  private selectUnitsFrom(unit: SelectionUnit, pressed: MouseEvent, kept: IReadOnlyList<TextSelection>): (moved: MouseEvent) => void {
+    const session: EditorSession = this.session();
+    const { anchor }: TextSelection = session.primary;
+    const from: TextRange = pressed.shiftKey && !pressed.altKey ? new TextRange(anchor, anchor) : session.unitAt(unit, this.characterAt(pressed.clientX, pressed.clientY));
+    const select = (event: MouseEvent): void => {
+      session.selectUnits(unit, from, this.characterAt(event.clientX, event.clientY), kept);
+      this.changed(this.positionAt(event.clientX, event.clientY));
+    };
+    select(pressed);
+
+    return select;
   }
 
   protected onDragOver(event: DragEvent): void {
@@ -1144,7 +1165,17 @@ export class CodeEditorComponent {
     return new PlacedTail(tail, Required.value(this.measure()).x(shown.text, shown.text.length) + this.markWidth(), this.tailRoom() ?? Number.POSITIVE_INFINITY);
   }
 
+  // The edge of a character nearest to the point.
   private positionAt(clientX: number, clientY: number): TextPosition {
+    return this.placeAt(clientX, clientY, (measure, text, x) => measure.columnAt(text, x));
+  }
+
+  // The start of the character under the point, or of its row's last one past the row's end.
+  private characterAt(clientX: number, clientY: number): TextPosition {
+    return this.placeAt(clientX, clientY, (measure, text, x) => Math.max(0, Math.min(measure.columnWithin(text, x), text.length - 1)));
+  }
+
+  private placeAt(clientX: number, clientY: number, columnAt: (measure: TextMeasure, text: string, x: number) => number): TextPosition {
     const measure: TextMeasure = Required.value(this.measure());
     const document: TextDocument = this.document();
     const rect: DOMRect = this.content().nativeElement.getBoundingClientRect();
@@ -1153,7 +1184,7 @@ export class CodeEditorComponent {
       const text: string = document.lineText(item.line);
       const piece: RowPiece = this.pieceOf(item, text);
 
-      return new TextPosition(item.line, piece.columnOf(text, piece.start + measure.columnAt(text.slice(piece.start, piece.end), clientX - rect.left - measure.inset)));
+      return new TextPosition(item.line, piece.columnOf(text, piece.start + columnAt(measure, text.slice(piece.start, piece.end), clientX - rect.left - measure.inset)));
     }
     const line: number = Math.min(item.line, document.lineCount - 1);
 
@@ -1586,6 +1617,10 @@ export class CodeEditorComponent {
     const left: number = Object.isNull(measure) ? 0 : measure.x(text.slice(start), head.column - start);
 
     return new CodeShape(this.rowTop(this.rowOf(head)), left, 0, this.lineHeight());
+  }
+
+  private static unitOf(clicks: number): SelectionUnit | null {
+    return clicks < Resources.wordClicks ? null : clicks === Resources.wordClicks ? SelectionUnit.Word : SelectionUnit.Line;
   }
 
   private static isText(data: DataTransfer): boolean {
