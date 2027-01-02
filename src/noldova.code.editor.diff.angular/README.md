@@ -29,8 +29,8 @@ export const appConfig: ApplicationConfig = {
 A component then gives `inject(DiffWorker).runner` to `DocumentDiff`, one runner the app shares, whose worker ends with the app.
 With that worker, line comparisons run off the page.
 Without one the diff runs a slice at a time on the page, and its one call to the algorithm holds the page for its whole time, as `@noldova/code.editor.diff`'s README says; so the console warns once when no worker was provided and says what to do.
-If the worker reports an error, as when its file isn't found, the console warns once too and diffs run on the page from then on. An exception from the function given to `DiffWorker.provide` propagates to the caller.
+If the worker emits an `error` event, as when its file isn't found, the console warns once too and diffs run on the page from then on. An exception from the function given to `DiffWorker.provide` propagates to the caller.
 On the server the runner runs on the page and warns nothing.
-`DiffWorker.create()` still starts the package's own worker, which works only where the package's source is built, as in its tests, and warns once when it fails.
+`DiffWorker.create()` still starts the package's own worker, which works only where the package's source is built, as in its tests.
 
 [documents/ARCHITECTURE.md](../../documents/ARCHITECTURE.md) says how the view is built.

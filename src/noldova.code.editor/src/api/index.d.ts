@@ -3771,9 +3771,9 @@ export declare class SearchResults implements Disposable {
   previous(position: TextPosition): TextRange | null;
 
   /**
-   * Finds the next match among the lines searched so far, searching only the
-   * position's own line, all of it; ask again after {@link advance} when it
-   * gives `null` and the search is not {@link complete}.
+   * Finds the next match among the lines searched so far. It may search the
+   * position's entire line in one call; ask again after {@link advance} when
+   * it gives `null` and the search is not {@link complete}.
    *
    * @param position The position to search from.
    * @returns The first match that starts at or after the position, or, once

@@ -463,9 +463,9 @@ export declare class DiffEditorRegistries {
  * app is destroyed; give it to every `DocumentDiff`.
  *
  * When no worker is provided, `runner` runs the diff a slice at a time on the
- * page, and the console says so once; when the worker reports an error, as
- * when its file isn't found, the console says so once and the diff runs on
- * the page from then on. An exception from the function that starts the
+ * page, and the console says so once; when the worker emits an `error`
+ * event, as when its file isn't found, the console says so once and the diff
+ * runs on the page from then on. An exception from the function that starts the
  * worker propagates to the caller. A diff on the page holds it for the
  * algorithm's whole call, which on a large file is long. On the server, as
  * when a page is prerendered, no worker starts and nothing is said. A host's
@@ -550,9 +550,9 @@ export declare class DiffWorker {
    * Starts a worker running the package's own `diff.worker.ts`, which works
    * only where that source is built, as in this package's tests; an app's
    * build doesn't bundle it, so an app uses {@link DiffWorker.provide} and
-   * {@link DiffWorker.runner} instead. When the worker reports an error, the
-   * console says so once and the runner runs the diff on the page; an
-   * exception from starting it propagates to the caller.
+   * {@link DiffWorker.runner} instead. When the worker emits an `error`
+   * event, the console says so once and the runner runs the diff on the page;
+   * an exception from starting it propagates to the caller.
    *
    * @returns The runner; dispose it to end its worker.
    * @example
