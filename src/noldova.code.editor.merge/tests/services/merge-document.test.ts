@@ -172,6 +172,57 @@ export class MergeDocumentTests {
   }
 
   @TestMethod
+  public givesATextPutOverSeveralConflictsToTheFirstSoTheSideTakenForEachKeepsItsLines(): void {
+    for (const [start, end, text, ranges, result] of [
+      [3, 7, "P\n", [[2, 5], [5, 6]], "a\nX1\nY2\ne\n"],
+      [2, 8, "P\n", [[2, 4], [4, 4]], "a\nX1\nY2\ne\n"],
+      [0, 10, "P", [[0, 1], [1, 1]], "X1\nY2\n"],
+      [3, 7, "", [[2, 3], [3, 4]], "a\nX1\nY2\ne\n"],
+      [0, 10, "", [[0, 0], [0, 0]], "X1\nY2\n"]
+    ] as const) {
+      for (const order of [[0, 1], [1, 0]]) {
+        const merge = MergeDocumentTests.twoConflicts();
+        const states = [MergeDocumentTests.look(merge)];
+        MergeDocumentTests.edit(merge, 0, MergeDocumentTests.replace(merge, start, end, text));
+        Expect.same(ranges, MergeDocumentTests.ranges(merge));
+        states.push(MergeDocumentTests.look(merge));
+        for (const [time, index] of order.entries()) {
+          merge.accept(index, index === 0 ? ConflictChoice.Ours : ConflictChoice.Theirs, 10 + time * 10);
+          states.push(MergeDocumentTests.look(merge));
+        }
+
+        Assert.areEqual(result, merge.document.text());
+        Expect.same(["X1\n", "Y2\n"], [merge.conflictText(0), merge.conflictText(1)]);
+        for (const state of states.slice(0, -1).reverse()) {
+          merge.history.undo();
+          Expect.same(state, MergeDocumentTests.look(merge));
+        }
+        for (const state of states.slice(1)) {
+          merge.history.redo();
+          Expect.same(state, MergeDocumentTests.look(merge));
+        }
+      }
+    }
+  }
+
+  @TestMethod
+  public givesEachOfSeveralTextsOfOneChangeToTheFirstConflictItGoesOver(): void {
+    const three = (): MergeDocument => MergeDocument.fromSides("a\nb\nc\nd\ne\nf\ng\n", "a\nX1\nc\nX2\ne\nX3\ng\n", "a\nY1\nc\nY2\ne\nY3\ng\n");
+    const one = three();
+    MergeDocumentTests.edit(one, 0, MergeDocumentTests.replace(one, 2, 12, "P\n"));
+    Expect.same([[2, 4], [4, 4], [4, 4]], MergeDocumentTests.ranges(one));
+    const two = three();
+    MergeDocumentTests.edit(two, 0, MergeDocumentTests.replace(two, 3, 7, "P"), MergeDocumentTests.replace(two, 7, 11, "Q"));
+    Expect.same([[2, 4], [4, 5], [5, 6]], MergeDocumentTests.ranges(two));
+
+    for (const merge of [one, two]) {
+      for (const index of [2, 0, 1])
+        merge.accept(index, ConflictChoice.Theirs, 10 + index * 10);
+      Assert.areEqual("a\nY1\nY2\nY3\ng\n", merge.document.text());
+    }
+  }
+
+  @TestMethod
   public putsALineBreakBetweenBothSidesWhenTheFirstEndsTheFileWithoutOne(): void {
     const merge = MergeDocument.fromSides("a\nb", "a\nX", "a\nY");
 
@@ -352,6 +403,10 @@ export class MergeDocumentTests {
 
   private static replace(merge: MergeDocument, start: number, end: number, text: string): TextEdit {
     return new TextEdit(new TextRange(merge.document.positionAt(start), merge.document.positionAt(end)), text);
+  }
+
+  private static look(merge: MergeDocument): readonly unknown[] {
+    return [merge.document.text(), MergeDocumentTests.ranges(merge), merge.conflicts.select(t => merge.stateOf(t.index)).toArray()];
   }
 
   private static ranges(merge: MergeDocument): readonly (readonly number[])[] {

@@ -3772,9 +3772,8 @@ export declare class SearchResults implements Disposable {
 
   /**
    * Finds the next match among the lines searched so far, searching only the
-   * position's own line, so a large document is never searched at once; ask
-   * again after {@link advance} when it gives `null` and the search is not
-   * {@link complete}.
+   * position's own line, all of it; ask again after {@link advance} when it
+   * gives `null` and the search is not {@link complete}.
    *
    * @param position The position to search from.
    * @returns The first match that starts at or after the position, or, once

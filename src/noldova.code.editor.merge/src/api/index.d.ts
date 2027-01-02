@@ -303,8 +303,10 @@ export declare class MergeConflict {
  * @remarks
  * Each conflict starts out holding its base text. A conflict is resolved by
  * accepting a side, by setting its text, or by editing the document; its
- * state is worked out from the text it holds at the time. Every edit goes
- * through {@link MergeDocument.history}, so each can be undone.
+ * state is worked out from the text it holds at the time. A text put over
+ * several conflicts belongs to the first of them; each later one keeps what is
+ * left of its own text after it, or no text. Every edit goes through
+ * {@link MergeDocument.history}, so each can be undone.
  *
  * @example
  * ```ts

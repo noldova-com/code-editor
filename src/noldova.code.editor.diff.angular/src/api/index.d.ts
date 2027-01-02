@@ -448,8 +448,9 @@ export declare class DiffEditorRegistries {
 
 /**
  * The runner a diff runs its line diff on in the browser: one worker for the
- * app that serves the default algorithm's line diff job, so the page never
- * waits for a diff.
+ * app, supplied with {@link DiffWorker.provide}, that serves the default
+ * algorithm's line diff job off the page. Without one, large diffs can pause
+ * the page.
  *
  * @remarks
  * An app's build bundles a worker only from the app's own source, never from
@@ -462,12 +463,14 @@ export declare class DiffEditorRegistries {
  * app is destroyed; give it to every `DocumentDiff`.
  *
  * When no worker is provided, `runner` runs the diff a slice at a time on the
- * page, and the console says so once; when the worker fails, as when its file
- * isn't found, the console says so once and the diff runs on the page from
- * then on. A diff on the page holds it for the algorithm's whole call, which
- * on a large file is long. On the server, as when a page is prerendered, no
- * worker starts and nothing is said. A host's own algorithm needs a worker of
- * its own that serves its job; this worker runs it on the page instead.
+ * page, and the console says so once; when the worker reports an error, as
+ * when its file isn't found, the console says so once and the diff runs on
+ * the page from then on. An exception from the function that starts the
+ * worker propagates to the caller. A diff on the page holds it for the
+ * algorithm's whole call, which on a large file is long. On the server, as
+ * when a page is prerendered, no worker starts and nothing is said. A host's
+ * own algorithm needs a worker of its own that serves its job; this worker
+ * runs it on the page instead.
  *
  * @example
  * ```ts
@@ -531,7 +534,8 @@ export declare class DiffWorker {
    *
    * @param start Starts the app's worker, whose file calls
    * `DiffWorkerHost.serve(self)`; called once, when {@link DiffWorker.runner}
-   * is first needed in the browser.
+   * is first needed in the browser. An exception it throws propagates to the
+   * caller that needed the runner.
    * @returns The providers to add to the app's configuration.
    * @example
    * ```ts
@@ -546,8 +550,9 @@ export declare class DiffWorker {
    * Starts a worker running the package's own `diff.worker.ts`, which works
    * only where that source is built, as in this package's tests; an app's
    * build doesn't bundle it, so an app uses {@link DiffWorker.provide} and
-   * {@link DiffWorker.runner} instead. When the worker fails, the console
-   * says so once and the runner runs the diff on the page.
+   * {@link DiffWorker.runner} instead. When the worker reports an error, the
+   * console says so once and the runner runs the diff on the page; an
+   * exception from starting it propagates to the caller.
    *
    * @returns The runner; dispose it to end its worker.
    * @example

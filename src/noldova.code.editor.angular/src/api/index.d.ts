@@ -100,8 +100,9 @@ export declare class WorkerRunner implements IBackgroundRunner, Disposable {
    * with an `OperationCanceledException`, and the worker's answer is dropped.
    * Defaults to `CancellationToken.none`.
    * @returns The job's output; it rejects with a
-   * {@link BackgroundJobFailedException} when the job throws in the worker or
-   * the runner is disposed first.
+   * {@link BackgroundJobFailedException} when the job throws in the worker,
+   * or when the runner is disposed while the call still waits for the worker.
+   * A call passed to the fallback continues there after disposal.
    * @example
    * ```ts
    * import type { IBackgroundJob } from "@noldova/code.editor";
@@ -115,7 +116,8 @@ export declare class WorkerRunner implements IBackgroundRunner, Disposable {
   runAsync<TInput, TOutput>(job: IBackgroundJob<TInput, TOutput>, input: TInput, cancellationToken?: CancellationToken): Promise<TOutput>;
 
   /**
-   * Ends the worker and rejects every run still waiting for it.
+   * Ends the worker and rejects every run still waiting for it; a run passed
+   * to the fallback continues there.
    *
    * @example
    * ```ts
