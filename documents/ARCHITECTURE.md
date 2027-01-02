@@ -251,6 +251,7 @@ The code view's owner draws on it through a public API of marks over its lines a
   Undo and redo put each range and choice back as it was before the change they take back, since a deleted text that comes back doesn't say where the conflicts in it were.
   A side or a suggestion whose text is the base's, such as an empty side in a conflict with no base, counts as accepted only once the person chose it, so such a conflict starts unresolved too, and is unresolved again after a reset.
   Several conflicts with no text can stand at one place: what is accepted for one goes to that one alone, and a text typed there to the first.
+  A text put over several conflicts belongs to the first of them; each later one keeps what is left of its own text after it, or stands there with no text, so the side taken for each keeps its lines.
 - The view tells its owner the result text and the number of conflicts still unresolved after every change, and moves between conflicts by keyboard; each conflict is named for screen readers with its number and state.
 
 ### The merge view's API
